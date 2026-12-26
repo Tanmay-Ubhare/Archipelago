@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 630">
+  <defs>
+    <linearGradient id="water" x2="0" y2="1">
+      <stop stop-color="#64c3b7"/>
+      <stop offset="1" stop-color="#137984"/>
+    </linearGradient>
+    <g id="palm" fill="#144e48">
+      <path d="M0 0Q12-62-21-124Q19-71 9 0Z"/>
+      <path d="M-19-120Q-55-153-83-102L-58-117L-57-112L-36-122L-47-110
+        Q-66-94-54-61L-43-88L-40-85L-33-103L-29-98L-18-117
+        Q2-105 14-70Q27-106-8-120L18-114L17-119L47-106Q27-142-12-126
+        Q-2-149 23-155Q-11-166-21-130Q-38-169-69-151L-45-144L-49-141Z"/>
+    </g>
+    <path id="bird" d="M-16-4Q-5-5 0 2Q5-7 16-8" stroke="#153e42" stroke-width="2.8" fill="none" stroke-linecap="round"/>
+  </defs>
+
+  <circle cx="943" cy="228" r="123" fill="#ffac65"/>
+  <use href="#bird" transform="translate(740 183) rotate(10)"/>
+  <use href="#bird" transform="translate(791 142) scale(.73)"/>
+  <use href="#bird" transform="translate(805 200) rotate(-8) scale(.55)"/>
+  <path fill="#b6d4c3" d="M415 462Q546 437 598 428T713 394L825 389L914 337L997 319L1148 372L1440 211V465Z"/>
+  <path fill="#77b4a6" d="M615 467L732 438L768 420L840 409L936 364L1170 331L1320 259L1440 244V470Z"/>
+  <path fill="url(#water)" d="M0 458H1440V630H0Z"/>
+  <path fill="#fff1bd" d="M805 460h214l-70 5 37 3-156 2 73-5zm-24 17h217l-80 4 53 4-154-3zm52 14h93l-45 4zm-84 16h114l-48 4z"/>
+
+  <!-- Lantern, gallery and tapered masonry tower -->
+  <g transform="translate(1126 0)">
+    <path fill="#173f42" d="M-2 118h4v17l24 15h-52l24-15zM-18 150h36v32h-36zM-30 181h60l-8 10h-44z"/>
+    <path fill="#ffe2a0" d="M-13 153h9v23h-9zm14 0h9v23H1z"/>
+    <path fill="#fff8df" d="M-20 191h40l18 171h-76z"/>
+    <path fill="#da5931" d="M-23 218h46l4 38h-54zm-8 76h62l4 38h-70z"/>
+    <path fill="#243a41" opacity=".23" d="M6 191h14l18 171H11z"/>
+    <path fill="#163c40" d="M-7 198h7v13h-7zm0 70h7v14h-7zm0 76h10v18H-7z"/>
+    <path fill="none" stroke="#173f42" stroke-width="3" d="M-28 182v-14h56v14"/>
+  </g>
+  <path fill="#397f69" d="M939 420Q1011 306 1087 357Q1115 333 1155 348Q1191 301 1252 310Q1301 230 1363 260L1440 216V438Z"/>
+  <use href="#palm" transform="translate(1305 330) rotate(-9) scale(1.2)"/>
+  <use href="#palm" transform="translate(1347 322) rotate(31) scale(.94)"/>
+  <use href="#palm" transform="translate(1239 347) rotate(-18) scale(.63)"/>
+  <path fill="#194f49" d="M905 441Q946 387 991 402Q1046 354 1125 374Q1174 338 1224 344Q1295 286 1369 291Q1397 261 1440 255V464Z"/>
+  <path fill="#bc6642" d="M873 465L925 439L955 440L989 412L1107 403L1192 373L1303 375L1380 345L1440 339V474Z"/>
+  <path fill="#783f32" d="M995 422L989 448L1070 433L1107 403L1088 447L1173 429L1192 373L1208 422L1261 395L1282 424L1380 345L1366 407L1440 372V477H904Z"/>
+  <path fill="#153e42" d="M850 474L927 453L960 463L1046 440L1101 451L1188 415L1222 433L1307 416L1360 426L1440 390V485Z"/>
+  <path fill="#fff6db" d="M837 474L1074 477L987 481L1261 480L1186 488L1440 483V490L1000 485Z"/>
+
+  <!-- A small fishing boat at anchor -->
+  <g transform="translate(772 544)">
+    <path fill="#175560" d="M-137 4L67 0L127 5L17 9L89 14L-78 13L-43 9Z"/>
+    <path fill="#d94c21" d="M-22-100L31-88L-22-81Z"/>
+    <path stroke="#143b3f" stroke-width="4" d="M-22-102V-26"/>
+    <path fill="#fff4d9" d="M-50-67H7L22-31H-50Z"/>
+    <path fill="#163c40" d="M-45-61H-24V-43H-45ZM-17-61H3L11-43H-17ZM-56-72H12V-66H-56Z"/>
+    <path fill="#d74e27" d="M-92-43Q8-25 97-37L73 1H-56Z"/>
+    <path fill="#163c40" d="M-98-49Q0-32 100-41L97-33Q-4-26-92-41ZM-72-17Q-12-8 82-14L73 1H-56Z"/>
+    <path fill="#fff4d9" d="M-92-41Q-4-26 97-33L94-28Q-4-21-88-35Z"/>
+  </g>
+  <path fill="#a0e1cc" d="M0 481l380 5-223 3zm289 31h308l-128 4zm-199 44h215l-168 5zm397-13h221l-139 5zm332 10h190l-93 4zm234-33h332l-257 5zm146 55h241v5zm-1014 29h364l-130 6zm427-20h198l-62 4zm275 29h272l-189 4z"/>
+</svg>

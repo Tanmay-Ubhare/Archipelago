@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{{name}} · Archipelago</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23cf4c29' d='M6 2v16l23-8Z'/%3E%3Cpath fill='none' stroke='%23102d38' stroke-width='3' d='M6 2v20M1 22q5-4 10 0t10 0t10 0M1 28q5-4 10 0t10 0t10 0'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="/src/entry.css" />
+  </head>
+  <body>
+    <header id="top" tabindex="-1">
+      <div class="masthead">
+        <span class="brand">
+          <svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32">
+            <path fill="#cf4c29" d="M6 2v16l23-8Z" />
+            <path fill="none" stroke="currentColor" stroke-width="2.5" d="M6 2v20M1 22q5-4 10 0t10 0t10 0M1 28q5-4 10 0t10 0t10 0" />
+          </svg>
+          Archipelago
+        </span>
+        {{navigation}}
+      </div>
+      <div class="intro">
+        <p class="label">Konkan Coast</p>
+        <h1>{{name}}</h1>
+        <div class="actions">
+          <button id="explore" aria-haspopup="dialog" hidden>Explore by boat <span aria-hidden="true">→</span></button>
+          <a class="portfolio-link" href="#portfolio">Quick Portfolio <span aria-hidden="true">↓</span></a>
+        </div>
+      </div>
+    </header>
+    <main id="portfolio" tabindex="-1" aria-label="Quick Portfolio">
+      {{sections}}
+      <a class="back-link" href="#top">Back to top <span aria-hidden="true">↑</span></a>
+    </main>
+    <dialog id="sea" aria-label="Explore by boat">
+      <div class="sea-actions">
+        <button id="return" autofocus><span aria-hidden="true">←</span> Return</button>
+        <button id="recenter" type="button" aria-label="Recenter camera" aria-keyshortcuts="C" hidden>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/><circle cx="12" cy="12" r="1"/></svg>
+          <span>Recenter camera</span> <kbd>C</kbd>
+        </button>
+        <a href="#portfolio">Quick Portfolio</a>
+      </div>
+      <p id="sailing-hint" hidden></p>
+      <div class="touch-controls">
+        <div id="helm" aria-hidden="true">
+          <div id="ring">
+            <svg viewBox="0 0 100 100"><path d="M45 12l5-5 5 5M45 88l5 5 5-5M12 45l-5 5 5 5M88 45l5 5-5 5"/></svg>
+            <div id="knob"></div>
+          </div>
+        </div>
+        <div class="engine">
+          <button id="respawn" aria-label="Reset boat" aria-keyshortcuts="R">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg>
+          </button>
+          <button id="brake" aria-keyshortcuts="Space">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path stroke-width="5" d="M7 5v14M17 5v14"/></svg>Brake
+          </button>
+          <button id="boost" aria-keyshortcuts="Shift">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path stroke-width="3" d="M4 12l8-7 8 7M4 20l8-7 8 7"/></svg>Boost
+          </button>
+        </div>
+      </div>
+      <div class="sea-message">
+        <p role="status"></p>
+        <button id="retry" hidden>Retry</button>
+      </div>
+    </dialog>
+    <script type="module" src="/src/entry.ts"></script>
+  </body>
+</html>

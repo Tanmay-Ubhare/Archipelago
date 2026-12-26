@@ -1,0 +1,179 @@
+import {
+  BufferGeometry, DataTexture, DataUtils, HalfFloatType, Float32BufferAttribute, LinearFilter, LinearMipmapLinearFilter,
+  PlaneGeometry, RedFormat, RepeatWrapping,
+} from 'three'
+import { randomSequence } from './geometry'
+
+export type Coast = { x: number; z: number; rx: number; rz: number; height: number }
+
+export function radius(angle: number, seed: number) {
+  return 1 + 0.07 * Math.sin(3 * angle + seed) + 0.045 * Math.cos(7 * angle - seed)
+}
+
+// World X and Z increase with U and V. Keep the signed metres in half floats
+// so linear filtering resolves narrow foam without quantised contours.
+export const region = { x: -128, z: -144, width: 256, depth: 192 }
+const density = 4
+const width = region.width * density
+const height = region.depth * density
+
+export function bakeShore(coasts: Coast[]) {
+  const distance = new Float32Array(width * height).fill(24)
+  const land = new Uint8Array(distance.length)
+  for (const coast of coasts) {
+    const ring = Array.from({ length: 48 }, (_, i) => {
+      const a = i * Math.PI / 24
+      const r = radius(a, coast.x)
+      return {
+        x: (coast.x + coast.rx * r * Math.cos(a) - region.x) * density - .5,
+        z: (coast.z + coast.rz * r * Math.sin(a) - region.z) * density - .5,
+      }
+    })
+    const crossings: number[][] = Array.from({ length: height }, () => [])
+    // Exact segment distances in a one-metre strip, including concave bays.
+    ring.forEach((p, k) => {
+      const q = ring[(k + 1) % ring.length]
+      const dx = q.x - p.x, dz = q.z - p.z
+      const inv = 1 / (dx * dx + dz * dz)
+      const left = Math.max(0, Math.ceil(Math.min(p.x, q.x) - density))
+      const right = Math.min(width - 1, Math.floor(Math.max(p.x, q.x) + density))
+      const top = Math.max(0, Math.ceil(Math.min(p.z, q.z) - density))
+      const bottom = Math.min(height - 1, Math.floor(Math.max(p.z, q.z) + density))
+      for (let j = top; j <= bottom; j++) {
+        const v = j - p.z
+        if ((j < p.z) !== (j < q.z)) crossings[j].push(p.x + v * dx / dz)
+        for (let i = left; i <= right; i++) {
+          const u = i - p.x
+          const t = Math.max(0, Math.min(1, (u * dx + v * dz) * inv))
+          const n = j * width + i
+          distance[n] = Math.min(distance[n], Math.hypot(u - t * dx, v - t * dz) / density)
+        }
+      }
+    })
+    crossings.forEach((xs, j) => {
+      xs.sort((a, b) => a - b)
+      for (let i = 1; i < xs.length; i += 2) {
+        land.fill(1, j * width + Math.max(0, Math.ceil(xs[i - 1])),
+          j * width + Math.min(width, Math.ceil(xs[i])))
+      }
+    })
+  }
+  // Two chamfer sweeps extend the colour gradient offshore in linear time.
+  const step = 1 / density, diagonal = Math.SQRT2 * step
+  for (const direction of [1, -1]) {
+    const row = width * direction
+    for (let j = 1; j < height; j++) {
+      let n = direction > 0 ? j * width : (height - j) * width - 1
+      for (let i = 0; i < width; i++, n += direction) {
+        let d = Math.min(distance[n], distance[n - row] + step)
+        if (i) d = Math.min(d, distance[n - direction] + step, distance[n - row - direction] + diagonal)
+        if (i + 1 < width) d = Math.min(d, distance[n - row + direction] + diagonal)
+        distance[n] = d
+      }
+    }
+  }
+  const data = new Uint16Array(distance.length)
+  for (let i = 0; i < data.length; i++) {
+    data[i] = DataUtils.toHalfFloat(land[i] ? -distance[i] : distance[i])
+  }
+  const texture = new DataTexture(data, width, height, RedFormat, HalfFloatType)
+  texture.magFilter = texture.minFilter = LinearFilter
+  texture.needsUpdate = true
+  return texture
+}
+
+// A static submerged slope. Only index cells close enough to see through the surface.
+export function seabed(mask: DataTexture) {
+  const data = mask.image.data!
+  const points: number[] = [], indices: number[] = []
+  const stride = width / density
+  for (let j = 0; j < height; j += density) {
+    for (let i = 0; i < width; i += density) {
+      const x = region.x + (i + 0.5) / density, z = region.z + (j + 0.5) / density
+      const d = DataUtils.fromHalfFloat(data[j * width + i])
+      const relief = Math.sin(x * 1.7 + z) * Math.cos(z * 1.2 - x * 0.4)
+      const n = points.length / 3
+      points.push(x, -0.18 - Math.max(0, d) * (0.24 + 0.064 * relief), z)
+      if (i && j && d < 12 && d > -2) {
+        indices.push(n - stride - 1, n - 1, n, n - stride - 1, n, n - stride)
+      }
+    }
+  }
+  const geometry = new BufferGeometry()
+  geometry.setAttribute('position', new Float32BufferAttribute(points, 3))
+  geometry.setIndex(indices)
+  geometry.computeVertexNormals()
+  return geometry
+}
+
+// One shared index buffer across the near grid and its expanding outer bands.
+export function surfaceGrid(low: boolean) {
+  const cell = low ? 1 : 0.5
+  // Keep metre spacing through the second buoy gate before expanding into fog.
+  const segments = 64 / cell + 2 * (24 + 12)
+  const geometry = new PlaneGeometry(segments * cell, segments * cell, segments, segments)
+  const p = geometry.getAttribute('position')
+  function expand(v: number) {
+    const band = (Math.abs(v) - 32) / cell
+    if (band <= 0) return v
+    return Math.sign(v) * (band <= 24 ? 32 + band : 56 + 2 ** ((band - 24) * 0.75) - 1)
+  }
+  for (let i = 0; i < p.count; i++) {
+    p.setXYZ(i, expand(p.getX(i)), 0, -expand(p.getY(i)))
+    geometry.getAttribute('normal').setXYZ(i, 0, 1, 0)
+  }
+  return { geometry, cell }
+}
+
+// Bake a seamless height field and its slopes once. Alpha stores the distance
+// between the two closest jittered cells for refracted light on the sand.
+export function rippleMap() {
+  const size = 256, cells = 16
+  const random = randomSequence(7301)
+  const field = Float32Array.from({ length: size * size }, random)
+  const data = new Uint8Array(size * size * 4)
+  const wrap = (x: number, y: number) => (x & 255) + (y & 255) * size
+  const smooth = (x: number) => x * x * (3 - 2 * x)
+  const mix = (a: number, b: number, t: number) => a + (b - a) * t
+  function noise(x: number, y: number, period: number) {
+    const i = Math.floor(x), j = Math.floor(y)
+    const u = smooth(x - i), v = smooth(y - j)
+    const left = i % period, right = (i + 1) % period
+    const top = j % period * size, bottom = (j + 1) % period * size
+    return mix(mix(field[top + left], field[top + right], u),
+      mix(field[bottom + left], field[bottom + right], u), v)
+  }
+  for (let j = 0; j < size; j++) {
+    for (let i = 0; i < size; i++) {
+      const x = i * cells / size, y = j * cells / size
+      const k = 4 * wrap(i, j)
+      data[k + 2] = 255 * (0.62 * noise(x, y, 16) + 0.26 * noise(2 * x, 2 * y, 32)
+        + 0.12 * noise(4 * x, 4 * y, 64))
+      let first = 4, second = 4
+      for (let b = Math.floor(y) - 1; b <= Math.floor(y) + 1; b++) {
+        for (let a = Math.floor(x) - 1; a <= Math.floor(x) + 1; a++) {
+          const n = (a & 15) + (b & 15) * cells
+          const d = (a + field[n] - x) ** 2 + (b + field[n + 256] - y) ** 2
+          second = Math.min(second, Math.max(first, d))
+          first = Math.min(first, d)
+        }
+      }
+      data[k + 3] = 255 * Math.min(1, Math.sqrt(second) - Math.sqrt(first))
+    }
+  }
+  const slope = (a: number, b: number) => Math.max(0, Math.min(255, 128 + 4 * (data[a * 4 + 2] - data[b * 4 + 2])))
+  for (let j = 0; j < size; j++) {
+    for (let i = 0; i < size; i++) {
+      const k = 4 * wrap(i, j)
+      data[k] = slope(wrap(i - 1, j), wrap(i + 1, j))
+      data[k + 1] = slope(wrap(i, j - 1), wrap(i, j + 1))
+    }
+  }
+  const texture = new DataTexture(data, size, size)
+  texture.wrapS = texture.wrapT = RepeatWrapping
+  texture.magFilter = LinearFilter
+  texture.minFilter = LinearMipmapLinearFilter
+  texture.generateMipmaps = true
+  texture.needsUpdate = true
+  return texture
+}

@@ -1,0 +1,290 @@
+import { InstancedMesh, Matrix4, Mesh, MathUtils, Raycaster, Vector3, type Object3D, type PerspectiveCamera } from 'three'
+import type { Pose } from './simulation'
+
+// One unit is one metre. The launch sits at (0, 0, 0), facing north (-Z).
+export const channel = {
+  crane: { x: -8.5, z: -64, baseWidth: 4.4 },
+  jetty: { edge: -4, length: 12 },
+  gates: [-18, -46],
+  halfWidth: 6,
+}
+
+export function frameHarbour(camera: PerspectiveCamera, width: number, height: number, touch = false) {
+  const wide = MathUtils.smoothstep(width / height, 0.46, 1.6)
+  const pitch = MathUtils.degToRad(40 + 2 * wide)
+  const yaw = MathUtils.degToRad(5 + 11 * wide)
+  const distance = 17.6 + 1.4 * wide
+  const horizontal = distance * Math.cos(pitch)
+  const anchor = touch ? 0.55 + 0.04 * wide : 0.65 + 0.03 * wide
+  camera.position.set(horizontal * Math.sin(yaw), distance * Math.sin(pitch), horizontal * Math.cos(yaw))
+  camera.lookAt(0, 0, 0)
+  camera.fov = 76.5 - 3 * wide
+  // Shift the principal point to leave room ahead without tilting the boat out of view.
+  camera.setViewOffset(width, height, 0, (0.5 - anchor) * height, width, height)
+  camera.updateMatrixWorld()
+  return { distance, pitch, yaw }
+}
+
+// A sparse set of surface points lets the boom anticipate the sides of an
+// obstacle. The final sightline check still uses the actual harbour meshes.
+function sampleObstacles(obstacles: Object3D[]) {
+  const points: number[] = []
+  const seen = new Set<number>()
+  const matrix = new Matrix4()
+  const a = new Vector3(), b = new Vector3(), c = new Vector3(), p = new Vector3()
+  function sample() {
+    if (p.y < .7 || p.y > 40) return
+    const key = Math.round(p.x * 2) * 1000000 + Math.round(p.z * 2) * 100 + Math.round(p.y * 2)
+    if (seen.has(key)) return
+    seen.add(key)
+    points.push(p.x, p.y, p.z)
+  }
+  for (const root of obstacles) {
+    root.updateWorldMatrix(true, true)
+    root.traverse(mesh => {
+      if (!(mesh instanceof Mesh)) return
+      const { index, attributes: { position } } = mesh.geometry
+      const count = mesh instanceof InstancedMesh ? mesh.count : 1
+      for (let i = 0; i < count; i++) {
+        if (mesh instanceof InstancedMesh) {
+          mesh.getMatrixAt(i, matrix)
+          matrix.premultiply(mesh.matrixWorld)
+        } else matrix.copy(mesh.matrixWorld)
+        for (let j = 0; j < (index?.count ?? position.count); j += 3) {
+          a.fromBufferAttribute(position, index ? index.getX(j) : j).applyMatrix4(matrix)
+          b.fromBufferAttribute(position, index ? index.getX(j + 1) : j + 1).applyMatrix4(matrix)
+          c.fromBufferAttribute(position, index ? index.getX(j + 2) : j + 2).applyMatrix4(matrix)
+          if (Math.max(a.y, b.y, c.y) < .7) continue
+          b.sub(a)
+          c.sub(a)
+          // Cap subdivision of large, distant headland faces.
+          const rows = MathUtils.clamp(Math.ceil(Math.max(b.length(), c.length())), 1, 8)
+          for (let u = 0; u <= rows; u++) {
+            for (let v = 0; v <= rows - u; v++) {
+              p.copy(a).addScaledVector(b, u / rows).addScaledVector(c, v / rows)
+              sample()
+            }
+          }
+        }
+      }
+    })
+  }
+  return new Float32Array(points)
+}
+
+const minPitch = MathUtils.degToRad(25)
+const maxPitch = MathUtils.degToRad(65)
+const damping = (rate: number, dt: number) => 1 - Math.exp(-rate * dt)
+
+export class FollowCamera {
+  private camera: PerspectiveCamera
+  private obstacles: Object3D[]
+  private samples: Float32Array
+  private nearby: Float32Array
+  private sampleCentre = new Vector3(Infinity, 0, 0)
+  private nearbyCount = 0
+  private ray = new Raycaster()
+  private focus = new Vector3()
+  private direction = new Vector3()
+  private eye = new Vector3()
+  private lastProbe = new Vector3(Infinity, 0, 0)
+  private lastBoat = new Vector3(Infinity, 0, 0)
+  private clearance = Infinity
+  private base = { distance: 19, pitch: 0, yaw: 0 }
+  private yaw = 0
+  private bearing = 0
+  private manual = false
+  private elevation = 0
+  private pitch = 0
+  private lift = 0
+  private distance = 19
+  private zoomScale = 1
+  private recovery = 0
+  private lead = 0
+  private framingDistance = 9
+
+  constructor(camera: PerspectiveCamera, obstacles: Object3D[]) {
+    this.camera = camera
+    this.obstacles = obstacles
+    this.samples = sampleObstacles(obstacles)
+    this.nearby = new Float32Array(this.samples.length)
+  }
+
+  resize(width: number, height: number, touch = false) {
+    const initial = !this.base.pitch
+    this.base = frameHarbour(this.camera, width, height, touch)
+    this.framingDistance = Math.max(9, 4.15 / (this.camera.aspect * Math.tan(MathUtils.degToRad(this.camera.fov / 2))))
+    if (initial) this.reset()
+    else if (!this.manual) this.elevation = this.base.pitch
+    this.lastProbe.x = Infinity
+  }
+
+  reset() {
+    this.focus.set(0, 0, 0)
+    this.lead = this.lift = this.recovery = 0
+    this.yaw = this.bearing = this.base.yaw
+    this.pitch = this.elevation = this.base.pitch
+    this.manual = false
+    this.zoomScale = 1
+    this.distance = this.base.distance
+    this.camera.zoom = 1
+    if (this.camera.view) this.camera.view.offsetX = 0
+    this.camera.updateProjectionMatrix()
+    this.lastProbe.x = Infinity
+  }
+
+  recenter() {
+    this.manual = false
+    this.elevation = this.base.pitch
+    this.zoomScale = 1
+  }
+
+  orbit(dx: number, dy: number) {
+    if (!dx && !dy) return
+    if (!this.manual) {
+      this.bearing = this.yaw
+      this.elevation = this.pitch
+      this.manual = true
+    }
+    this.bearing -= dx * 0.007
+    this.elevation = MathUtils.clamp(this.elevation + dy * 0.005, minPitch, maxPitch)
+  }
+
+  zoom(pixels: number) {
+    this.scaleZoom(Math.exp(pixels * 0.0012))
+  }
+
+  scaleZoom(ratio: number) {
+    this.zoomScale = MathUtils.clamp(this.zoomScale * ratio, 0.55, 1.85)
+  }
+
+  private aim(pitch: number, arm: number) {
+    const cos = Math.cos(pitch)
+    this.direction.set(Math.sin(this.yaw) * cos, Math.sin(pitch), Math.cos(this.yaw) * cos)
+    this.eye.copy(this.focus).addScaledVector(this.direction, arm)
+  }
+
+  // The longest zoomed-out arm is under 37 m. Keep a margin for the
+  // anticipation corridor and refresh only after five metres of travel.
+  private selectNearby() {
+    if (this.sampleCentre.distanceToSquared(this.focus) < 25) return
+    this.sampleCentre.copy(this.focus)
+    this.nearbyCount = 0
+    for (let i = 0; i < this.samples.length; i += 3) {
+      const x = this.samples[i] - this.focus.x
+      const z = this.samples[i + 2] - this.focus.z
+      if (x * x + z * z > 48 * 48) continue
+      this.nearby[this.nearbyCount++] = this.samples[i]
+      this.nearby[this.nearbyCount++] = this.samples[i + 1]
+      this.nearby[this.nearbyCount++] = this.samples[i + 2]
+    }
+  }
+
+  private elevationMargin() {
+    // Raise the view over nearby rocks and piers before they can force a
+    // close zoom. Weight by bearing so a passing edge doesn't change pitch.
+    const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw)
+    let lift = 0
+    const points = this.nearby
+    for (let i = 0; i < this.nearbyCount; i += 3) {
+      const x = points[i] - this.focus.x, z = points[i + 2] - this.focus.z
+      const r2 = x * x + z * z
+      if (r2 > 121) continue
+      const along = x * sin + z * cos
+      if (along <= 0) continue
+      const side = Math.abs(x * cos - z * sin)
+      const weight = (1 - MathUtils.smoothstep(side, 1, 4)) *
+        (1 - MathUtils.smoothstep(r2, 49, 121)) * Math.min(1, along)
+      const required = Math.min(maxPitch, Math.atan2(points[i + 1] + .55, along))
+      lift = Math.max(lift, (required - this.pitch) * weight)
+    }
+    return lift
+  }
+
+  private anticipate(arm: number) {
+    const points = this.nearby, dir = this.direction
+    let safe = arm
+    for (let i = 0; i < this.nearbyCount; i += 3) {
+      const x = points[i] - this.focus.x, z = points[i + 2] - this.focus.z, y = points[i + 1]
+      const along = x * dir.x + y * dir.y + z * dir.z
+      if (along < 3 || along > safe + 1) continue
+      const gap = Math.sqrt(Math.max(0, x * x + y * y + z * z - along * along))
+      // The safety corridor widens with distance to allow time to retract.
+      const weight = MathUtils.smoothstep(gap, 1, 2.5 + along * .32)
+      const stop = Math.max(8, along - 1)
+      safe = Math.min(safe, stop + (arm - stop) * weight)
+    }
+    return safe
+  }
+
+  private probe(pose: Pose) {
+    const { origin, direction } = this.ray.ray
+    origin.set(pose.x, 0.55, pose.z)
+    direction.subVectors(this.eye, origin)
+    this.ray.far = direction.length() + 0.7
+    direction.normalize()
+    const hit = this.ray.intersectObjects(this.obstacles)[0]
+    return hit ? hit.point.sub(this.focus).dot(this.direction) - 0.85 : Infinity
+  }
+
+  update(pose: Pose, speed: number, seconds: number, reduced: boolean) {
+    const follow = damping(9, seconds)
+    const manual = damping(13, seconds)
+    // Compensate for follow lag and ease the gaze ahead along signed travel.
+    const look = reduced || this.manual ? 0 : speed * 0.095 * MathUtils.smoothstep(this.distance, 9, 17)
+    this.lead += (look - this.lead) * damping(5, seconds)
+    const ahead = this.lead + speed / 9
+    this.focus.x += (pose.x + ahead * Math.sin(pose.yaw) - this.focus.x) * follow
+    this.focus.z += (pose.z - ahead * Math.cos(pose.yaw) - this.focus.z) * follow
+
+    if (this.manual) {
+      this.yaw += (this.bearing - this.yaw) * manual
+    } else {
+      const delta = this.base.yaw - (reduced ? 0 : pose.yaw) - this.yaw
+      this.yaw += Math.atan2(Math.sin(delta), Math.cos(delta)) * damping(5, seconds)
+    }
+    this.pitch += (this.elevation - this.pitch) * manual
+    const boost = reduced ? 0 : Math.max(0, speed - 8) * 0.35
+    const arm = Math.max(this.framingDistance, this.base.distance * this.zoomScale) + boost
+    this.selectNearby()
+    const lift = this.elevationMargin()
+    this.lift += (lift - this.lift) * damping(lift > this.lift ? 15 : 5, seconds)
+    if (this.lift < .001) this.lift = 0
+    this.aim(Math.min(maxPitch, this.pitch + this.lift), Math.max(arm, this.distance))
+    const preferred = this.anticipate(arm)
+    if (this.lastProbe.distanceToSquared(this.eye) > 0.01 ||
+        Math.hypot(pose.x - this.lastBoat.x, pose.z - this.lastBoat.z) > .1 ||
+        Math.abs(pose.yaw - this.lastBoat.y) > .035) {
+      this.lastProbe.copy(this.eye)
+      this.lastBoat.set(pose.x, pose.yaw, pose.z)
+      this.clearance = this.probe(pose)
+    }
+
+    // Retract before the near plane enters geometry. Brief gaps between palm
+    // leaves should not pump the camera back out.
+    if (this.clearance < this.distance) {
+      this.distance = Math.max(2, this.clearance)
+      this.recovery = .18
+    } else {
+      this.recovery = Math.max(0, this.recovery - seconds)
+    }
+    if (preferred < this.distance || !this.recovery) {
+      this.distance += (Math.min(preferred, Math.max(2, this.clearance)) - this.distance) *
+        damping(preferred < this.distance ? 16 : 5, seconds)
+    }
+    // At very close range on portrait screens, centre the entire silhouette
+    // (including the motor) and allow a small amount of extra horizontal room.
+    const tight = 1 - MathUtils.smoothstep(this.distance, 7.5, this.framingDistance)
+    const portrait = tight * (1 - MathUtils.smoothstep(this.camera.aspect, .46, .7))
+    const zoom = 1 - .16 * portrait
+    const view = this.camera.view!
+    const offset = -.06 * view.width * portrait * Math.sin(this.yaw + pose.yaw)
+    if (this.camera.zoom !== zoom || view.offsetX !== offset) {
+      this.camera.zoom = zoom
+      view.offsetX = offset
+      this.camera.updateProjectionMatrix()
+    }
+    this.camera.position.copy(this.focus).addScaledVector(this.direction, this.distance)
+    this.camera.lookAt(this.focus)
+  }
+}
