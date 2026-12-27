@@ -1,7 +1,10 @@
 import {
   CanvasTexture, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Quaternion,
-  SRGBColorSpace, Vector3, type Scene,
+  SRGBColorSpace, Vector3, type Scene, type Texture,
 } from 'three'
+import { align, instruments, place, type Rect } from './showcaseControls'
+import { slideScreen } from './showcaseMedia'
+import { ShowcaseState, type Selection } from './showcaseState'
 import { display } from './projectPort'
 import type { Docking } from './docking'
 
@@ -78,168 +81,325 @@ function emblem(c: CanvasRenderingContext2D, slug: string) {
   c.restore()
 }
 
-function paintedBoard(scene: Scene, signal: AbortSignal) {
-  const surface = document.createElement('canvas')
-  surface.width=1920
-  surface.height=1024
-  const c=surface.getContext('2d')!
-  const texture=new CanvasTexture(surface)
+function painting(width:number,height:number,signal:AbortSignal) {
+  const canvas=document.createElement('canvas')
+  canvas.width=width
+  canvas.height=height
+  const texture=new CanvasTexture(canvas)
   texture.colorSpace=SRGBColorSpace
-  texture.anisotropy=4
-  const panel=new Mesh(new PlaneGeometry(display.width,display.height),
-    new MeshBasicMaterial({map:texture,toneMapped:false}))
-  panel.name='Project pavilion display'
-  panel.position.set(display.x,display.y,display.z)
-  scene.add(panel)
   signal.addEventListener('abort',()=>texture.dispose(),{once:true})
-
-  return (item: HTMLElement, number: number, count: number, compact: boolean, reading: boolean) => {
-    c.fillStyle=ink
-    c.fillRect(0,0,1920,1024)
-    c.textAlign='center'
-    c.fillStyle=gold
-    c.font='bold 36px system-ui'
-    c.fillText('P R O J E C T    '+pad(number)+'   /   '+pad(count),960,69)
-    c.fillStyle=ivory
-    c.font='bold 118px "Segoe UI", sans-serif'
-    c.fillText(item.querySelector('h3')!.textContent!,960,195,1430)
-    c.fillStyle=gold
-    c.fillRect(0,229,1920,8)
-    const width = compact ? 1920 : 1128
-    c.fillStyle='#15555a'
-    c.fillRect(0,237,width,787)
-    c.fillStyle='#ffffff16'
-    for(let i=0;i<width;i+=49) c.fillRect(i,237,2,787)
-    for(let i=237;i<1024;i+=49) c.fillRect(0,i,width,2)
-    c.save()
-    c.translate((width-1128)/2,reading && !compact ? -55 : 0)
-    emblem(c,item.dataset.project!)
-    c.restore()
-    if (!compact) {
-      c.fillStyle=gold
-      c.fillRect(width,237,792,787)
-      c.fillStyle=ivory
-      c.fillRect(width+10,237,782,787)
-      if (!reading) {
-        c.fillStyle=ink
-        c.font='bold 64px system-ui'
-        c.fillText(item.querySelector('strong')!.textContent!,1528,568,706)
-        c.fillStyle='#a94127'
-        c.font='bold 45px system-ui'
-        c.fillText(item.querySelector('.label')!.textContent!.toUpperCase(),1528,675)
-      }
-    }
-    texture.needsUpdate=true
-  }
+  const c=canvas.getContext('2d')!
+  c.textAlign='center'
+  c.textBaseline='middle'
+  return {c,texture}
 }
 
-export function createShowcase(host: HTMLElement, scene: Scene, docking: Docking, signal: AbortSignal) {
-  const reader = host.querySelector<HTMLDialogElement>('#dock-reader')!
-  const title = reader.querySelector<HTMLElement>('#dock-title')!
-  const info = reader.querySelector<HTMLElement>('.dock-projects')!
-  const items = [...info.querySelectorAll<HTMLElement>('[data-project]')]
-  const selectors = reader.querySelectorAll<HTMLButtonElement>('#selector button')
-  const gallery = reader.querySelector<HTMLElement>('#gallery-bar')!
-  const slideButtons = gallery.querySelectorAll('button')
-  const slides = reader.querySelector<HTMLElement>('#slides')!
-  const counter = gallery.querySelector('output')!
-  const paint = paintedBoard(scene,signal)
-  let index=0, photo=0, request=0
-  let media: HTMLImageElement[]=[]
-  let compact=false, reading=false
-  const current=()=>items[index]
-
-  function repaint() {
-    if (current()) paint(current(),index+1,items.length,compact,reading)
-  }
-
-  function showPhoto(direction=0) {
-    const token=++request
-    if (media.length<2 && gallery.contains(document.activeElement)) title.focus({preventScroll:true})
-    gallery.hidden=media.length===0
-    if (!media.length) {
-      slides.replaceChildren()
-      return
-    }
-    photo=(photo+direction+media.length)%media.length
-    counter.value=(photo+1)+' / '+media.length
-    slideButtons.forEach(b=>b.hidden=media.length<2)
-    const asset=media[photo]
-    const image=new Image()
-    image.alt=asset.alt
-    image.decoding='async'
-    image.onload=()=>{
-      if (signal.aborted || token!==request) return
-      slides.replaceChildren(image)
-    }
-    image.onerror=()=>{
-      if (signal.aborted || token!==request) return
-      media.splice(photo,1)
-      showPhoto()
-    }
-    image.src=asset.src
-  }
-
-  function select(direction:number) {
-    if (!items.length) return
-    if (reading) title.focus({preventScroll:true})
-    index=(index+direction+items.length)%items.length
-    items.forEach((item,i)=>item.hidden=i!==index)
-    info.scrollTop=0
-    slides.replaceChildren()
-    photo=0
-    media=[...current().querySelector('template')!.content.querySelectorAll('img')]
-    if (reading) showPhoto()
-    repaint()
-  }
-
-  selectors.forEach((button,i)=>{
-    button.disabled=items.length<2
-    button.addEventListener('click',()=>select(i?1:-1),{signal})
-  })
-  slideButtons.forEach((button,i)=>button.addEventListener('click',()=>showPhoto(i?1:-1),{signal}))
-  reader.addEventListener('keydown',event=>{
-    if (!reading || event.altKey || event.metaKey || event.ctrlKey) return
-    if (event.key==='ArrowLeft'||event.key==='ArrowRight') {
-      event.preventDefault()
-      if (!event.repeat) select(event.key==='ArrowLeft'?-1:1)
-    } else if (event.key==='Enter' && !(event.target as Element).closest('a,button')) {
-      event.preventDefault()
-      if (!event.repeat) current()?.querySelector<HTMLAnchorElement>('[data-study]')?.click()
-    }
-  },{signal})
-  select(0)
-
-  // Blend a separate lens with the live follow view. The normal orbit never changes.
+export function createShowcase(host:HTMLElement,scene:Scene,docking:Docking,signal:AbortSignal) {
+  const reader=host.querySelector<HTMLDialogElement>('#dock-reader')!
+  const find=<T extends HTMLElement=HTMLElement>(q:string)=>reader.querySelector<T>(q)!
+  const title=find('#dock-title')
+  const info=find('.dock-projects')
+  const records=[...info.querySelectorAll<HTMLElement>('[data-project]')].map(el=>({
+    id:el.dataset.project!,el,name:el.querySelector('h3')!.textContent!,
+    images:[...el.querySelector('template')!.content.querySelectorAll('img')],
+  }))
+  const state=new ShowcaseState(records)
   const lens=new PerspectiveCamera()
   const eye=new Vector3(display.x,display.y,display.z+11)
   const forward=new Quaternion()
-  let progress=0, lastWidth=0, lastHeight=0, boardWidth=0, centre=0
-  return (camera:PerspectiveCamera,dt:number,reduced:boolean)=>{
-    const active=docking.destination?.id==='projects' && docking.mode==='reading' && !!items.length
+  const controls=instruments(scene,reader,lens,()=>state.mode==='active',signal)
+  const selectors=[...reader.querySelectorAll<HTMLButtonElement>('#selector button')]
+  const gallery=find('#gallery-bar')
+  const arrows=[...gallery.querySelectorAll('button')]
+  const counter=find<HTMLOutputElement>('#gallery-bar output')
+  const status=find<HTMLOutputElement>('#media-state')
+  const pages=find('#pages')
+  const caption=find('#slides')
+  const exit=find('#dock-close')
+  const cover=painting(1128,660,signal)
+  const header=painting(1536,208,signal)
+  const banner=new Mesh(new PlaneGeometry(),new MeshBasicMaterial({map:header.texture,toneMapped:false}))
+  // Letter the fittings for the approach shot too. In the settled view native
+  // controls take over these faces, so text can be read, focused and scrolled.
+  const lettering=painting(1200,640,signal)
+  const preview=new Mesh(new PlaneGeometry(),new MeshBasicMaterial({
+    map:lettering.texture,transparent:true,depthWrite:false,toneMapped:false,
+  }))
+  place(preview,[0,0,1200,640],.27,0)
+  scene.add(banner,preview)
+  const screen=slideScreen(scene,cover.texture,signal)
+  let compact=false, reduced=false, lastWidth=0, lastHeight=0, boardWidth=0, centre=0
+  let swing=0
+  const dots:HTMLButtonElement[]=[]
+  for (let i=0;i<Math.min(9,Math.max(0,...records.map(r=>r.images.length)));i++) {
+    const b=document.createElement('button')
+    pages.append(b)
+    dots.push(b)
+    b.addEventListener('click',()=>{
+      const photo=Number(b.dataset.index)
+      choose({project:state.index,photo},photo-state.visible.photo)
+    },{signal})
+  }
+
+  function paint() {
+    const item=records[state.index]
+    const c=header.c
+    c.fillStyle=ink
+    c.fillRect(0,0,1536,208)
+    c.fillStyle=gold
+    c.save()
+    if(compact) c.scale(1,.51)
+    c.font='bold '+(compact?83:45)+'px system-ui'
+    c.fillText('PROJECT   '+pad(state.index+1)+'   /   '+pad(records.length),768,compact?79:42)
+    c.fillStyle=ivory
+    const y=compact ? 244 : 132
+    c.font='bold '+(compact?152:106)+'px "Segoe UI", sans-serif'
+    if(c.measureText(item.name).width>1720) {
+      const words=item.name.split(' ')
+      let cut=1
+      for(let i=2;i<words.length;i++) {
+        if(Math.abs(words.slice(0,i).join(' ').length-item.name.length/2) <
+          Math.abs(words.slice(0,cut).join(' ').length-item.name.length/2)) cut=i
+      }
+      c.font='bold '+(compact?108:68)+'px system-ui'
+      const gap=compact ? 60 : 36
+      c.fillText(words.slice(0,cut).join(' '),768,y-gap,1440)
+      c.fillText(words.slice(cut).join(' '),768,y+gap,1440)
+    } else c.fillText(item.name,768,y,1440)
+    c.restore()
+    header.texture.needsUpdate=true
+    const art=cover.c
+    art.fillStyle='#15555a'
+    art.fillRect(0,0,1128,660)
+    art.fillStyle='#ffffff16'
+    for(let i=0;i<1128;i+=47) art.fillRect(i,0,2,660)
+    for(let i=0;i<660;i+=47) art.fillRect(0,i,1128,2)
+    art.save()
+    art.translate(0,-300)
+    emblem(art,item.id)
+    art.restore()
+    cover.texture.needsUpdate=true
+  }
+
+  function layout() {
+    controls.reset()
+    const item=records[state.index]
+    if (!item) return
+    const target=44*1200/boardWidth
+    const consoleHeight=Math.max(76,target)
+    const consoleY=compact ? 790 : 630-consoleHeight
+    const withGallery=state.count>1
+    const stripHeight=withGallery ? Math.max(62,target) : 0
+    const stripY=compact ? 620 : consoleY-stripHeight-7
+    const top=compact ? 188 : 116
+    const head:Rect=compact ? [302,12,596,159] : [253,11,694,92]
+    const frame:Rect=compact ? [12,top,1176,420] : [253,top,694,stripY-top-7]
+    controls.panel(head)
+    place(banner,head,.104,0)
+    controls.panel(frame)
+    place(screen.mesh,frame,.104,0)
+    align(status,[frame[0],frame[1]+frame[3]/2-20,frame[2],50])
+    const room=600*(lastWidth/boardWidth-1)-52
+    const extend=!compact && state.mode==='active' && boardWidth<900 && room>40
+      ? Math.min(235,room) : 0
+    const sideWidth=compact ? 286 : 222+extend
+    const sideHeight=compact ? 166 : 156
+    selectors.forEach((button,i)=>{
+      const name=records[i?state.next:state.previous].name
+      button.querySelector('b')!.textContent=name
+      button.title=name
+      button.hidden=records.length<2
+      if (!button.hidden) controls.key(button,[i?1188+extend-sideWidth:12-extend,10,sideWidth,sideHeight])
+    })
+    const panels=item.el.querySelectorAll<HTMLElement>('.overview,.credits')
+    panels.forEach((panel,i)=>{
+      panel.removeAttribute('style')
+      panel.classList.remove('instrument')
+      if (!compact) {
+        const y=records.length>1 ? 184 : 12
+        const rect:Rect=[i?966:12-extend,y,sideWidth,625-y]
+        controls.panel(rect)
+        align(panel,rect)
+      }
+    })
+    gallery.hidden=!withGallery
+    if (withGallery) {
+      const span=compact?1180:696
+      const cells=Math.max(1,Math.min(dots.length,state.count,Math.floor(span/target)-2))
+      const cell=Math.min(span/(cells+2),stripHeight*1.25)
+      const left=600-(cells+2)*cell/2
+      const start=Math.min(Math.max(0,state.visible.photo-Math.floor(cells/2)),state.count-cells)
+      controls.console([left-3,stripY,cell*(cells+2)+6,stripHeight])
+      arrows.forEach((button,i)=>controls.key(button,[left+i*(cells+1)*cell,stripY,cell,stripHeight]))
+      dots.forEach((b,i)=>{
+        b.hidden=i>=cells
+        if (b.hidden) return
+        const n=start+i
+        b.dataset.index=String(n)
+        b.setAttribute('aria-label','Screenshot '+(n+1)+' of '+state.count)
+        b.setAttribute('aria-current',String(n===state.visible.photo))
+        controls.key(b,[left+(i+1)*cell,stripY,cell,stripHeight],true)
+      })
+      counter.value=(state.visible.photo+1)+' / '+state.count
+    }
+    const links=[...item.el.querySelectorAll<HTMLAnchorElement>('.project-links a')]
+    const actions:HTMLElement[]=[...links,exit]
+    const width=compact ? 1184 : 700
+    const step=Math.min(width/actions.length,compact ? 416 : 262)
+    controls.console([600-width/2,consoleY,width,consoleHeight])
+    actions.forEach((button,i)=>controls.key(button,[600+step*(i-actions.length/2),consoleY,step,consoleHeight]))
+    const c=lettering.c
+    c.clearRect(0,0,1200,640)
+    if(!compact) {
+      c.fillStyle=ivory
+      c.font='bold 25px system-ui'
+      if(records.length>1) {
+        c.fillText(records[state.previous].name,123,62,193)
+        c.fillText(records[state.next].name,1077,62,193)
+        c.font='bold 56px system-ui'
+        c.fillText('←',123,116)
+        c.fillText('→',1077,116)
+      }
+      c.font='bold 21px system-ui'
+      actions.forEach((el,i)=>c.fillText(el===exit?'Exit':el.textContent!.trim(),
+        600+step*(i+.5-actions.length/2),consoleY+consoleHeight/2,step-20))
+      for(const [i,field] of ['strong','.label'].entries()) {
+        const x=i?1077:123
+        c.fillStyle=ivory
+        c.fillRect(x-111,184,222,441)
+        c.fillStyle=ink
+        c.font='bold 26px system-ui'
+        c.fillText(item.el.querySelector(field)!.textContent!,x,405,190)
+        c.fillStyle='#ac5424'
+        c.fillRect(x-41,443,82,5)
+      }
+    }
+    lettering.texture.needsUpdate=true
+    controls.feedback()
+    if(state.mode==='inactive' || state.mode==='closing') exit.removeAttribute('style')
+  }
+
+  function publish() {
+    const item=records[state.index]
+    records.forEach(record=>record.el.hidden=item!==record)
+    info.scrollTop=0
+    for (const part of item.el.querySelectorAll('.overview,.credits')) part.scrollTop=0
+    title.textContent=item.name
+    paint()
+    layout()
+  }
+
+  async function choose(target:Selection,direction:number) {
+    if (state.mode==='inactive'||state.mode==='closing') return
+    const revision=state.begin(target)
+    const item=records[target.project]
+    status.value=item.images.length?'Loading image…':''
+    let texture:Texture|null=null
+    while(item.images.length) {
+      texture=await screen.cache.load(item.images[target.photo].src)
+      if(signal.aborted || revision!==state.revision) return
+      if(texture) break
+      item.images.splice(target.photo,1)
+      target.photo%=Math.max(1,item.images.length)
+    }
+    const changed=state.index!==target.project
+    if(!state.commit(revision)) return
+    // Keep the old title and image together until the target is ready.
+    // Across projects wipe from the new emblem, never from unrelated media.
+    if (changed || gallery.contains(document.activeElement)) title.focus({preventScroll:true})
+    if(changed) {
+      publish()
+      swing=reduced?0:1
+      screen.reveal(cover.texture,direction,true)
+    } else layout()
+    status.value=''
+    caption.setAttribute('aria-label',item.images[target.photo]?.alt ?? item.name+' illustration')
+    screen.reveal(texture??cover.texture,direction,reduced)
+    if(item.images.length>1) {
+      const next=(target.photo+1)%item.images.length
+      void screen.cache.load(item.images[next].src,true)
+    }
+  }
+
+  selectors.forEach((b,i)=>b.addEventListener('click',()=>{
+    const dir=i?1:-1
+    choose(state.project(dir),dir)
+  },{signal}))
+  arrows.forEach((b,i)=>b.addEventListener('click',()=>{
+    const dir=i?1:-1
+    choose(state.slide(dir),dir)
+  },{signal}))
+  reader.addEventListener('keydown',e=>{
+    if(state.mode!=='active'||e.ctrlKey||e.altKey||e.metaKey) return
+    if(e.key==='ArrowLeft'||e.key==='ArrowRight') {
+      e.preventDefault()
+      const dir=e.key==='ArrowLeft'?-1:1
+      if(!e.repeat && records.length>1) choose(state.project(dir),dir)
+    } else if(e.key==='Enter' && !(e.target as Element).closest('button,a')) {
+      e.preventDefault()
+      if(!e.repeat) records[state.index].el.querySelector<HTMLAnchorElement>('[data-study]')?.click()
+    }
+  },{signal})
+  signal.addEventListener('abort',()=>{
+    state.cancel()
+    pages.replaceChildren()
+    reader.classList.remove('settled','compact')
+    exit.removeAttribute('style')
+    exit.classList.remove('instrument')
+    controls.clear()
+  },{once:true})
+
+  return (camera:PerspectiveCamera,dt:number,reduce:boolean)=>{
+    reduced=reduce
+    const open=docking.destination?.id==='projects' && docking.mode==='reading' && records.length>0
+    const previous=state.mode
+    state.frame(open,dt,reduce)
+    const entering=open && (previous==='inactive'||previous==='closing')
+    const leaving=!open && (previous==='active'||previous==='opening')
     const {width,height}=camera.view!
-    const resize=width!==lastWidth || height!==lastHeight
-    if (resize || active!==reading) {
+    if (leaving) {
+      state.cancel()
+      screen.cache.cancel()
+      screen.settle()
+      controls.clear()
+      swing=0
+      status.value=''
+    }
+    if(width!==lastWidth || height!==lastHeight || entering || leaving) {
+      const initial=!lastWidth
       lastWidth=width
       lastHeight=height
-      compact=width<690 && height>width
-      const changed=active!==reading
-      reading=active
-      if(changed && active) showPhoto()
-      if(changed && !active) { request++; slides.replaceChildren() }
-      boardWidth=Math.min(width*(compact ? .87 : .75),height*(compact ? .91 : 1.21))
-      centre=compact ? Math.max(88+boardWidth*.27,height*.255) : height*.558
+      compact=open && width<740 && height>width
+      boardWidth=Math.min(width*(compact ? .9 : .81),height*1.22)
+      centre=compact ? Math.max(97+boardWidth*.2667,height*.253) : height*.562
       reader.style.setProperty('--board',boardWidth+'px')
       reader.style.setProperty('--centre',centre+'px')
       reader.classList.toggle('compact',compact)
-      repaint()
+      if(records.length) {
+        if(initial) {
+          publish()
+          screen.reveal(cover.texture,1,true)
+        } else {
+          paint()
+          layout()
+        }
+      }
+      if(entering) choose({...state.visible},1)
     }
-    progress=reduced?Number(active):Math.max(0,Math.min(1,progress+dt*(active?1.65:-2.8)))
-    if (reader.classList.contains('settled') !== (progress===1)) {
-      reader.classList.toggle('settled',progress===1)
+    if(previous!==state.mode) {
+      if (state.mode==='active' && !entering) layout()
+      preview.visible=state.mode!=='active'
+      reader.dataset.showcase=state.mode
+      reader.classList.toggle('settled',state.mode==='active')
     }
-    if(!progress) return camera
-    const mix=progress*progress*(3-2*progress)
+    if(swing || banner.rotation.x) {
+      swing=reduce?0:Math.max(0,swing-dt*3.5)
+      banner.rotation.x=.014*Math.sin(Math.PI*swing)
+    }
+    if(screen.update(dt,reduce)===1 && state.transition==='revealing') state.transition='idle'
+    const t=state.progress
+    if(!t) return camera
+    const mix=t*t*(3-2*t)
     lens.position.copy(camera.position).lerp(eye,mix)
     lens.quaternion.copy(camera.quaternion).slerp(forward,mix)
     lens.fov=camera.fov

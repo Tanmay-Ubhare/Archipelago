@@ -191,14 +191,13 @@ function yard(g: Geometry) {
 }
 
 // The visible front plane and selector centres are shared with the camera and hit targets.
-export const display = { ...world.projects.focus, y:5.18, width:12, height:6.4, selector:5.25, rise:2.46 }
+export const display = { ...world.projects.focus, y:5.18, width:12, height:6.4 }
 
 function pavilion(g: Geometry) {
-  const {x,y,z,selector,rise} = display
+  const {x,y,z} = display
   const timber = 0x804527
   g.beveledBox([x,y,z-.28],[12.66,7.03,.47],timber)
   g.box([x,y,z-.1],[12.25,6.62,.18],ink)
-  g.box([x,y+1.745,z+.024],[12.1,.055,.069],brass)
   for (const side of [-1,1]) {
     const u = x+side*6.54
     for (const depth of [z-.17,z-4.75]) {
@@ -212,7 +211,7 @@ function pavilion(g: Geometry) {
     g.box([u,8.73,z-2.5],[.53,.33,6.97],timber)
     g.post([u,7.92,z],[u,8.71,z+.91],.13,timber)
     g.box([x+side*6.13,y,z+.015],[.082,6.76,.1],brass)
-    for (const h of [-3.31,1.745,3.31]) {
+    for (const h of [-3.31,3.31]) {
       g.post([x+side*6.13,y+h,z+.055],[x+side*6.13,y+h,z+.1],.081,iron)
     }
     g.box([x,y+side*3.31,z+.022],[12.31,.085,.106],brass)
@@ -221,12 +220,6 @@ function pavilion(g: Geometry) {
     g.post([u,6.16,z+.75],[u,6.89,z+.75],.259,0xffd078)
     for (const h of [6.15,6.89]) g.post([u,h-.077,z+.75],[u,h+.077,z+.75],.335,ink)
     for (const dx of [-.19,.19]) g.box([u+dx,6.52,z+.93],[.038,.77,.041],ink)
-    const cx=x+side*selector, cy=y+rise
-    g.post([cx,cy,z],[cx,cy,z+.085],.55,brass)
-    g.post([cx,cy,z+.08],[cx,cy,z+.13],.454,teal)
-    g.box([cx,cy,z+.142],[.53,.082,.035],cream)
-    for (const dy of [-1,1]) g.box([cx+.14*side,cy+.103*dy,z+.146],
-      [.327,.084,.041],cream,[0,0,-side*dy*.76])
     for (let i=0;i<7;i++) {
       const v=z-2.44+side*(i+.5)*.53, h=10.68-i*.249
       g.box([x,h,v],[14.79,.18,.67],i%2?0xa44830:0xbd5d3e,[side*.44,0,0])

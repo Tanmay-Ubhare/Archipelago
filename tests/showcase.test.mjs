@@ -34,3 +34,69 @@ test('gallery sources remain inert until selected and have independent controls'
     assert.ok(html.includes('aria-label="' + name + '"'))
   }
 })
+
+import { ShowcaseState } from '../src/sea/showcaseState.ts'
+import { SlideCache } from '../src/sea/showcaseMedia.ts'
+
+test('cyclic navigation keeps a complete committed record during requests and cancels on exit', () => {
+  const state=new ShowcaseState([{id:'first',images:[1,2,3]},{id:'last',images:[]}])
+  state.frame(true,.1,false)
+  assert.equal(state.mode,'opening')
+  state.frame(true,1,false)
+  assert.equal(state.mode,'active')
+  assert.deepEqual(state.slide(-1),{project:0,photo:2})
+  const stale=state.begin(state.slide(1))
+  const current=state.begin(state.project(-1))
+  assert.equal(state.id,'first')
+  assert.equal(state.commit(stale),false)
+  assert.ok(state.commit(current))
+  assert.equal(state.id,'last')
+  assert.equal(state.count,0)
+  assert.equal(state.next,0)
+  assert.equal(state.previous,0)
+  assert.deepEqual(state.slide(1),{project:1,photo:0})
+  const pending=state.begin(state.project(1))
+  state.cancel()
+  state.frame(false,.05,false)
+  assert.equal(state.mode,'closing')
+  assert.equal(state.commit(pending),false)
+  state.frame(false,.1,true)
+  assert.equal(state.mode,'inactive')
+  state.frame(true,0,true)
+  assert.equal(state.mode,'active')
+  assert.equal(state.id,'last')
+})
+
+test('gallery coalesces requests, bounds concurrent loads and disposes evicted textures', async t => {
+  const images=[]
+  const original=globalThis.Image
+  globalThis.Image=class {
+    constructor(){images.push(this)}
+    removeAttribute(){}
+  }
+  t.after(()=>{if(original)globalThis.Image=original;else delete globalThis.Image})
+  const cache=new SlideCache(2)
+  const first=cache.load('a')
+  assert.equal(cache.load('a'),first)
+  const b=cache.load('b')
+  assert.equal(await cache.load('speculative',true),null)
+  const c=cache.load('c')
+  assert.equal(await first,null)
+  images[1].onload()
+  images[2].onload()
+  let released=0
+  const pinned=await b
+  cache.retain(pinned)
+  pinned.addEventListener('dispose',()=>released++)
+  const other=await c
+  other.addEventListener('dispose',()=>released++)
+  const d=cache.load('d')
+  images[3].onload()
+  assert.ok(await d)
+  assert.equal(released,1)
+  assert.equal(await cache.load('b'),pinned)
+  const late=cache.load('e')
+  cache.dispose()
+  assert.equal(await late,null)
+  assert.equal(released,2)
+})

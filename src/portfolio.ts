@@ -65,11 +65,16 @@ function caseStudy(item: Project) {
 function plaque(item: Project) {
     return `<article data-project="${item.slug}" hidden>
       <h3>${escapeHtml(item.title)}</h3>
-      <p class="label">${escapeHtml(item.status.replaceAll('-', ' '))}</p>
-      <strong>${escapeHtml(item.category ?? 'Project')}</strong>
-      <p>${escapeHtml(item.summary)}</p>
-      <h4>My role</h4><p>${escapeHtml(item.role)}</p>
-      <h4>Technology</h4><p>${item.verifiedTools.map(escapeHtml).join(' · ')}</p>
+      <div class="overview" tabindex="0">
+        <p class="label">${escapeHtml(item.status.replaceAll('-', ' '))}</p>
+        <strong>${escapeHtml(item.category ?? 'Project')}</strong>
+        <p>${escapeHtml(item.summary)}</p>
+        ${item.links?.map(link => `<small>${escapeHtml(link.url.replace(/^https:\/\//,''))}</small>`).join('') ?? ''}
+      </div>
+      <div class="credits" tabindex="0">
+        ${item.role ? `<h4>My role</h4><p>${escapeHtml(item.role)}</p>` : ''}
+        ${item.verifiedTools.length ? `<h4>Technology</h4><p>${item.verifiedTools.map(escapeHtml).join(' · ')}</p>` : ''}
+      </div>
       <div class="project-links">
         ${item.caseStudy ? `<a data-study href="#/projects/${item.slug}" aria-haspopup="dialog">Read case study</a>` : ''}
         ${item.links?.map(link => `<a href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer"

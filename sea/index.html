@@ -100,18 +100,20 @@
           </div>
           <div data-page="projects" data-title="Projects" hidden>
             <div id="selector">
-              <button aria-label="Previous project" aria-keyshortcuts="ArrowLeft"></button>
-              <button aria-label="Next project" aria-keyshortcuts="ArrowRight"></button>
+              <button aria-label="Previous project" aria-keyshortcuts="ArrowLeft"><small>Previous</small><b></b><span>←</span></button>
+              <button aria-label="Next project" aria-keyshortcuts="ArrowRight"><small>Next</small><b></b><span>→</span></button>
             </div>
             <div id="screen">
-              <div id="slides"></div>
+              <div id="slides" role="img"></div>
+              <output id="media-state"></output>
               <div id="gallery-bar" hidden>
                 <button aria-label="Previous screenshot">‹</button>
+                <div id="pages"></div>
                 <output></output>
                 <button aria-label="Next screenshot">›</button>
               </div>
             </div>
-            <div class="dock-projects" tabindex="0" aria-live="polite" aria-atomic="true">{{dockProjects}}</div>
+            <div class="dock-projects" aria-live="polite" aria-atomic="true">{{dockProjects}}</div>
           </div>
           <a class="dock-quick" href="#portfolio">Quick Portfolio <span aria-hidden="true">→</span></a>
         </div>
