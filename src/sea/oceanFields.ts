@@ -3,11 +3,12 @@ import {
   PlaneGeometry, RedFormat, RepeatWrapping,
 } from 'three'
 import { randomSequence } from './geometry'
+import { radius } from './world'
+export { radius } from './world'
 
-export type Coast = { x: number; z: number; rx: number; rz: number; height: number }
-
-export function radius(angle: number, seed: number) {
-  return 1 + 0.07 * Math.sin(3 * angle + seed) + 0.045 * Math.cos(7 * angle - seed)
+export type Coast = {
+  x: number; z: number; rx: number; rz: number; height: number
+  outline?: readonly (readonly [number, number])[]
 }
 
 // World X and Z increase with U and V. Keep the signed metres in half floats
@@ -21,14 +22,14 @@ export function bakeShore(coasts: Coast[]) {
   const distance = new Float32Array(width * height).fill(24)
   const land = new Uint8Array(distance.length)
   for (const coast of coasts) {
-    const ring = Array.from({ length: 48 }, (_, i) => {
+    const outline = coast.outline ?? Array.from({ length: 48 }, (_, i) => {
       const a = i * Math.PI / 24
       const r = radius(a, coast.x)
-      return {
-        x: (coast.x + coast.rx * r * Math.cos(a) - region.x) * density - .5,
-        z: (coast.z + coast.rz * r * Math.sin(a) - region.z) * density - .5,
-      }
+      return [coast.x + coast.rx * r * Math.cos(a), coast.z + coast.rz * r * Math.sin(a)]
     })
+    const ring = outline.map(([x, z]) => ({
+      x: (x - region.x) * density - .5, z: (z - region.z) * density - .5,
+    }))
     const crossings: number[][] = Array.from({ length: height }, () => [])
     // Exact segment distances in a one-metre strip, including concave bays.
     ring.forEach((p, k) => {

@@ -276,19 +276,19 @@ Choose the strongest verified project, preferably Jewellery AI if supported. Wri
 
 **Scope** — project island model and dock mapping
 
-Model a yellow crane, open pier and a recognisable physical exhibit for the flagship. Place the boat in safe water in front of it. Connect the model and dock prompt to the same record. Use the visual scale and shading of Home Harbour. Keep a comfortable turning basin.
+Build one timber and terracotta showcase pavilion beside the yellow crane. Use a single safe berth and dedicated camera. Connect physical project selectors, independent screenshot controls, information plaques and story links to published records. Preserve the open eastern channel.
 
-**Acceptance check** — Hold forward from spawn. The crane stays visible and the first case opens at the correct dock. If content is pending, hide empty actions and record the release blocker.
+**Acceptance check** — Sail straight from spawn, dock, switch projects and approved media independently, open an available story and resume sailing. Test keyboard, touch, missing media and reduced motion.
 
-### Stage 23 — Add the remaining exhibits
+### Stage 23 — Extend the shared project showcase
 
-**Read** — WORLD.md, CONTENT.md
+**Read** — WORLD.md, CONTENT.md, UI.md
 
-**Scope** — one exhibit and one record per run
+**Scope** — one verified record per run
 
-Repeat this stage for one verified project per session. Use a school for Smart Classroom, a radio lab for a chatbot or a customs shed for OCR if the evidence supports it. Give each its own approach, camera focus and stable slug. Keep Just Chambers under Experience unless separately approved. Track processed slugs to prevent repeats.
+Add one eligible project to the shared display and Quick Portfolio per session. Track completed slugs. Keep Just Chambers under Experience unless separately approved. Never create per-project buildings, docks, islands or camera destinations.
 
-**Acceptance check** — The newly added exhibit opens its own record in both modes. Previously completed exhibits still work. If no eligible records remain, advance to 24.
+**Acceptance check** — Switch to the new record in the existing pavilion and read the same content in HTML. Verify earlier projects. If no eligible records remain, advance to 24.
 
 ### Stage 24 — Make stories shareable
 

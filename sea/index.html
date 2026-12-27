@@ -22,6 +22,7 @@
       <div class="intro">
         <p class="label">Konkan Coast</p>
         <h1>{{name}}</h1>
+        <div class="intro-profile">{{introduction}}</div>
         <div class="actions">
           <button id="explore" aria-haspopup="dialog" hidden>Explore by boat <span aria-hidden="true">→</span></button>
           <a class="portfolio-link" href="#portfolio">Quick Portfolio <span aria-hidden="true">↓</span></a>
@@ -33,8 +34,13 @@
       <a class="back-link" href="#top">Back to top <span aria-hidden="true">↑</span></a>
     </main>
     <dialog id="sea" aria-label="Explore by boat">
+      <picture class="sea-poster" aria-hidden="true">
+        <source media="(orientation: portrait)" srcset="/harbour-portrait.webp" />
+        <img src="/harbour-wide.webp" alt="" loading="lazy" />
+      </picture>
       <div class="sea-actions">
         <button id="return" autofocus><span aria-hidden="true">←</span> Return</button>
+        <button id="recover" type="button" aria-keyshortcuts="R" title="Return to the nearest safe harbour" hidden>Reset boat <kbd>R</kbd></button>
         <button id="recenter" type="button" aria-label="Recenter camera" aria-keyshortcuts="C" hidden>
           <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/><circle cx="12" cy="12" r="1"/></svg>
           <span>Recenter camera</span> <kbd>C</kbd>
@@ -42,6 +48,11 @@
         <a href="#portfolio">Quick Portfolio</a>
       </div>
       <p id="sailing-hint" hidden></p>
+      <button type="button" id="dock-action" aria-haspopup="dialog" aria-keyshortcuts="E Enter" hidden>
+        <kbd>E</kbd><span></span>
+      </button>
+      <button type="button" id="dock-cancel" hidden>Cancel docking <kbd>Esc</kbd></button>
+      <p id="dock-status" aria-live="polite"></p>
       <div class="touch-controls">
         <div id="helm" aria-hidden="true">
           <div id="ring">
@@ -65,7 +76,48 @@
         <p role="status"></p>
         <button id="retry" hidden>Retry</button>
       </div>
+      <dialog id="dock-reader" aria-labelledby="dock-title">
+        <div class="dock-bar">
+          <div class="label">
+            <svg width="34" height="28" viewBox="0 0 34 28" aria-hidden="true" fill="none">
+              <path fill="#cf4c29" d="M7 14a10 10 0 0 1 20 0Z"/>
+              <path d="M1 17q4-3 8 0t8 0 8 0 8 0M5 23q4-3 8 0t8 0 8 0" stroke="currentColor" stroke-width="2"/>
+            </svg>
+            <span id="dock-name"></span>
+          </div>
+          <button id="dock-close" aria-label="Close and return to boat" type="button" autofocus>Close <span aria-hidden="true">×</span></button>
+        </div>
+        <div class="dock-copy">
+          <div role="heading" aria-level="2" id="dock-title" tabindex="-1"></div>
+          <div data-page="about" data-title="{{name}}" hidden>
+            <h3>About me</h3>
+            {{dockAbout}}
+            <div class="dock-links">{{profiles}}</div>
+            <h3>First crossing</h3>
+            <p>Steer between the red and green buoys toward the yellow crane. At Project Island, choose <strong>View Projects</strong> to come alongside.</p>
+            <p class="sail-keys">Use WASD or the arrow keys to sail. Hold Space to brake.</p>
+            <p class="sail-touch">Drag the joystick to sail. Hold Brake to stop.</p>
+          </div>
+          <div data-page="projects" data-title="Projects" hidden>
+            <div id="selector">
+              <button aria-label="Previous project" aria-keyshortcuts="ArrowLeft"></button>
+              <button aria-label="Next project" aria-keyshortcuts="ArrowRight"></button>
+            </div>
+            <div id="screen">
+              <div id="slides"></div>
+              <div id="gallery-bar" hidden>
+                <button aria-label="Previous screenshot">‹</button>
+                <output></output>
+                <button aria-label="Next screenshot">›</button>
+              </div>
+            </div>
+            <div class="dock-projects" tabindex="0" aria-live="polite" aria-atomic="true">{{dockProjects}}</div>
+          </div>
+          <a class="dock-quick" href="#portfolio">Quick Portfolio <span aria-hidden="true">→</span></a>
+        </div>
+      </dialog>
     </dialog>
+    {{studies}}
     <script type="module" src="/src/entry.ts"></script>
   </body>
 </html>

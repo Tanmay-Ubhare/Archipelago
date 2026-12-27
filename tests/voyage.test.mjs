@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { Box3, Matrix4, PerspectiveCamera, Scene, Vector3 } from 'three'
+import { Box3, PerspectiveCamera, Scene, Vector3 } from 'three'
 import { createServer } from 'vite'
 import { FollowCamera } from '../src/sea/camera.ts'
 import { Boundaries } from '../src/sea/collisions.ts'
@@ -140,7 +140,11 @@ test('boosted corners, tangential slide and the playable boundary', () => {
   run(boat, boost, 1, world)
   assert.ok(boat.pose.z < atContact.z - 0.1)
   run(boat, boost, 6, world)
-  assert.ok(boat.pose.x < 3 && boat.pose.z > -10)
+  assert.ok(Math.abs(boat.pose.x - 3.113) < .01 && Math.abs(boat.pose.z + 10.113) < .01)
+  assert.equal(boat.speed, 0)
+  assert.ok(world.contactCount >= 2)
+  run(boat, reverse, 1.5, world)
+  assert.ok(boat.pose.x < 2 && boat.pose.z > -9)
   boat.reset()
   run(boat, boost, 20)
   assert.ok(boat.pose.z > -84 && boat.pose.z < -80)
@@ -150,7 +154,7 @@ test('boosted corners, tangential slide and the playable boundary', () => {
   rock.circle(0, -25, 1.5)
   boat.reset()
   run(boat, boost, 4, rock)
-  assert.ok(Math.abs(boat.pose.z + 20.17) < 0.01)
+  assert.ok(Math.abs(boat.pose.z + 21.03) < 0.01)
 })
 
 async function assemble(t) {
@@ -182,12 +186,14 @@ test('hull dimensions, steering, rocking and waterline wake origins', async t =>
   update(pose, 1, { ...drive, boost: 1 }, attitude, 1, tick, false)
   assert.ok(Math.abs(part('Outboard').position.y) > vibration)
   const wake = new Wake(propulsion.boostSpeed)
-  wake.update(stern, 8, 1)
+  wake.update(stern, drive, 1)
+  const positions = wake.mesh.geometry.getAttribute('position')
   stern.forEach((anchor, i) => {
-    const matrix = new Matrix4()
-    wake.mesh.getMatrixAt(i, matrix)
-    assert.ok(Math.abs(matrix.elements[12] - (pose.x - anchor.position.z)) < 1e-5)
-    assert.ok(Math.abs(matrix.elements[14] - (pose.z + anchor.position.x)) < 1e-5)
+    assert.equal(anchor.parent, part('Rocking assembly'))
+    const world = anchor.getWorldPosition(new Vector3())
+    const centre = i * 5 + 2
+    assert.ok(Math.abs(positions.getX(centre) - world.x) < 1e-5)
+    assert.ok(Math.abs(positions.getZ(centre) - world.z) < 1e-5)
   })
   update(pose, 0, drive, attitude, 2, tick, true)
   assert.equal(part('Rocking assembly').rotation.z, 0)
@@ -219,18 +225,21 @@ test('camera orbits all quadrants, stays above water, zooms and resets with wake
   for (let i = 0; i < 300; i++) {
     boat.advance(tick, forward, water.resolve)
     launch.update(boat.pose, 0, boat.renderDrive, { heave: 0, pitch: 0, roll: 0 }, boat.time, tick, false)
-    wake.update(launch.stern, boat.speed, boat.time)
+    wake.update(launch.stern, boat.renderDrive, boat.time)
   }
-  assert.ok(wake.mesh.count > 0 && wake.mesh.count <= 96)
-  wake.update(launch.stern, 0, boat.time + 2)
-  assert.equal(wake.mesh.count, 0)
-  wake.update(launch.stern, boat.speed, boat.time + 3)
+  assert.ok(wake.mesh.geometry.drawRange.count > 0)
+  const stopped = { speed: 0, boost: 0, power: 0 }
+  wake.update(launch.stern, stopped, boat.time + 2)
+  assert.ok(wake.mesh.visible)
+  wake.update(launch.stern, stopped, boat.time + 2.6)
+  assert.equal(wake.mesh.geometry.drawRange.count, 0)
+  wake.update(launch.stern, boat.renderDrive, boat.time + 3)
   boat.reset()
   wake.reset()
   rig.reset()
   rig.update(boat.pose, 0, 0, false)
   assert.ok(camera.position.distanceTo(origin) < 1e-8)
-  assert.equal(wake.mesh.count, 0)
+  assert.equal(wake.mesh.geometry.drawRange.count, 0)
   assert.deepEqual(boat.pose, { x: 0, z: 0, yaw: 0 })
   assert.deepEqual(boat.previous, boat.pose)
   assert.equal(boat.speed, 0)
@@ -257,11 +266,11 @@ test('real harbour geometry leaves the 64 m crossing open and blocks docks, isla
   t.diagnostic(`64 m from rest: ${boat.time.toFixed(2)} seconds`)
   assert.ok(boat.time >= 6 && boat.time <= 10 && boat.pose.x === 0)
   run(boat, boost, 3, bounds)
-  assert.ok(boat.pose.z < -64 && boat.pose.z > -65.1)
+  assert.ok(Math.abs(boat.pose.z + 65.88) < .01)
   boat.reset()
   boat.pose.yaw = -Math.PI / 2
   run(boat, boost, 2, bounds)
-  assert.ok(boat.pose.x > -0.71 && boat.pose.x < -0.6)
+  assert.ok(Math.abs(boat.pose.x + 1.53) < .01)
   boat.reset()
   boat.pose.yaw = Math.PI / 2
   run(boat, boost, 2, bounds)
@@ -269,5 +278,5 @@ test('real harbour geometry leaves the 64 m crossing open and blocks docks, isla
   boat.reset()
   boat.pose.x = 6
   run(boat, boost, 4, bounds)
-  assert.ok(boat.pose.z > -15 && boat.pose.z < -13)
+  assert.ok(Math.abs(boat.pose.z + 14.92) < .01)
 })

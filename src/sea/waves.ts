@@ -57,7 +57,7 @@ export class Buoyancy {
     this.rollLimit = MathUtils.degToRad(maxBank)
   }
 
-  step(pose: Pose, speed: number, yawRate: number, time: number, dt: number, boostLift = 0) {
+  step(pose: Pose, speed: number, yawRate: number, time: number, dt: number, boostLift = 0, impact = 0) {
     const { x, z, yaw } = pose
     const s = Math.sin(yaw), c = Math.cos(yaw)
     const bow = this.sample(x + 1.7 * s, z - 1.7 * c, time)
@@ -78,6 +78,8 @@ export class Buoyancy {
     Object.assign(this.previous, this.current)
     this.current.heave += k * (heave - this.current.heave)
     this.current.pitch += k * (pitch - this.current.pitch)
+    // A small nod toward the struck end decays with the existing buoyancy damping.
+    if (impact && dt) this.current.pitch = MathUtils.clamp(this.current.pitch - .002 * impact, -pitchLimit, pitchLimit)
     this.current.roll += k * (roll - this.current.roll)
     if (!dt) Object.assign(this.previous, this.current)
   }

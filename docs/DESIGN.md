@@ -27,6 +27,10 @@ Declare colour textures in sRGB and treat depth, masks and normals as linear dat
 - Group palms irregularly. Tilt trunks towards water, vary frond angles and leave openings between crowns. Place ropes and nets beside actual moorings. Every heavy object should cast or receive a grounding shadow.
 - Use original coastal details. Avoid repeated square buildings, giant technology logos, decorative neon, anime portraits and oversized monograms.
 
+## Project Island pavilion
+
+Use one waterfront exhibition pavilion for every project. Keep the crane and cargo yard legible from offshore. Shelter a landscape display under layered terracotta eaves with timber braces, weathered marine metal, brass selectors and warm lanterns. Build the frame, controls and plaques in world space. The browsing camera should frame both the display and its setting. Use approved media at its natural aspect ratio. Where none exists, use an original illustrative motif or type treatment without simulating product screenshots. New projects change the display content only.
+
 ## Lighting and motion
 
 Start with warm key light from upper left, cool hemisphere fill and soft contact shadows. Keep the darkest shade readable. Restrict real shadow maps to the boat and nearby shore. Fade distant geometry towards the sky colour while preserving navigational silhouettes. Use a stable seeded arrangement of props.

@@ -1,8 +1,9 @@
 import { DataUtils, Group, MathUtils, Matrix4, Mesh, ShaderMaterial, UniformsLib, UniformsUtils, Vector4 } from 'three'
-import { channel } from './camera'
+import { channel } from './world'
 import { bakeShore, type Coast, region, rippleMap, seabed, surfaceGrid } from './oceanFields'
 import { bedFragment, bedVertex, surfaceFragment, surfaceVertex } from './oceanShaders'
 import { components, offsets, waveHeight } from './waves'
+import { sunDirection, sunTint } from './lighting'
 
 export { radius, type Coast } from './oceanFields'
 
@@ -25,7 +26,7 @@ export function createWater(coasts: Coast[], low = typeof navigator !== 'undefin
   const hull = { value: new Vector4() }
   const worldToBoat = { value: new Matrix4() }
   const waveScale = { value: 1 }
-  const shared = { seconds: time, ripples: { value: ripples } }
+  const shared = { seconds: time, ripples: { value: ripples }, sun: { value: sunDirection } }
   const defines = low ? { LOW_WATER: 1 } : {}
   const surface = new ShaderMaterial({
     vertexShader: surfaceVertex, fragmentShader: surfaceFragment, defines,
@@ -33,6 +34,7 @@ export function createWater(coasts: Coast[], low = typeof navigator !== 'undefin
     uniforms: {
       ...UniformsUtils.merge([UniformsLib.lights, UniformsLib.fog]), ...shared,
       shore: { value: mask }, hull, worldToBoat,
+      sunTint: { value: sunTint },
       components: { value: components }, offsets: { value: offsets }, waveScale,
       region: { value: new Vector4(region.x, region.z, region.width, region.depth) },
       markers: { value: new Vector4(channel.halfWidth, channel.gates[0], channel.gates[1], 0) },
@@ -48,7 +50,8 @@ export function createWater(coasts: Coast[], low = typeof navigator !== 'undefin
   // Blend over opaque sand and submerged fittings, before glass and wake.
   water.renderOrder = -1
   const sand = new Mesh(seabed(mask), new ShaderMaterial({
-    vertexShader: bedVertex, fragmentShader: bedFragment, uniforms: shared, defines,
+    vertexShader: bedVertex, fragmentShader: bedFragment, fog: true,
+    uniforms: { ...UniformsUtils.clone(UniformsLib.fog), ...shared }, defines,
   }))
   sand.name = 'Submerged sand'
   const mesh = new Group()

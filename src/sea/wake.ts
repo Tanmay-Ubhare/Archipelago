@@ -1,63 +1,358 @@
-import { CircleGeometry, DynamicDrawUsage, InstancedMesh, Matrix4, MeshBasicMaterial, Vector3 } from 'three'
-import type { Object3D } from 'three'
+import {
+  BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, MathUtils, Mesh, InstancedMesh, Matrix4, PlaneGeometry,
+  ShaderMaterial, Vector3, type Object3D,
+} from 'three'
+import type { Drive } from './simulation'
 
-// Temporary world-space foam flecks. Old marks stay on the course through turns.
-const lifetime = 1.65
-const capacity = 48
+const capacity = 160, spacing = .24, lifetime = 2.5
+const columns = 5, washRows = 17
+const vertices = (2 * (capacity + 1) + washRows) * columns
+type Height = (x: number, z: number) => number
+const flat = () => 0
 
+// Centre and half-beam encode both anchor positions and their original outward axes.
+class Sample {
+  x = 0
+  z = 0
+  dx = 0
+  dz = 0
+  born = 0
+  speed = 0
+  start = false
+
+  between(a: Sample, b: Sample, t: number) {
+    this.x = MathUtils.lerp(a.x, b.x, t)
+    this.z = MathUtils.lerp(a.z, b.z, t)
+    this.dx = MathUtils.lerp(a.dx, b.dx, t)
+    this.dz = MathUtils.lerp(a.dz, b.dz, t)
+    this.speed = MathUtils.lerp(a.speed, b.speed, t)
+    this.born = MathUtils.lerp(a.born, b.born, t)
+    this.start = false
+  }
+}
+
+const foam = /* glsl */ `
+uniform float seconds;
+varying vec2 world;
+varying vec4 band;
+float hash(vec2 p) {
+  vec3 q = fract(p.xyx * vec3(.1031,.103,.0973));
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z);
+}
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f*f*(3.-2.*f);
+  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),
+             mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
+}
+void main() {
+  float age = band.z, jet = band.w;
+  float t = seconds * (.32 + jet * 1.6);
+  vec2 p = world * 2.4;
+  float swirl = noise(p*.59 + vec2(.27,-.6)*t);
+  float holes = noise(p*1.9 + swirl*2.6 - t*.52);
+  float bubbles = noise(p*4.8 + holes*2. - t);
+  float edge = abs(band.x + (swirl-.5)*.61 + (holes-.5)*.32);
+  float veil = (1.-smoothstep(.06,.94,edge)) * (1.-smoothstep(.7,1.,abs(band.x)));
+  float froth = smoothstep(.27,.64,.54*holes + .31*bubbles + .15*swirl - .17*age);
+  float alpha = band.y * veil * (.15 + .85*froth);
+  gl_FragColor = vec4(mix(vec3(.36,.83,.81),vec3(.88,.99,.96),froth),alpha);
+  #include <colorspace_fragment>
+}
+`
+
+// Both strips and the short propeller plume share a single indexed draw.
 export class Wake {
-  mesh = new InstancedMesh(
-    new CircleGeometry(1, 7).rotateX(-Math.PI / 2),
-    new MeshBasicMaterial({ color: 0xc4f4ee, transparent: true, opacity: 0.68, depthWrite: false }),
-    capacity * 2,
-  )
-  private trail: { port: Vector3; starboard: Vector3; angle: number; born: number; strength: number }[] = []
-  private matrix = new Matrix4()
-  private scale = new Vector3()
+  private positions = new BufferAttribute(new Float32Array(vertices * 3), 3).setUsage(DynamicDrawUsage)
+  private bands = new BufferAttribute(new Float32Array(vertices * 4), 4).setUsage(DynamicDrawUsage)
+  private indices = new BufferAttribute(new Uint16Array(vertices * 6), 1).setUsage(DynamicDrawUsage)
+  private geometry = new BufferGeometry()
+  readonly mesh = new Mesh(this.geometry, new ShaderMaterial({
+    transparent: true, depthWrite: false, side: DoubleSide, forceSinglePass: true,
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -6,
+    uniforms: { seconds: { value: 0 }, bias: { value: .012 } },
+    vertexShader: `
+      attribute vec4 ribbon;
+      uniform float bias;
+      varying vec4 band;
+      varying vec2 world;
+      void main() {
+        world = position.xz;
+        band = ribbon;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
+        // Tolerate grid interpolation error in depth only, without lifting the foam.
+        gl_Position.z += projectionMatrix[3][2] * bias / gl_Position.w;
+      }
+    `,
+    fragmentShader: foam,
+  }))
+  private history = Array.from({ length: capacity }, () => new Sample())
+  private first = 0
+  private count = 0
+  private writing = false
+  private current = new Sample()
+  private port = new Vector3()
+  private starboard = new Vector3()
+  private lastTime = -1
+  private vertex = 0
+  private index = 0
+  private maxSpeed: number
+  private height: Height = flat
 
-  private readonly maxSpeed: number
+  readonly spray: BowSpray
+  private wash = 0
+  private jet = new Vector3()
 
-  constructor(maxSpeed: number) {
+  constructor(maxSpeed: number, low = false) {
+    this.spray = new BowSpray(low)
+    if (low) this.mesh.material.uniforms.bias.value = .052
     this.maxSpeed = maxSpeed
+    this.geometry.setAttribute('position', this.positions)
+    this.geometry.setAttribute('ribbon', this.bands)
+    this.geometry.setIndex(this.indices)
     this.mesh.name = 'Stern foam'
     this.mesh.frustumCulled = false
-    this.mesh.instanceMatrix.setUsage(DynamicDrawUsage)
-    this.mesh.count = 0
+    this.reset()
   }
 
   reset() {
-    this.trail.length = 0
-    this.mesh.count = 0
+    this.spray.reset()
+    this.wash = 0
+    this.count = this.first = 0
+    this.writing = false
+    this.lastTime = -1
+    this.geometry.setDrawRange(0, 0)
+    this.mesh.visible = false
   }
 
-  update(stern: readonly [Object3D, Object3D], speed: number, time: number, heightAt?: (x: number, z: number) => number) {
-    const trail = this.trail
-    while (trail.length && time - trail[0].born > lifetime) trail.shift()
-    const last = trail.at(-1)
-    if (Math.abs(speed) > 0.65 && (!last || time - last.born >= 0.045)) {
-      if (trail.length === capacity) trail.shift()
-      const port = stern[0].getWorldPosition(new Vector3())
-      const starboard = stern[1].getWorldPosition(new Vector3())
-      const angle = Math.atan2(starboard.z - port.z, starboard.x - port.x)
-      trail.push({ port, starboard, angle, born: time, strength: Math.abs(speed) / this.maxSpeed })
+  private at(i: number) {
+    return this.history[(this.first + i) % capacity]
+  }
+
+  private append() {
+    if (this.count === capacity) {
+      this.first = (this.first + 1) % capacity
+      this.count--
     }
-    let index = 0
-    for (const point of trail) {
-      const age = (time - point.born) / lifetime
-      const size = (1 - age) * (0.32 + point.strength)
-      const sin = Math.sin(point.angle)
-      const cos = Math.cos(point.angle)
-      for (const side of [-1, 1]) {
-        const origin = side < 0 ? point.port : point.starboard
-        const spread = side * age * (1.6 + 2.2 * point.strength + 0.11 * Math.sin(point.born * 17 + side))
-        this.matrix.makeRotationY(-point.angle + side * 0.25)
-        this.matrix.scale(this.scale.set(0.17 * size, 1, 0.44 * size))
-        const x = origin.x + spread * cos, z = origin.z + spread * sin
-        this.matrix.setPosition(x, (heightAt?.(x, z) ?? 0) + 0.045, z)
-        this.mesh.setMatrixAt(index++, this.matrix)
+    return this.at(this.count++)
+  }
+
+  private record(time: number) {
+    while (this.count && time - this.at(0).born >= lifetime) {
+      this.first = (this.first + 1) % capacity
+      this.count--
+    }
+    const now = this.current
+    if (Math.abs(now.speed) <= .7) {
+      this.writing = false
+      return
+    }
+    let prev = this.at(Math.max(0, this.count - 1))
+    if (!this.writing || !this.count || prev.speed * now.speed < 0) {
+      const start = this.append()
+      start.between(now, now, 1)
+      start.start = true
+      this.writing = true
+      return
+    }
+    // Resample long render frames. The live endpoint fills the fractional last segment.
+    let distance = Math.hypot(now.x - prev.x, now.z - prev.z)
+    while (distance >= spacing) {
+      const next = this.append()
+      next.between(prev, now, spacing / distance)
+      prev = next
+      distance -= spacing
+    }
+  }
+
+  private row(x: number, z: number, dx: number, dz: number, alpha: number,
+      age: number, jet: number, connect: boolean) {
+    for (let j = 0; j < columns; j++) {
+      const u = j * 2 / (columns - 1) - 1
+      const px = x + u * dx, pz = z + u * dz
+      const i = this.vertex++
+      this.positions.setXYZ(i, px, this.height(px, pz) + .014, pz)
+      this.bands.setXYZW(i, u, alpha, age, jet)
+      if (connect && j) {
+        const a = i - columns - 1
+        this.indices.setXYZ(this.index, a, a + 1, i)
+        this.indices.setXYZ(this.index + 3, a, i, i - 1)
+        this.index += 6
       }
     }
-    this.mesh.count = index
-    this.mesh.instanceMatrix.needsUpdate = true
+  }
+
+  private strip(side: number, time: number) {
+    if (!this.count) return
+    const last = this.at(this.count - 1)
+    const live = this.writing && this.current.born > last.born
+    for (let i = 0; i < this.count + Number(live); i++) {
+      const p = i === this.count ? this.current : this.at(i)
+      const age = (time - p.born) / lifetime
+      const strength = Math.min(1, Math.abs(p.speed) / this.maxSpeed)
+      const outward = side / Math.hypot(p.dx, p.dz)
+      const nx = p.dx * outward, nz = p.dz * outward
+      const spread = age * (.8 + 4.9 * strength)
+      const half = .27 + .44 * strength + age * (.55 + strength)
+      const opacity = (.31 + strength * .68) * (p.speed < 0 ? .43 : 1)
+      const detached = i < this.count && (i + 1 < this.count ? this.at(i + 1).start : !this.writing)
+      const tail = p.start || detached ? 0 : 1 - MathUtils.smoothstep(age, .08, 1)
+      this.row(p.x + side * p.dx + nx * spread, p.z + side * p.dz + nz * spread,
+        nx * half, nz * half, opacity * tail, age, 0, i > 0 && !p.start)
+    }
+  }
+
+  private plume(propeller: Object3D, drive: Drive, dt: number) {
+    const target = Math.abs(drive.power) * (.73 + .27 * drive.boost) * (drive.power < 0 ? .46 : 1)
+    this.wash += (target - this.wash) * (1 - Math.exp(-dt * (target > this.wash ? 14 : 5)))
+    if (this.wash < .01) return
+    propeller.getWorldPosition(this.jet)
+    // Local +Z follows the swivelling engine and is independent of propeller spin.
+    const axis = propeller.matrixWorld.elements
+    const length = 1 / Math.hypot(axis[8], axis[10])
+    const x = axis[8] * length, z = axis[10] * length
+    for (let j = 0; j < washRows; j++) {
+      const t = j / (washRows - 1)
+      const along = t * (1.25 + this.wash * 2.6) - .27
+      const half = .24 + Math.sqrt(t) * (.35 + .8 * this.wash)
+      const alpha = this.wash * MathUtils.smoothstep(t, 0, .14) * (1 - MathUtils.smoothstep(t, .1, 1))
+      this.row(this.jet.x + x * along, this.jet.z + z * along, z * half, -x * half, alpha, t * .55, 1, j > 0)
+    }
+  }
+
+  update(stern: readonly [Object3D, Object3D], drive: Drive, time: number, height: Height = flat,
+      propeller?: Object3D, turn = 0, reduced = false) {
+    const a = stern[0].getWorldPosition(this.port), b = stern[1].getWorldPosition(this.starboard)
+    const p = this.current
+    const x = (a.x + b.x) * .5, z = (a.z + b.z) * .5
+    const elapsed = time - this.lastTime
+    // Six ticks at most. Allow for stern swing in addition to forward travel.
+    const reach = .08 + Math.min(.1, elapsed) * (this.maxSpeed + 4)
+    if (this.lastTime >= 0 && (elapsed < 0 || Math.hypot(x - p.x, z - p.z) > reach)) this.reset()
+    const dt = this.lastTime < 0 ? 0 : Math.min(.1, elapsed)
+    this.lastTime = time
+    p.x = x
+    p.z = z
+    p.dx = (b.x - a.x) * .5
+    p.dz = (b.z - a.z) * .5
+    p.speed = drive.speed
+    p.born = time
+    this.record(time)
+    this.height = height
+    this.vertex = this.index = 0
+    this.strip(-1, time)
+    this.strip(1, time)
+    if (propeller) this.plume(propeller, drive, dt)
+    if (!reduced) this.spray.update(p, dt, turn, height, this.maxSpeed)
+    else if (this.spray.mesh.visible) this.spray.reset()
+    this.geometry.setDrawRange(0, this.index)
+    this.mesh.visible = this.index > 0
+    if (this.mesh.visible) {
+      this.mesh.material.uniforms.seconds.value = reduced ? 0 : time
+      this.positions.needsUpdate = this.bands.needsUpdate = this.indices.needsUpdate = true
+    }
+  }
+}
+
+// Small camera-facing droplets. The instance matrix packs XY diameter and Z opacity.
+class BowSpray {
+  readonly mesh: InstancedMesh
+  private pool: { origin: Vector3; velocity: Vector3; size: number; age: number }[]
+  private matrix = new Matrix4()
+  private cursor = 0
+  private budget = 0
+  private seed = 17
+
+  constructor(low: boolean) {
+    const limit = low ? 24 : 72
+    this.pool = Array.from({ length: limit }, () => ({
+      origin: new Vector3(), velocity: new Vector3(), size: 0, age: -1,
+    }))
+    this.mesh = new InstancedMesh(new PlaneGeometry(), new ShaderMaterial({
+      transparent: true, depthWrite: false,
+      vertexShader: `
+        varying vec2 coord;
+        varying float opacity;
+        void main() {
+          vec4 eye = modelViewMatrix * instanceMatrix[3];
+          eye.xy += position.xy * vec2(instanceMatrix[0].x,instanceMatrix[1].y);
+          coord = 2. * position.xy;
+          opacity = instanceMatrix[2].z;
+          gl_Position = projectionMatrix * eye;
+        }
+      `,
+      fragmentShader: `
+        varying vec2 coord;
+        varying float opacity;
+        void main() {
+          gl_FragColor = vec4(.84,.98,.96,opacity*(1.-smoothstep(.28,1.,dot(coord,coord))));
+          #include <colorspace_fragment>
+        }
+      `,
+    }), limit)
+    this.mesh.instanceMatrix.setUsage(DynamicDrawUsage)
+    this.mesh.frustumCulled = false
+    this.mesh.name = 'Bow spray'
+    this.reset()
+  }
+
+  reset() {
+    for (const drop of this.pool) drop.age = -1
+    this.budget = this.cursor = this.mesh.count = 0
+    this.mesh.visible = false
+  }
+
+  private random() {
+    this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0
+    return this.seed / 4294967296
+  }
+
+  update(p: Sample, dt: number, turn: number, height: Height, maxSpeed: number) {
+    const intensity = MathUtils.smoothstep(p.speed, 1, maxSpeed)
+    if (!intensity && !this.mesh.count) return
+    const scale = 1 / Math.hypot(p.dx, p.dz)
+    const rx = p.dx * scale, rz = p.dz * scale
+    const rate = this.pool.length * intensity * (.67 + .32 * Math.min(1, Math.abs(turn)))
+    this.budget += dt * rate
+    // Stagger pairs within the render interval, even at the six-tick catch-up limit.
+    while (this.budget >= 1) {
+      this.budget--
+      const lag = this.budget / rate
+      for (let side = -1; side <= 1; side += 2) {
+        const drop = this.pool[this.cursor]
+        this.cursor = (this.cursor + 1) % this.pool.length
+        const along = 3.75 + this.random() * .45 - p.speed * lag
+        const across = side * (.72 + .07 * this.random())
+        const x = p.x + rz * along + rx * across
+        const z = p.z - rx * along + rz * across
+        drop.origin.set(x, height(x, z) + .025, z)
+        const outward = side * (.85 + this.random() * 1.8)
+        const forward = p.speed * (.28 + this.random() * .26)
+        drop.velocity.set(rx * outward + rz * forward, .7 + this.random() * (1 + intensity),
+          rz * outward - rx * forward)
+        drop.size = .052 + .083 * this.random()
+        drop.age = lag - dt
+      }
+    }
+    let count = 0
+    for (let i = 0; i < this.pool.length; i++) {
+      const d = this.pool[i]
+      if (d.age === -1) continue
+      const t = d.age += dt
+      const x = d.origin.x + d.velocity.x * t, z = d.origin.z + d.velocity.z * t
+      const y = d.origin.y + d.velocity.y * t - 4.905 * t * t
+      const above = y - height(x, z)
+      if (above <= 0 || t > .7) {
+        d.age = -1
+        continue
+      }
+      const opacity = .84 * MathUtils.smoothstep(above, 0, .1)
+      this.matrix.makeScale(d.size, d.size * 1.25, opacity).setPosition(x, y, z)
+      this.mesh.setMatrixAt(count++, this.matrix)
+    }
+    this.mesh.count = count
+    this.mesh.visible = count > 0
+    if (count) this.mesh.instanceMatrix.needsUpdate = true
   }
 }

@@ -8,7 +8,7 @@ Use a single readable sans serif, system fallbacks, 16–18 px body type, 1.5–
 
 ## During exploration
 
-Top left holds Map. Top right holds Quick Portfolio and Sound once sound exists. Keep safe-area insets clear. Show the short hint “WASD or arrows to steer” on desktop or “Drag the joystick to sail” on touch until first movement. One contextual prompt appears near the lower centre above touch controls, for example “E · View Jewellery AI”. Avoid covering the bow. Hide actions that have no implementation.
+Top left holds Map. Top right holds Quick Portfolio and Sound once sound exists. Keep safe-area insets clear. Show the short hint “WASD or arrows to steer” on desktop or “Drag the joystick to sail” on touch until first movement. One contextual prompt appears near the lower centre above touch controls, for example “E · View Projects”. Avoid covering the bow. Hide actions that have no implementation.
 
 | Action | Keyboard or mouse | Touch |
 |---|---|---|
@@ -29,6 +29,12 @@ Use pointer capture by ID. Dead zone around 12% of joystick radius. Ignore touch
 - Quick Portfolio is a real vertically scrolling HTML view. Include About, Projects, Skills, Experience, Open Source and Contact only when populated. Jump links and browser Back must work. Restore scroll when leaving a story.
 - Use stable URLs such as /sea/#/projects/jewellery-ai if hash navigation fits the host. Reuse the existing router where appropriate. Direct links open HTML without GPU initialization. Save previous mode and focus on entry. Back and Escape close one layer only. A fresh deep link closes to the project index. Unknown slugs offer a route home.
 - Each story includes an honest status, the problem, a real contribution, a trade-off, evidence and available links. Provide labelled keyboard controls for paired image comparisons. Never require a gesture to read text.
+
+## Shared project showcase
+
+Accept the Projects prompt to align at the single berth, lock the helm and face the pavilion. Restore exploration on Exit or Escape. Reduced motion skips camera travel. Align accessible HTML controls to physical selectors. Left and Right change the project and update title, role, stack, status, summary and available links together. Enter opens an available story from the display. Closing a story returns to that project. Keep Quick Portfolio reachable.
+
+Use separate previous and next screenshot buttons and an announced count. Reset the gallery on project change, load images on demand and hide missing actions. Let small screens scroll the reading plaque without losing access to selectors or Exit. Future records use this same interaction.
 
 ## Failure, motion and audio
 

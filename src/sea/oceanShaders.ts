@@ -1,17 +1,23 @@
 import { waveGLSL } from './waves'
+import { skyGradient } from './lighting'
 
 export const bedVertex = /* glsl */ `
+#include <fog_pars_vertex>
 varying vec3 bed, slope;
 void main() {
   bed = position;
   slope = normal;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+  vec4 mvPosition = modelViewMatrix * vec4(position, 1.);
+  gl_Position = projectionMatrix * mvPosition;
+  #include <fog_vertex>
 }
 `
 
 export const bedFragment = /* glsl */ `
+#include <fog_pars_fragment>
 uniform sampler2D ripples;
 uniform float seconds;
+uniform vec3 sun;
 varying vec3 bed, slope;
 void main() {
   vec2 p = bed.xz;
@@ -19,7 +25,7 @@ void main() {
   float sand = texture2D(ripples, p * .083 + shoal * .06).b;
   vec3 floorTint = mix(vec3(.038,.24,.21), vec3(.84,.70,.39),
     smoothstep(.26,.62,shoal * .65 + sand * .35));
-  float relief = dot(normalize(slope), normalize(vec3(-.8,1.,-.37)));
+  float relief = dot(normalize(slope), sun);
   floorTint *= .68 + .35 * relief + .18 * sand;
   #ifndef LOW_WATER
     vec2 bend = texture2D(ripples, p * .056 + seconds * vec2(.008,-.005)).rg - .5;
@@ -28,7 +34,9 @@ void main() {
     floorTint += vec3(.32,.46,.28) * rays * (.6 + bend.x);
   #endif
   gl_FragColor = vec4(mix(vec3(.015,.32,.34), floorTint, exp(bed.y * .78)), 1.);
+  #include <tonemapping_fragment>
   #include <colorspace_fragment>
+  #include <fog_fragment>
 }
 `
 
@@ -72,6 +80,8 @@ uniform sampler2D shore, ripples;
 uniform vec4 region, hull, markers;
 uniform mat4 worldToBoat;
 uniform float seconds;
+uniform vec3 sun, sunTint;
+${skyGradient}
 
 // Rounded transom and a tapered stem at the waterline.
 float hullDistance(vec2 p) {
@@ -107,16 +117,18 @@ void main() {
   tint = mix(tint,vec3(.002,.087,.235),smoothstep(5.,18.,depth));
   tint *= .84 + .31 * swell.b + .15 * chop.b - .4 * slopes.x - .72 * slopes.y;
   vec3 reflection = reflect(-eye,n);
-  vec3 sky = mix(vec3(.78,.88,.84),vec3(.22,.58,.82),smoothstep(0.,.8,reflection.y));
+  vec3 sky = coastalSky(reflection, sun);
   tint = mix(tint, sky, .018 + .40 * fresnel);
 
-  vec3 sun = normalize(vec3(-28.,35.,-13.));
   float spec = max(dot(reflection,sun),0.);
-  float glint = .10 * pow(spec,16.) + .51 * pow(spec,145.);
+  float glint = .10 * pow(spec,16.) + .36 * pow(spec,145.);
   #ifndef LOW_WATER
-    glint += detail * smoothstep(.65,.76,lace) * smoothstep(.04,.17,-slopes.y) * .85;
+    glint += detail * smoothstep(.65,.76,lace) * pow(spec,8.) * .12;
+    // Broken reflections of the bright horizon on short ripples away from
+    // the sun. Keep these cool and weaker than the direct glint.
+    tint += sky * detail * smoothstep(.63,.76,lace) * smoothstep(.075,.19,length(slopes)) * .115;
   #endif
-  tint += vec3(1.,.91,.69) * glint / (1. + glint);
+  tint += sunTint * glint / (1. + glint);
 
   float wash = .15 + .66 * swell.b + .24 * (chop.b - .5);
   float edge = abs(d - wash + .16 * (.5 - lace));
@@ -138,7 +150,7 @@ void main() {
   float film = 1. - smoothstep(.015,.08 + .27 * lace,side);
   foam += film * (.12 + .63 * smoothstep(.31,.68,lace) + .16 * (1. - smoothstep(.0,.14,chop.a)));
   tint = mix(tint,vec3(.86,.99,.94),clamp(foam,0.,.88));
-  tint *= mix(vec3(.42,.62,.71),vec3(1.),getShadowMask());
+  tint *= mix(vec3(.51,.65,.74),vec3(1.),getShadowMask());
   float clearWater = (1. - smoothstep(.4,6.4,depth)) * smoothstep(.2,.72,eye.y);
   gl_FragColor = vec4(tint,1. - .49 * clearWater * (1. - min(foam,1.)));
   #include <tonemapping_fragment>

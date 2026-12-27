@@ -27,7 +27,7 @@ Select a destination, load the arrival assets, validate safe water and only then
 ## Building each destination
 
 - **Home** — Use a roughly 12 m jetty parallel to Z, with inner edge near X -4. Put the sign above the boathouse door. Keep steps and palms west of the pier. Home opens About and brief control guidance.
-- **Projects** — Set the gantry behind the first pier. Start with one exhibit. For additional berths try 22 m spacing along X so 9 m entry zones remain distinct. Share the main dock for overflow via the project index. Reserve the eastern channel. A jewellery window, school, radio lab or customs office needs a matching verified project.
+- **Projects** — One open arrival berth at (0, −64) serves the entire portfolio. The crane frames the west edge. Face the shared timber exhibition pavilion at (1.6, −72). Leave the east channel open. Select projects by published slug inside this location. Never allocate project-specific docks, buildings, islands, routes or interaction zones.
 - **Technology** — Dome, brass telescope and workshop. Show skill groups with links to relevant work. Keep the telescope clear of the readable panel.
 - **Experience** — Low waterfront office with a clock tower, steps and shaded veranda. The tower has a square face to distinguish it from the lighthouse.
 - **Open source** — A half-built timber hull on supports and separate workbenches for verified contributions. Give each its own label and direct PR link.

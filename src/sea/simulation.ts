@@ -1,6 +1,8 @@
+import type { Docking } from './docking'
+
 export type Pose = { x: number; z: number; yaw: number }
 export type Controls = { throttle: number; steer: number; brake: boolean; boost: boolean }
-export type Resolve = (start: Pose, end: Pose) => void
+export type Resolve = (start: Pose, end: Pose) => number | void
 type AfterStep = (pose: Pose, speed: number, yawRate: number, time: number, dt: number, boostLift: number) => void
 export const tick = 1 / 60
 
@@ -38,27 +40,35 @@ export function angleDelta(from: number, to: number) {
   return Math.atan2(Math.sin(to - from), Math.cos(to - from))
 }
 
-function home() {
-  return { x: 0, z: 0, yaw: 0 }
-}
-
 // Metres, seconds, clockwise radians from north. No rendering state lives here.
 export class Voyage {
-  pose = home()
-  previous = home()
+  pose: Pose
+  previous: Pose
+  private readonly home: Pose
+
+  constructor(spawn: Pose = { x: 0, z: 0, yaw: 0 }) {
+    this.home = { ...spawn }
+    this.pose = { ...spawn }
+    this.previous = { ...spawn }
+  }
   speed = 0
   power = 0
   boost = 0
   private previousDrive: Drive = { speed: 0, power: 0, boost: 0 }
   private display: Drive = { speed: 0, power: 0, boost: 0 }
   yawRate = 0
+  impact = 0
+  private slideX = 0
+  private slideZ = 0
   private helm = 0
   private previousHelm = 0
   time = 0
   private remainder = 0
 
-  reset() {
-    this.pose = home()
+  reset(spawn = this.home) {
+    this.pose = { ...spawn }
+    this.impact = 0
+    this.slideX = this.slideZ = 0
     this.speed = this.yawRate = this.power = this.boost = 0
     this.helm = this.previousHelm = 0
     this.pause()
@@ -96,10 +106,24 @@ export class Voyage {
     this.speed = approach(this.speed, target, rate * ease * tick)
   }
 
-  private step(input: Controls, resolve: Resolve) {
+  private step(input: Controls, resolve: Resolve, docking?: Docking) {
     this.previousDrive.speed = this.speed
     this.previousDrive.power = this.power
     this.previousDrive.boost = this.boost
+    if (docking && docking.mode !== 'exploring') {
+      this.previous = this.pose
+      this.pose = docking.step(this.previous, tick, resolve)
+      this.previousHelm = this.helm
+      this.helm = this.slideX = this.slideZ = this.impact = 0
+      this.power = approach(this.power, 0, tick / propulsion.throttleSeconds)
+      this.boost = approach(this.boost, 0, tick / propulsion.boostSeconds)
+      const dx = this.pose.x - this.previous.x, dz = this.pose.z - this.previous.z
+      const moving = docking.mode === 'docking'
+      this.speed = moving ? (dx * Math.sin(this.pose.yaw) - dz * Math.cos(this.pose.yaw)) / tick : 0
+      this.yawRate = moving ? angleDelta(this.previous.yaw, this.pose.yaw) / tick : 0
+      this.time += tick
+      return
+    }
     this.propel(input)
 
     // The helm turns the bow in the requested direction even in reverse.
@@ -111,13 +135,28 @@ export class Voyage {
     if (!input.steer && Math.abs(this.helm) < 0.001) this.helm = 0
     this.yawRate = this.helm * yawLimit(velocity)
     const yaw = this.pose.yaw + this.yawRate * tick
-    const dx = Math.sin(yaw) * this.speed * tick
-    const dz = -Math.cos(yaw) * this.speed * tick
+    // Carry the projected tangent instead of losing the same normal component
+    // every tick. The helm takes over again within a fraction of a second.
+    const forwardX = Math.sin(yaw), forwardZ = -Math.cos(yaw)
+    const carry = velocity > .2 ? Math.exp(-tick / .16) : 0
+    const courseX = forwardX + this.slideX * carry, courseZ = forwardZ + this.slideZ * carry
+    const travel = this.speed * tick / Math.max(1, Math.hypot(courseX, courseZ))
+    const dx = courseX * travel, dz = courseZ * travel
     const next = { x: this.pose.x + dx, z: this.pose.z + dz, yaw }
-    resolve(this.pose, next)
+    const shore = resolve(this.pose, next) || 0
     // Discard speed that could not be spent moving along the resolved path.
     const travelled = Math.hypot(next.x - this.pose.x, next.z - this.pose.z)
-    this.speed = Math.sign(this.speed) * Math.min(velocity, travelled / tick)
+    const retained = Math.min(velocity, travelled / tick)
+    const sign = Math.sign(this.speed)
+    if (retained > .2 && (Math.abs(next.x - this.pose.x - dx) > 1e-7 || Math.abs(next.z - this.pose.z - dz) > 1e-7)) {
+      this.slideX = (next.x - this.pose.x) * sign / travelled - forwardX
+      this.slideZ = (next.z - this.pose.z) * sign / travelled - forwardZ
+    } else {
+      this.slideX *= carry
+      this.slideZ *= carry
+    }
+    this.impact = Math.sign(this.speed) * Math.max(0, velocity - retained - .6)
+    this.speed = Math.sign(this.speed) * retained * (1 - shore * shore * 1.8 * tick)
     this.previous = this.pose
     this.pose = next
     this.time += tick
@@ -143,10 +182,10 @@ export class Voyage {
     return this.display
   }
 
-  advance(seconds: number, input: Controls, resolve: Resolve, afterStep?: AfterStep): Pose {
+  advance(seconds: number, input: Controls, resolve: Resolve, afterStep?: AfterStep, docking?: Docking): Pose {
     this.remainder += Math.max(0, Math.min(seconds, 0.1))
     for (let i = 0; i < 6 && this.remainder + 1e-10 >= tick; i++) {
-      this.step(input, resolve)
+      this.step(input, resolve, docking)
       const boostLift = this.boost * Math.max(0, this.speed) / propulsion.boostSpeed
       afterStep?.(this.pose, this.speed, this.yawRate, this.time, tick, boostLift)
       this.remainder -= tick

@@ -39,3 +39,33 @@ test('excludes drafts, private fields and missing links at both levels', () => {
 test('rejects unsafe link targets', () => {
   assert.throws(() => publishContent([profile, { ...link, url: 'javascript:void(0)' }]), /Invalid public URL/)
 })
+
+test('skill references and résumé metadata only expose published material', () => {
+  const group = { type: 'skill-group', title: 'Tools', slug: 'tools', verifiedTools: ['Python'],
+    projects: ['sample-project', 'unpublished-project', 'missing'], visibility: 'published' }
+  const project = { type: 'project', title: 'Sample project', slug: 'sample-project', visibility: 'published' }
+  const resume = { type: 'resume', title: 'Résumé', slug: 'resume', url: 'https://example.org/resume.pdf',
+    visibility: 'draft', updated: '2026-12', source: 'private-note' }
+  const records = [profile, group, project, { ...project, slug: 'unpublished-project', visibility: 'draft' }]
+  const hidden = publishContent([...records, resume])
+  assert.deepEqual(hidden.skillGroups[0].projects, ['sample-project'])
+  assert.equal(hidden.resume, undefined)
+  const published = publishContent([...records, { ...resume, visibility: 'published' }])
+  assert.deepEqual(published.resume, {
+    slug: 'resume', title: 'Résumé', url: 'https://example.org/resume.pdf', updated: '2026-12',
+  })
+  assert.throws(() => publishContent([profile, {
+    ...project, media: [{ src: '//example.org/picture.png', alt: 'Screenshot' }],
+  }]), /Invalid public URL/)
+})
+
+test('production records retain verified attribution and omit unsupported candidates', () => {
+  assert.deepEqual(content.projects.map(item => [item.slug, item.status]), [
+    ['ai-chatbot', 'prototype'], ['advocate-diary', 'completed'],
+  ])
+  assert.equal(content.roles[0].organization, 'Yellow Cube')
+  assert.equal(content.contributions[0].status, 'merged')
+  assert.equal(content.contributions[0].links[0].url, 'https://github.com/holzerjm/mass-ai-atlas/pull/62')
+  assert.equal(content.resume, undefined)
+  assert.doesNotMatch(JSON.stringify(content), /pull\/41|mailto:|smart-classroom|invoice-ocr|jewellery-ai/i)
+})

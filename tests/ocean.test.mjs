@@ -31,10 +31,13 @@ test('shore field follows the island outlines and stays fixed while the water gr
     assert.ok(distance(0, 42) > 18)
     for (const coast of coasts) {
       assert.ok(distance(coast.x, coast.z) < 0)
-      for (let i = 0; i < 48; i++) {
+      const outline = coast.outline ?? Array.from({ length: 48 }, (_, i) => {
         const a = i * Math.PI / 24
         const r = radius(a, coast.x)
-        const d = distance(coast.x + coast.rx * r * Math.cos(a), coast.z + coast.rz * r * Math.sin(a))
+        return [coast.x + coast.rx * r * Math.cos(a), coast.z + coast.rz * r * Math.sin(a)]
+      })
+      for (const [x, z] of outline) {
+        const d = distance(x, z)
         assert.ok(Math.abs(d) < .19, `shore error ${d} m`)
       }
     }

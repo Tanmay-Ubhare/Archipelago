@@ -16,9 +16,10 @@ export function createLaunch() {
   visual.add(createHull(shop), createDeck(shop), createInterior(shop),
     helm.console, engine.mount, gear.accessories)
 
-  // The wake stays on the water plane even as the transom rolls.
+  // Follow the transom in XZ. The wake samples the water surface for Y.
   const stern = [group('Port wake', [-0.62, 0, 2.52]), group('Starboard wake', [0.62, 0, 2.52])] as const
-  root.add(visual, ...stern)
+  visual.add(...stern)
+  root.add(visual)
 
   function update(pose: Pose, steer: number, drive: Drive, attitude: Attitude,
       time: number, dt: number, reduced: boolean) {
@@ -39,5 +40,5 @@ export function createLaunch() {
     gear.aft.rotation.x = 0.09 * Math.sin(t * 2.2) - flow * 0.23
     gear.flutter(t, flow)
   }
-  return { root, visual, stern, update }
+  return { root, visual, stern, propeller: engine.propeller, update }
 }

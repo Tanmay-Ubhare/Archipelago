@@ -1,0 +1,116 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { DataUtils, Scene } from 'three'
+import { createServer } from 'vite'
+import { channel, destinations, DockZones, world } from '../src/sea/world.ts'
+import { tick, Voyage } from '../src/sea/simulation.ts'
+
+test('registry has unique finite entries and only built docks can activate', () => {
+  assert.equal(new Set(destinations.map(d => d.id)).size, destinations.length)
+  assert.deepEqual(destinations.filter(d => d.enabled).map(d => d.id), ['home', 'projects'])
+  for (const d of destinations) {
+    assert.equal(world[d.id], d)
+    assert.ok(d.name && d.contentId)
+    for (const p of [d.position,d.dock,d.spawn,d.approach,d.direction,d.focus,d.marker]) {
+      assert.ok(Object.values(p).every(Number.isFinite))
+    }
+    assert.equal(Math.hypot(d.direction.x, d.direction.z), 1)
+    assert.ok(d.exitRadius > d.interactionRadius)
+    assert.equal(new DockZones().update(d.dock), d.enabled ? d : undefined)
+  }
+})
+
+test('nearest dock wins entry, stable ID breaks ties and exit hysteresis holds through overlap', () => {
+  const a = world.home, b = { ...world.projects, dock: { x: 8, z: 0, yaw: 0 } }
+  const zones = new DockZones([b,a])
+  const at = x => zones.update({ x, z: 0 })
+  assert.equal(at(-9.01), undefined)
+  assert.equal(at(-9), a)
+  assert.equal(at(-11.99), a)
+  assert.equal(at(-12), undefined)
+  assert.equal(at(4), a)
+  assert.equal(at(8), a)
+  assert.equal(at(12), b)
+  assert.equal(at(20), undefined)
+  assert.equal(at(5), b)
+  b.enabled = false
+  assert.equal(at(5), a)
+})
+
+test('live colliders clear each launch, full turning area, approaches and both crossings', async t => {
+  const vite = await createServer({
+    server: { middlewareMode: true, watch: null, hmr: false, ws: false },
+    optimizeDeps: { noDiscovery: true },
+  })
+  t.after(() => vite.close())
+  const { addHarbour } = await vite.ssrLoadModule('/src/sea/harbour.ts')
+  const scene = new Scene()
+  const { bounds } = addHarbour(scene)
+  const mask = scene.getObjectByName('Lagoon').material.uniforms.shore.value.image
+  const { region } = await vite.ssrLoadModule('/src/sea/oceanFields.ts')
+  const shoreDistance = (x, z) => DataUtils.fromHalfFloat(mask.data[
+    Math.floor((z - region.z) / region.depth * mask.height) * mask.width +
+    Math.floor((x - region.x) / region.width * mask.width)
+  ])
+  const rim = world.home.boundaries.land.outline
+  for (const [i, [x, z]] of rim.entries()) {
+    const [xx, zz] = rim[(i + 1) % rim.length]
+    assert.ok(bounds.footprints.some(e => e.beach && e.x === x && e.z === z &&
+      e.dx === xx - x && e.dz === zz - z), 'collision edge tracks the Home waterline')
+    const dx = xx - x, dz = zz - z
+    const offset = .42 / Math.hypot(dx, dz)
+    const midX = (x + xx) / 2, midZ = (z + zz) / 2
+    assert.ok(shoreDistance(midX + dz * offset, midZ - dx * offset) > 0, 'foam mask offshore')
+    assert.ok(shoreDistance(midX - dz * offset, midZ + dx * offset) < 0, 'foam mask inland')
+  }
+  const clear = (from, to) => {
+    const end = { ...to }
+    bounds.resolve(from, end)
+    assert.ok(Math.hypot(end.x - to.x, end.z - to.z) < 1e-6, JSON.stringify({from,to,end}))
+  }
+  for (const d of destinations.filter(d => d.enabled)) {
+    assert.ok(d.boundaries.piers.length && d.boundaries.land)
+    const { spawn, dock, approach, direction } = d
+    const incoming = Math.atan2(direction.x, -direction.z)
+    clear(spawn, { ...approach, yaw:spawn.yaw })
+    clear({ ...approach, yaw:incoming }, { ...dock, yaw:incoming })
+    clear(dock, dock)
+    clear(spawn, spawn)
+    // Each berth also has room to pivot the complete motor and hull in place.
+    for (let i = 0; i < 72; i++) {
+      const yaw = i * Math.PI / 36
+      const pivot = { ...spawn, yaw }
+      clear(pivot, pivot)
+      const centre = { ...approach, yaw }
+      clear(centre, centre)
+      clear(centre, { x: approach.x + d.clearance*Math.sin(yaw), z: approach.z - d.clearance*Math.cos(yaw), yaw })
+      for (const side of [-1, 1]) {
+        const arc = { x: approach.x + side*d.clearance*Math.cos(yaw), z: approach.z + side*d.clearance*Math.sin(yaw), yaw }
+        clear(arc, arc)
+      }
+    }
+    const boat = new Voyage(spawn)
+    const zones = new DockZones()
+    const target = d === world.home ? world.projects : world.home
+    assert.equal(zones.update(boat.pose),d)
+    let left = false
+    while (boat.time < 11 && Math.abs(boat.pose.z - target.dock.z) > .14) {
+      boat.advance(tick, { throttle:1, steer:0, brake:false, boost:false }, bounds.resolve)
+      if (!zones.update(boat.pose)) left = true
+    }
+    assert.ok(left && Math.abs(boat.pose.z - target.dock.z) <= .14)
+    assert.equal(zones.current, target)
+    boat.reset()
+    assert.deepEqual(boat.pose, spawn)
+    assert.equal(zones.update(boat.pose), d)
+  }
+  // The former eastern studio and bridge are navigable again.
+  clear({x:22,z:-54,yaw:0},{x:22,z:-74,yaw:0})
+  assert.equal(new DockZones().update({x:22,z:-64}), undefined)
+  assert.equal(channel.halfWidth * 2, 12)
+  // Leave hull and buoy room on both edges of the marked fairway.
+  for (let x = -3.5; x <= 3.5; x += .5) {
+    clear({x,z:channel.gates[0],yaw:0}, {x,z:world.projects.dock.z,yaw:0})
+  }
+})
+

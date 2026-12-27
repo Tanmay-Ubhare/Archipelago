@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { PerspectiveCamera, Vector3, Raycaster, Scene } from 'three'
 import { createServer } from 'vite'
-import { channel, FollowCamera, frameHarbour } from '../src/sea/camera.ts'
+import { FollowCamera, frameHarbour } from '../src/sea/camera.ts'
+import { channel } from '../src/sea/world.ts'
 import { Voyage, steering, tick } from '../src/sea/simulation.ts'
 
 const home = { x: 0, z: 0, yaw: 0 }

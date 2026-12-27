@@ -1,14 +1,6 @@
 import { InstancedMesh, Matrix4, Mesh, MathUtils, Raycaster, Vector3, type Object3D, type PerspectiveCamera } from 'three'
 import type { Pose } from './simulation'
 
-// One unit is one metre. The launch sits at (0, 0, 0), facing north (-Z).
-export const channel = {
-  crane: { x: -8.5, z: -64, baseWidth: 4.4 },
-  jetty: { edge: -4, length: 12 },
-  gates: [-18, -46],
-  halfWidth: 6,
-}
-
 export function frameHarbour(camera: PerspectiveCamera, width: number, height: number, touch = false) {
   const wide = MathUtils.smoothstep(width / height, 0.46, 1.6)
   const pitch = MathUtils.degToRad(40 + 2 * wide)
@@ -100,8 +92,11 @@ export class FollowCamera {
   private distance = 19
   private zoomScale = 1
   private recovery = 0
+  private snap = false
   private lead = 0
   private framingDistance = 9
+  private baseOffsetY = 0
+  private dockBlend = 0
 
   constructor(camera: PerspectiveCamera, obstacles: Object3D[]) {
     this.camera = camera
@@ -113,22 +108,28 @@ export class FollowCamera {
   resize(width: number, height: number, touch = false) {
     const initial = !this.base.pitch
     this.base = frameHarbour(this.camera, width, height, touch)
+    this.baseOffsetY = this.camera.view!.offsetY
     this.framingDistance = Math.max(9, 4.15 / (this.camera.aspect * Math.tan(MathUtils.degToRad(this.camera.fov / 2))))
     if (initial) this.reset()
     else if (!this.manual) this.elevation = this.base.pitch
     this.lastProbe.x = Infinity
   }
 
-  reset() {
-    this.focus.set(0, 0, 0)
+  reset(pose?: Pose, reduced = false) {
+    this.dockBlend = 0
+    this.snap = !!pose
+    this.focus.set(pose?.x ?? 0, 0, pose?.z ?? 0)
     this.lead = this.lift = this.recovery = 0
-    this.yaw = this.bearing = this.base.yaw
+    this.yaw = this.bearing = this.base.yaw - (reduced ? 0 : pose?.yaw ?? 0)
     this.pitch = this.elevation = this.base.pitch
     this.manual = false
     this.zoomScale = 1
     this.distance = this.base.distance
     this.camera.zoom = 1
-    if (this.camera.view) this.camera.view.offsetX = 0
+    if (this.camera.view) {
+      this.camera.view.offsetX = 0
+      this.camera.view.offsetY = this.baseOffsetY
+    }
     this.camera.updateProjectionMatrix()
     this.lastProbe.x = Infinity
   }
@@ -227,31 +228,46 @@ export class FollowCamera {
     return hit ? hit.point.sub(this.focus).dot(this.direction) - 0.85 : Infinity
   }
 
-  update(pose: Pose, speed: number, seconds: number, reduced: boolean) {
+  update(pose: Pose, speed: number, seconds: number, reduced: boolean, exhibit?: Pick<Pose, 'x' | 'z'>) {
+    const view = this.camera.view!
+    const panel = view.width >= 900 && view.height >= 540 ? MathUtils.clamp(view.width * .37, 440, 540) : 0
+    this.dockBlend += (Number(!!exhibit) - this.dockBlend) * (reduced ? 1 : damping(6, seconds))
+    if (this.dockBlend < .001) this.dockBlend = 0
+    const blend = reduced ? 0 : this.dockBlend
     const follow = damping(9, seconds)
     const manual = damping(13, seconds)
     // Compensate for follow lag and ease the gaze ahead along signed travel.
     const look = reduced || this.manual ? 0 : speed * 0.095 * MathUtils.smoothstep(this.distance, 9, 17)
     this.lead += (look - this.lead) * damping(5, seconds)
     const ahead = this.lead + speed / 9
-    this.focus.x += (pose.x + ahead * Math.sin(pose.yaw) - this.focus.x) * follow
-    this.focus.z += (pose.z - ahead * Math.cos(pose.yaw) - this.focus.z) * follow
+    const lookX = exhibit ? (exhibit.x - pose.x) * .24 * blend : 0
+    const lookZ = exhibit ? (exhibit.z - pose.z) * .24 * blend : 0
+    this.focus.x += (pose.x + lookX + ahead * Math.sin(pose.yaw) - this.focus.x) * follow
+    this.focus.z += (pose.z + lookZ - ahead * Math.cos(pose.yaw) - this.focus.z) * follow
 
-    if (this.manual) {
+    if (exhibit && !reduced) {
+      const delta = this.base.yaw - this.yaw
+      this.yaw += Math.atan2(Math.sin(delta), Math.cos(delta)) * damping(4, seconds)
+    } else if (this.manual) {
       this.yaw += (this.bearing - this.yaw) * manual
     } else {
       const delta = this.base.yaw - (reduced ? 0 : pose.yaw) - this.yaw
       this.yaw += Math.atan2(Math.sin(delta), Math.cos(delta)) * damping(5, seconds)
     }
-    this.pitch += (this.elevation - this.pitch) * manual
+    this.pitch += (MathUtils.lerp(this.elevation, this.base.pitch, blend) - this.pitch) * manual
     const boost = reduced ? 0 : Math.max(0, speed - 8) * 0.35
-    const arm = Math.max(this.framingDistance, this.base.distance * this.zoomScale) + boost
+    const arm = MathUtils.lerp(Math.max(this.framingDistance, this.base.distance * this.zoomScale) + boost, 21, blend)
     this.selectNearby()
     const lift = this.elevationMargin()
     this.lift += (lift - this.lift) * damping(lift > this.lift ? 15 : 5, seconds)
+    if (this.snap) this.lift = lift
     if (this.lift < .001) this.lift = 0
     this.aim(Math.min(maxPitch, this.pitch + this.lift), Math.max(arm, this.distance))
     const preferred = this.anticipate(arm)
+    if (this.snap) {
+      this.distance = preferred
+      this.snap = false
+    }
     if (this.lastProbe.distanceToSquared(this.eye) > 0.01 ||
         Math.hypot(pose.x - this.lastBoat.x, pose.z - this.lastBoat.z) > .1 ||
         Math.abs(pose.yaw - this.lastBoat.y) > .035) {
@@ -276,12 +292,15 @@ export class FollowCamera {
     // (including the motor) and allow a small amount of extra horizontal room.
     const tight = 1 - MathUtils.smoothstep(this.distance, 7.5, this.framingDistance)
     const portrait = tight * (1 - MathUtils.smoothstep(this.camera.aspect, .46, .7))
-    const zoom = 1 - .16 * portrait
-    const view = this.camera.view!
-    const offset = -.06 * view.width * portrait * Math.sin(this.yaw + pose.yaw)
-    if (this.camera.zoom !== zoom || view.offsetX !== offset) {
+    // A close quay contact can push the camera under the crane hook. Keep
+    // the transom framed even when the sightline forces a very short arm.
+    const zoom = (1 - .16 * portrait) * Math.min(1, this.distance / 7.8)
+    const offset = -.06 * view.width * portrait * Math.sin(this.yaw + pose.yaw) + panel * .5 * this.dockBlend
+    const offsetY = this.baseOffsetY * MathUtils.smoothstep(this.distance, 4, 8)
+    if (this.camera.zoom !== zoom || view.offsetX !== offset || view.offsetY !== offsetY) {
       this.camera.zoom = zoom
       view.offsetX = offset
+      view.offsetY = offsetY
       this.camera.updateProjectionMatrix()
     }
     this.camera.position.copy(this.focus).addScaledVector(this.direction, this.distance)

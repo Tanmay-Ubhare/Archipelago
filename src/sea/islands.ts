@@ -2,22 +2,16 @@ import { Group } from 'three'
 import type { Boundaries } from './collisions'
 import { Geometry, randomSequence, type Point } from './geometry'
 import { radius, type Coast } from './water'
-
-export const coasts: Coast[] = [
-  { x: -23, z: -1, rx: 14.6, rz: 17, height: 2.25 },
-  { x: 19, z: 5, rx: 9.1, rz: 7.8, height: 1.75 },
-  { x: 18, z: -24, rx: 8, rz: 7, height: 1.4 },
-  { x: -24, z: -36, rx: 13, rz: 9.5, height: 3.2 },
-  { x: -3, z: -90, rx: 26, rz: 17, height: 2.1 },
-  { x: 56, z: -52, rx: 27, rz: 27, height: 6 },
-  { x: -68, z: -47, rx: 26, rz: 32, height: 8 },
-]
+import { coasts } from './world'
+import { addHomeShore } from './homeShore'
+export { coasts }
 
 const stone = [0x76483c, 0x914f3d, 0x805549, 0x5c4b47, 0xa5694a]
 const shrub = [0x285e48, 0x327257, 0x67944a, 0x809f4a, 0x417d50]
 
 function island(shape: Geometry, land: Coast, random: () => number, bounds: Boundaries) {
   const { x, z, rx, rz, height } = land
+  const port = land === coasts[4]
   const count = 48
   const ring = (scale: number, y: number, scatter: number) =>
     Array.from({ length: count }, (_, i): Point => {
@@ -31,13 +25,26 @@ function island(shape: Geometry, land: Coast, random: () => number, bounds: Boun
     ring(0.74, height, 0.06), ring(0.5, height, 0.1),
   ]
   const bands = [0xc29b72, 0xd1aa78, 0xf5d6a1, 0x914f3d, 0x89a753, 0x7d9e49]
+  // Cut the inland terrace under the apron, leaving the shared waterline intact.
+  if (port) for (const row of rings.slice(4)) {
+    for (const point of row) {
+      if (point[0] > -15 && point[0] < 11 && point[2] > -83) point[1] = 1.32
+    }
+  }
   bounds.shore(rings[1])
   for (let i = 0; i < count; i++) {
     const j = (i + 1) % count
     bands.forEach((color, k) => {
       const a = rings[k]
       const b = rings[k + 1]
-      shape.face(k === 3 ? stone[i % 3] : color, a[i], a[j], b[j], b[i])
+      if (port && k === 3) {
+        const seam = (n: number): Point => [
+          a[n][0] * .63 + b[n][0] * .37, 1.03 + .13 * Math.sin(n * 1.7),
+          a[n][2] * .63 + b[n][2] * .37,
+        ]
+        shape.face(stone[i % 3], a[i], a[j], seam(j), seam(i))
+        shape.face(stone[1 + i % 2], seam(i), seam(j), b[j], b[i])
+      } else shape.face(k === 3 ? stone[i % 3] : color, a[i], a[j], b[j], b[i])
     })
     shape.face(0x7f9b45, rings[6][i], rings[6][j], [x, height, z])
   }
@@ -46,22 +53,25 @@ function island(shape: Geometry, land: Coast, random: () => number, bounds: Boun
     const a = i * 2.4
     const u = rx * radius(a, x) * Math.cos(a)
     const v = rz * radius(a, x) * Math.sin(a)
-    if (land === coasts[0] && u > 0 && Math.abs(v - 1) < 6) continue
     if (i % 3 !== 0) {
       const bx = x + u * (0.92 + random() * 0.16)
       const bz = z + v * (0.92 + random() * 0.16)
       const size = 0.45 + random() * Math.min(height, 1.7)
       for (let j = 0; j < 4; j++) {
         const r = size / (1 + j * 0.65)
+        const h = r * (0.65 + random() * 0.52)
+        const rotation: Point = [0.18, random() * 3, random() * 0.67]
+        if (port && bx > -16 && bz > -83) continue
         shape.rock([bx + Math.cos(j) * j * r, 0.09, bz + Math.sin(j) * j * r],
-          [r * 1.2, r * (0.65 + random() * 0.52), r], stone[(i + j) % 5],
-          [0.18, random() * 3, random() * 0.67])
+          [r * 1.2, h, r], stone[(i + j) % 5], rotation)
       }
     }
     for (let j = 0; j < 3; j++) {
       const r = (0.55 + random() * 0.83) * Math.min(2, rx / 10)
-      shape.rock([x + u * (0.52 + j * 0.1), height, z + v * (0.52 + j * 0.1)],
-        [r, r * (0.65 + random()), r], shrub[(i + j) % shrub.length], [0, i, 0.25])
+      const h = r * (0.65 + random())
+      const sx = x + u * (0.52 + j * 0.1), sz = z + v * (0.52 + j * 0.1)
+      if (port && sx > -17 && sz > -91 && sx < 10) continue
+      shape.rock([sx, height, sz], [r, h, r], shrub[(i + j) % shrub.length], [0, i, 0.25])
     }
   }
 }
@@ -98,8 +108,11 @@ function makePalm(shape: Geometry, x: number, y: number, z: number, height: numb
 }
 
 export function addIslands(near: Geometry, far: Geometry, bounds: Boundaries) {
-  const random = randomSequence(965)
-  coasts.forEach((land, i) => island(i < 2 ? near : far, land, random, bounds))
+  addHomeShore(near, bounds)
+  // Resume the original seed immediately after the old Home mesh so the
+  // other islands, outcrops and backdrop retain their exact placements.
+  const random = randomSequence(3603463767)
+  coasts.slice(1).forEach((land, i) => island(i === 0 ? near : far, land, random, bounds))
   // Small outcrops break the continuous laterite banks on the outer shores.
   for (const land of coasts.slice(5)) {
     const direction = land.x < 0 ? 1 : -1
@@ -131,10 +144,6 @@ export function addIslands(near: Geometry, far: Geometry, bounds: Boundaries) {
     pivot.add(model)
     palms.push(pivot)
   }
-  palm(near, -13, 2.25, 4.6, 6.2, 1.4)
-  palm(near, -15, 2.25, 5.3, 5.2, -0.9)
-  palm(near, -14.8, 2.25, -8, 7.2, 2.2)
-  palm(near, -17, 2.25, -9, 5.3, -1)
   palm(near, 13.6, 1.75, 3.6, 6.3, -2.4)
   palm(near, 15.5, 1.75, 2.2, 4.9, -1.1)
   palm(near, 13, 1.75, 6.5, 4.1, -1.8)

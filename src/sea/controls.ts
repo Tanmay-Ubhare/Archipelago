@@ -22,6 +22,7 @@ export function bindControls(canvas: HTMLCanvasElement, camera: FollowCamera, si
   const recenter = find('recenter')
   const pad = find('helm'), ring = find('ring'), knob = find('knob')
   const boost = find('boost'), brake = find('brake'), hint = find('sailing-hint')
+  const dockAction = find('dock-action')
   const held = new Set<string>()
   const active = new Map<number, Contact>()
   const down = new Set<HTMLElement>()
@@ -30,6 +31,7 @@ export function bindControls(canvas: HTMLCanvasElement, camera: FollowCamera, si
   const input: Controls = { ...stick, boost: false, brake: false }
   let radius = 1
   let reset = false
+  let locked = false
 
   function finish(id: number) {
     const point = active.get(id)
@@ -86,20 +88,26 @@ export function bindControls(canvas: HTMLCanvasElement, camera: FollowCamera, si
   } catch { /* Storage is optional. */ }
   const timer = window.setTimeout(() => { hint.hidden = true }, 8500)
   recenter.addEventListener('click', centerView, { signal })
-  find('respawn').addEventListener('click', () => {
+  const recover = find('recover')
+  recover.hidden = false
+  function recoverBoat() {
+    if (locked) return
     respawn()
     canvas.focus({ preventScroll: true })
-  }, { signal })
+  }
+  find('respawn').addEventListener('click', recoverBoat, { signal })
+  recover.addEventListener('click', recoverBoat, { signal })
   signal.addEventListener('abort', () => {
     clear()
     clearTimeout(timer)
     host.classList.remove('touch')
-    hint.hidden = recenter.hidden = true
+    hint.hidden = recenter.hidden = recover.hidden = true
   }, { once: true })
 
   canvas.tabIndex = 0
   canvas.focus({ preventScroll: true })
   window.addEventListener('keydown', event => {
+    if (locked) return
     if ((event.code === 'Space' || event.code === 'Enter') && event.target instanceof HTMLElement &&
         (event.target === boost || event.target === brake)) {
       event.preventDefault()
@@ -113,6 +121,9 @@ export function bindControls(canvas: HTMLCanvasElement, camera: FollowCamera, si
     if (event.code === 'Space' && event.target instanceof HTMLButtonElement) return
     event.preventDefault()
     if (event.repeat || document.hidden || reset) return
+    // A departure key returns focus to the helm. Otherwise Space can
+    // activate the dock button again while the visitor tries to brake.
+    if (event.target === dockAction) canvas.focus({ preventScroll: true })
     if (event.code === 'KeyR') respawn()
     else if (event.code === 'KeyC') centerView()
     else {
@@ -136,7 +147,7 @@ export function bindControls(canvas: HTMLCanvasElement, camera: FollowCamera, si
   }
   function start(event: PointerEvent) {
     const target = event.currentTarget as HTMLElement
-    if (reset || event.button !== 0 || document.hidden || active.has(event.pointerId)) return
+    if (locked || reset || event.button !== 0 || document.hidden || active.has(event.pointerId)) return
     if (target === canvas ? view.length >= 2 : down.has(target)) return
     event.preventDefault()
     canvas.focus({ preventScroll: true })
@@ -183,7 +194,7 @@ export function bindControls(canvas: HTMLCanvasElement, camera: FollowCamera, si
     target.addEventListener('contextmenu', e => e.preventDefault(), { signal })
   }
   canvas.addEventListener('wheel', event => {
-    if (event.ctrlKey || event.metaKey) return
+    if (locked || event.ctrlKey || event.metaKey) return
     event.preventDefault()
     camera.zoom(event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? canvas.clientHeight : 1))
     hint.hidden = true
@@ -191,6 +202,11 @@ export function bindControls(canvas: HTMLCanvasElement, camera: FollowCamera, si
   }, { signal, passive: false })
 
   return {
+    lock(value: boolean) {
+      clear()
+      hint.hidden = true
+      locked = value
+    },
     takeReset() {
       const pending = reset
       reset = false

@@ -1,19 +1,52 @@
 import {
   BoxGeometry, BufferGeometry, Color, CylinderGeometry, DodecahedronGeometry, DoubleSide,
   Euler, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial,
-  Quaternion, Vector3,
+  Quaternion, TorusGeometry, Vector3,
 } from 'three'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import type { Boundaries } from './collisions'
 
 export type Point = [number, number, number]
 type Instance = { matrix: Matrix4; color: number }
 const up = new Vector3(0, 1, 0)
 
+// Project the rotated rock mesh once. A tallest-axis sphere blocks empty water
+// around tall rocks, especially along the two outer headlands.
+function rockFootprint(shape: BufferGeometry, matrix: Matrix4): Point[] {
+  const vertices = shape.getAttribute('position')
+  const p = new Vector3()
+  const points: Point[] = []
+  for (let i = 0; i < vertices.count; i++) {
+    p.fromBufferAttribute(vertices, i).applyMatrix4(matrix)
+    points.push([p.x, 0, p.z])
+  }
+  points.sort((a, b) => a[0] - b[0] || a[2] - b[2])
+  // Lower and upper halves of the convex hull, dropping repeated triangle vertices.
+  function chain() {
+    const out: Point[] = []
+    for (const c of points) {
+      while (out.length >= 2) {
+        const a = out[out.length - 2], b = out[out.length - 1]
+        if ((b[0]-a[0]) * (c[2]-a[2]) > (b[2]-a[2]) * (c[0]-a[0])) break
+        out.pop()
+      }
+      out.push(c)
+    }
+    out.pop()
+    return out
+  }
+  const lower = chain()
+  points.reverse()
+  return lower.concat(chain())
+}
+
 // Static props share one draw call per primitive in each shadow zone.
 export class Geometry {
   private boxes: Instance[] = []
   private stones: Instance[] = []
   private posts: Instance[] = []
+  private bevels: Instance[] = []
+  private rings: Instance[] = []
   private positions: number[] = []
   private colors: number[] = []
   private bounds?: Boundaries
@@ -32,10 +65,16 @@ export class Geometry {
     this.instance(this.boxes, at, dimensions, color, rotation)
   }
 
+  beveledBox(at: Point, dimensions: Point, color: number, rotation: Point = [0, 0, 0]) {
+    this.instance(this.bevels, at, dimensions, color, rotation)
+  }
+
+  ring(at: Point, scale: Point, color: number, rotation: Point = [0, 0, 0]) {
+    this.instance(this.rings, at, scale, color, rotation)
+  }
+
   rock(at: Point, radii: Point, color: number, rotation: Point = [0, 0, 0]) {
     this.instance(this.stones, at, radii, color, rotation)
-    // Only shoreline rocks reach the launch. Exclude shrubs and distant mountains.
-    if (at[1] >= 0 && at[1] < 1) this.bounds?.circle(at[0], at[2], Math.max(...radii))
   }
 
   post(start: Point, end: Point, radius: number, color: number) {
@@ -55,7 +94,7 @@ export class Geometry {
     }
   }
 
-  build(name: string, shadows: boolean, roughness = 0.8) {
+  build(name: string, shadows: boolean, roughness = 0.8, bevelGeometry?: BufferGeometry) {
     const group = new Group()
     group.name = name
     const material = new MeshStandardMaterial({ roughness, flatShading: true })
@@ -69,7 +108,16 @@ export class Geometry {
       group.add(mesh)
     }
     if (this.boxes.length) batch(this.boxes, new BoxGeometry())
-    if (this.stones.length) batch(this.stones, new DodecahedronGeometry(1))
+    if (this.bevels.length) batch(this.bevels, bevelGeometry ?? new RoundedBoxGeometry(1, 1, 1, 1, .035))
+    if (this.rings.length) batch(this.rings, new TorusGeometry(1, .115, 6, 18))
+    if (this.stones.length) {
+      const shape = new DodecahedronGeometry(1)
+      batch(this.stones, shape)
+      if (this.bounds) for (const stone of this.stones) {
+        const y = stone.matrix.elements[13]
+        if (y >= 0 && y < 1) this.bounds.outline(rockFootprint(shape, stone.matrix))
+      }
+    }
     if (this.posts.length) batch(this.posts, new CylinderGeometry(1, 1, 1, 10))
     if (this.positions.length) {
       const shape = new BufferGeometry()
