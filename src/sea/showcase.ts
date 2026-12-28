@@ -349,7 +349,16 @@ export function createShowcase(host:HTMLElement,scene:Scene,docking:Docking,sign
     controls.clear()
   },{once:true})
 
-  return (camera:PerspectiveCamera,dt:number,reduce:boolean)=>{
+  function suspend() {
+    state.cancel()
+    screen.cache.cancel()
+    screen.settle()
+    controls.clear()
+    swing = 0
+    status.value = ''
+  }
+
+  function update(camera:PerspectiveCamera,dt:number,reduce:boolean) {
     reduced=reduce
     const open=docking.destination?.id==='projects' && docking.mode==='reading' && records.length>0
     const previous=state.mode
@@ -357,14 +366,7 @@ export function createShowcase(host:HTMLElement,scene:Scene,docking:Docking,sign
     const entering=open && (previous==='inactive'||previous==='closing')
     const leaving=!open && (previous==='active'||previous==='opening')
     const {width,height}=camera.view!
-    if (leaving) {
-      state.cancel()
-      screen.cache.cancel()
-      screen.settle()
-      controls.clear()
-      swing=0
-      status.value=''
-    }
+    if (leaving) suspend()
     if(width!==lastWidth || height!==lastHeight || entering || leaving) {
       const initial=!lastWidth
       lastWidth=width
@@ -411,5 +413,6 @@ export function createShowcase(host:HTMLElement,scene:Scene,docking:Docking,sign
       camera.view!.offsetY*(1-mix)+(height/2-centre)*mix,width,height)
     return lens
   }
+  return { update, suspend }
 }
 

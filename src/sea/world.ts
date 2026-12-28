@@ -1,5 +1,6 @@
 import type { Pose } from './simulation'
 import type { Coast } from './oceanFields'
+import { content } from '../content/index.ts'
 
 
 export type DestinationId = 'home' | 'projects' | 'technology' | 'experience' | 'open-source' | 'lighthouse' | 'secret'
@@ -52,8 +53,17 @@ export const homeCoast = {
   }),
 } satisfies Coast
 
+export const lightCoast = {
+  x:-74,z:46,rx:14,rz:12,height:4,
+  outline:Array.from({length:80},(_,i)=>{
+    const a=i*Math.PI/40
+    const r=radius(a,7)+.032*Math.sin(17*a)-.17*pocket(a,0,.32)-.13*pocket(a,2,.22)
+    return [-74+14*r*Math.cos(a),46+12*r*Math.sin(a)]
+  }),
+} satisfies Coast
+
 // Keep the construction order fixed for the seeded shoreline and rock meshes.
-export const coasts: Coast[] = [
+export const originalCoasts: Coast[] = [
   homeCoast,
   { x: 19, z: 5, rx: 9.1, rz: 7.8, height: 1.75 },
   { x: 18, z: -24, rx: 8, rz: 7, height: 1.4 },
@@ -62,6 +72,15 @@ export const coasts: Coast[] = [
   { x: 56, z: -52, rx: 27, rz: 27, height: 6 },
   { x: -68, z: -47, rx: 26, rz: 32, height: 8 },
 ]
+export const authorityCoast = {
+  x:86,z:35,rx:13,rz:11,height:2.45,
+  outline:Array.from({length:68},(_,i)=>{
+    const a=i*Math.PI/34
+    const r=radius(a,28)-.12*pocket(a,Math.PI,.33)+.021*Math.sin(13*a)
+    return [86+13*r*Math.cos(a),35+11*r*Math.sin(a)]
+  }),
+} satisfies Coast
+export const coasts = [...originalCoasts, lightCoast, authorityCoast]
 
 function berth<T extends DestinationId>(id: T, name: string, contentId: ContentId,
     x: number, z: number, dx: number, dz: number) {
@@ -109,12 +128,30 @@ export const world = {
     },
   },
   // The draft eastern and western berths were inside the existing headlands.
-  technology: { ...berth('technology', 'Technology Island', 'skills', 20, -45, 1, 0),
-    boundaries: { land: coasts[5], piers: [] } },
-  experience: berth('experience', 'Experience Island', 'experience', 85, 35, 1, 0),
-  'open-source': { ...berth('open-source', 'Open Source Island', 'open-source', -32, -40, -1, 0),
-    boundaries: { land: coasts[6], piers: [] } },
-  lighthouse: berth('lighthouse', 'Lighthouse Island', 'contact', -52, 46, 0, 1),
+  technology: {
+    ...berth('technology', 'Technology Observatory', 'skills', 52, -15, 0, -1),
+    enabled: true, spawn: { x: 52, z: -12.5, yaw: 0 },
+    focus: { x: 52, z: -23.5 }, marker: { x: 48, z: -20 },
+    boundaries: { land: coasts[5], piers: [[46,-31,58,-19.5]] },
+  },
+  experience: {
+    ...berth('experience','Port Authority Island','experience',63,35,1,0),
+    enabled:content.roles.length>0, spawn:{x:60.5,z:35,yaw:Math.PI/2},
+    focus:{x:72,z:35},marker:{x:68,z:31},
+    boundaries:{land:authorityCoast,piers:[[67.5,30.1,78.5,39.9],[69,39.9,71.6,45]]},
+  },
+  'open-source': {
+    ...berth('open-source','Open Source Shipyard','open-source',-64,-4,0,-1),
+    enabled:content.contributions.length>0, spawn:{x:-64,z:-1.5,yaw:0},
+    focus:{x:-65.15,z:-13}, marker:{x:-59.7,z:-9.2},
+    boundaries:{land:coasts[6],piers:[[-71,-24,-57,-8.5],[-57,-13.4,-53,-11.3],[-84,-22,-71,-10.4]]},
+  },
+  lighthouse: {
+    ...berth('lighthouse', 'Lighthouse Island', 'contact', -52, 46, -1, 0),
+    enabled:true, spawn:{x:-49.5,z:46,yaw:-Math.PI/2},
+    focus:{x:-58.5,z:46}, marker:{x:-57,z:43},
+    boundaries:{land:lightCoast,piers:[[-65,42.5,-56.5,49.5],[-58,49.5,-56.5,55]]},
+  },
   // Reserve water inside the existing western and southern world limits.
   secret: berth('secret', 'Secret Island', 'exploration', -99, 55, -1, 0),
 } as const satisfies { [K in DestinationId]: Destination & { id: K } }

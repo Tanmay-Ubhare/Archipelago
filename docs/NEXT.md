@@ -1,14 +1,14 @@
 # Next session
-Stage: 24
-Status: READY
-Step: A
+Stage: 30
+Status: IN_PROGRESS
+Step: C
 Working directory: D:\Archpeligo
-Completed: Revised Stage 23. One physical showcase serves ai-chatbot and advocate-diary. Left/right cycle projects, gallery buttons and indicators select media independently. Enter opens the available AI Chatbot case. No new records, islands or docks.
-Touched paths: src/sea/{projectPort,showcase,showcaseControls,showcaseMedia,showcaseState}.ts, src/{entry.css,portfolio.ts}, sea/index.html, tests/showcase.test.mjs, docs/review/stage-23-*.jpg, docs/{NEXT,BUILD-LOG}.md
+Completed: Stage 29. Open Source Shipyard occupies the western headland. Chart spawn (-64,-1.5), berth (-64,-4). The ribbed timber hull and animated workshop frame the shared Mass AI Atlas PR #62 exhibit. TrueCharts PR #41 belongs to another contributor.
+Touched paths: src/sea/{routes,waterProps,harbourSignals,renderer,harbour,world,islands,oceanFields,dockUI,chart,chartView}.ts, src/entry.ts, src/{entry,chart}.css, sea/index.html, tests/{chart,world,docking,collisions,portfolio}.test.mjs, docs/{NEXT,BUILD-LOG}.md
 Dev: npm.cmd run dev -- --host 127.0.0.1 --port 5173 --strictPort
 URL: http://127.0.0.1:5173/sea/
 Test: node --test tests/*.test.mjs
 Build: npm.cmd run build
-Last check: 53 tests, typecheck, production build and Chrome journeys passed. Private gallery fixtures excluded. No growth across repeated texture count samples.
-Gaps: No approved project screenshots or demos. Jewellery AI evidence, résumé and publication gaps in docs/CONTENT-EVIDENCE.md. Physical mobile, notch, sustained FPS and GPU bytes UNTESTED. Earlier Stage 19 refinements and 649.36 kB renderer warning remain.
-Next action: Read the Stage 24 card when requested.
+Last check: 59 tests, build and Chrome preview passed. Route clearance, waypoint, fast travel, reentry, physical plaque, keyboard and emulated touch checked.
+Gaps: Contribution details scroll on mobile. Physical phones, sustained performance, notch, GPU bytes and live hosting UNTESTED. Renderer warning 707.28 kB. No cleared public résumé, email, project screenshots or demos. Earlier Stage 19 refinements remain.
+Next action: Validate the entire route network, optional interactions and repeated travel.

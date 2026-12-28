@@ -13,7 +13,7 @@ export type Coast = {
 
 // World X and Z increase with U and V. Keep the signed metres in half floats
 // so linear filtering resolves narrow foam without quantised contours.
-export const region = { x: -128, z: -144, width: 256, depth: 192 }
+export const region = { x: -128, z: -144, width: 256, depth: 224 }
 const density = 4
 const width = region.width * density
 const height = region.depth * density

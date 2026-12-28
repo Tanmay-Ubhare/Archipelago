@@ -266,11 +266,14 @@ export function fishingSkiff(bounds: Boundaries, x = -7.53, z = 3.32, cleatHeigh
     mesh.scale.y = span.length()
     mesh.quaternion.setFromUnitVectors(up,span.normalize())
   }
-  function update(height: Height, reduced: boolean) {
+  let swell=0
+  function update(height: Height, reduced: boolean,time=0,dt=0,wake=0) {
+    swell+= (Math.max(wake,swell*.91)-swell)*(1-Math.exp(-dt*6))
+    if(reduced)swell=0
     const wave = reduced ? 0 : height(x,z)
     boat.position.y = wave - .011
     boat.rotation.x = reduced ? 0 : .74 * Math.atan((height(x,z-1.1)-height(x,z+1.1))/2.2)
-    boat.rotation.z = reduced ? 0 : .66 * Math.atan((height(x+.43,z)-height(x-.43,z))/.86)
+    boat.rotation.z = reduced ? 0 : .66 * Math.atan((height(x+.43,z)-height(x-.43,z))/.86)+swell*.55*Math.sin(time*6.9)
     tether(bow,cleats[0],-1.25)
     tether(aft,cleats[1],1.14)
   }

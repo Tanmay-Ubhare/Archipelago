@@ -1,0 +1,122 @@
+#chart {
+  box-sizing:border-box;
+  width:min(68rem,94vw);
+  max-width:none;
+  max-height:92dvh;
+  padding:clamp(.8rem,2vw,1.65rem);
+  border:0;
+  border-radius:1.2rem;
+  color:#102d38;
+  background:#fff9ed;
+  box-shadow:0 20px 80px #082c3980;
+  overscroll-behavior:contain;
+}
+#chart::backdrop { background:#092f3b99; }
+.chart-head { display:flex; justify-content:space-between; align-items:center; gap:.4rem }
+.chart-head h2 { font:600 clamp(1.6rem,3vw,2.4rem) Georgia,serif; letter-spacing:-.04em }
+.chart-head h2::before { display:none }
+.chart-layout { display:grid; grid-template-columns:minmax(0,1fr) 18rem; gap:1.3rem; margin-top:1rem; align-items:center }
+.plot {
+  width:100%;
+  position:relative;
+  background:#83c5bf;
+  box-shadow:0 0 0 3px #fff9ed,0 0 0 4px #98664c;
+  overflow:hidden;
+}
+.waters { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
+#heading {
+  position:absolute;
+  right:2%;
+  bottom:2%;
+  background:#fff9ed;
+  font:600 .85rem/1.8 system-ui;
+  padding:0 .6rem;
+  border-radius:.3rem;
+}
+#chart button { font-size:.95rem; gap:.5rem; padding:.35rem .85rem }
+#chart :is(.chart-head button,[data-port],:where(#waypoint)) { background:transparent; color:#173e48 }
+#chart :is(.chart-head button,#waypoint):hover { background:#f5dfc1 }
+#chart #chart-reset { text-decoration:underline; text-underline-offset:.2em }
+#chart [data-port] svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round }
+#chart button.port-pin {
+  position:absolute;
+  transform:translate(-100%,-50%);
+  flex-direction:row-reverse;
+  background:#fff9ed;
+  box-shadow:0 2px 5px #16414833;
+  font-size:clamp(.78rem,1.4vw,1rem);
+  white-space:nowrap;
+  padding:.22rem .55rem;
+}
+#chart .port-pin::after {
+  content:"";
+  position:absolute;
+  right:-3px;
+  width:7px;
+  height:7px;
+  border-radius:50%;
+  background:#9e4027;
+  border:1px solid ivory;
+}
+#chart .port-list button { width:100%; justify-content:start; border-radius:.35rem; margin-block:2px }
+#chart [data-port]:is(:hover,[aria-pressed=true]) { color:#fff9ed; background:#123f49 }
+#chart [aria-pressed=true] { box-shadow:inset 4px 0 #ef773e }
+#destination { margin-block:.85rem; padding-top:1rem; border-top:var(--rule); min-height:3.5em }
+#passage:not([hidden]) { display:grid; gap:.5rem }
+#chart #waypoint { border:1px solid #184c54 }
+#passage-status { margin-top:.5rem }
+#chart button:focus-visible, #guide:focus-visible { outline:3px solid #b34521; outline-offset:2px }
+#guide,#arrival:not(:empty) {
+  position:absolute; z-index:2; top:calc(4.5rem + env(safe-area-inset-top)); left:50%;
+  transform:translateX(-50%); white-space:nowrap; font-size:.87rem;
+  background:#102d38ed; color:#fff9ed; padding:.45rem 1rem; border-radius:2rem;
+}
+#guide span { font-size:1.65rem; color:#ffd396 }
+#sea:not([data-mode="exploring"]) #guide, #sea:has(#guide:not([hidden])) #sailing-hint { display:none }
+#map { margin-right:.5rem }
+.sea-actions #return { margin-right:auto }
+@media (prefers-reduced-motion:no-preference) {
+  #sea[data-chart=travelling] #chart::backdrop { background:#fff9ed; transition:background .38s }
+}
+@media (max-width:51rem) and (orientation:portrait), (max-width:40rem) {
+  .chart-layout { grid-template-columns:1fr; gap:.65rem }
+  #chart .port-list { display:flex }
+  #chart .port-list button { font-size:.86rem; padding:.25rem; justify-content:center }
+  #destination { padding-top:.6rem; margin:.5rem 0 }
+}
+@media (max-width:58rem) and (orientation:landscape) {
+  #chart { padding:.55rem 1rem; max-height:96dvh; width:96vw }
+  .chart-layout { margin-top:.35rem; gap:1rem; grid-template-columns:1fr 1fr }
+  .plot { max-width:calc(116dvh - 6rem); margin:auto }
+  #passage:not([hidden]) { grid-template-columns:1fr 1fr }
+  .port-list { display:flex }
+  #destination { margin:.35rem 0; padding-top:.3rem }
+  #chart button { padding:.25rem; font-size:.87rem }
+}
+@media (max-width:36rem) {
+  #map kbd,.sea-actions #return span { display:none }
+  #sea .sea-actions :is(a,button) { font-size:.8rem; padding-inline:.55rem }
+  .sea-actions { padding-inline:max(.4rem,env(safe-area-inset-left)) max(.4rem,env(safe-area-inset-right)) }
+  #chart .port-pin { gap:.25rem; padding-inline:.35rem }
+}
+
+#chart .port-pin[data-port="lighthouse"] { transform:translate(-25%,-100%) }
+#chart .port-pin[data-port="lighthouse"]::after { bottom:-4px; left:25% }
+@media (max-width:58rem) {
+  #chart .port-list button { flex-direction:column; font-size:.8rem; gap:.25rem; line-height:1.15 }
+  #chart .port-list { align-items:stretch }
+}
+
+#chart .port-pin[data-port="technology"] { transform:translate(-12%,-50%) }
+#chart .port-pin[data-port="technology"]::after { left:12%; right:auto }
+@media (max-width:58rem) {
+  #chart .port-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) }
+  #chart .port-pin[data-port="technology"] { transform:translate(-12%,-104%); white-space:normal; max-width:8.4rem }
+  #chart .port-pin[data-port="technology"]::after { left:12%; bottom:-4px }
+}
+
+#chart .port-pin[data-port="experience"] { transform:translate(-92%,-100%) }
+#chart .port-pin[data-port="experience"]::after { left:91%; right:auto; bottom:-4px }
+
+#chart .port-pin[data-port="open-source"] { transform:translate(-11%,-100%); white-space:normal; min-width:6.8rem }
+#chart .port-pin[data-port="open-source"]::after { left:10%; right:auto; bottom:-4px }

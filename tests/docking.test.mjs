@@ -16,7 +16,7 @@ test('explicit docking, input lock, repeated close and stationary handoff at 30/
     const boat = new Voyage({ x:1, z:-56, yaw:.15 })
     const dock = new Docking(), bounds = new Boundaries()
     boat.speed = 8
-    assert.equal(dock.begin(world.technology, boat.pose, boat.speed), false)
+    assert.equal(dock.begin(world.secret, boat.pose, boat.speed), false)
     assert.equal(dock.begin(world.home, boat.pose, boat.speed), false)
     for (let i = 0; i < 3; i++) {
       assert.equal(dock.begin(world.projects, boat.pose, boat.speed), true)

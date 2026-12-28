@@ -84,6 +84,7 @@ export class FollowCamera {
   private clearance = Infinity
   private base = { distance: 19, pitch: 0, yaw: 0 }
   private yaw = 0
+  get heading() { return -this.yaw }
   private bearing = 0
   private manual = false
   private elevation = 0

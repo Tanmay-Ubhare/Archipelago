@@ -89,17 +89,19 @@ test('anchored buoys share water time and stay fixed horizontally, including red
   const vite = await createServer({ server: { middlewareMode: true, ws: false, watch: null }, optimizeDeps: { noDiscovery: true } })
   t.after(() => vite.close())
   const { addHarbour } = await vite.ssrLoadModule('/src/sea/harbour.ts')
+  const { buoyStations } = await vite.ssrLoadModule('/src/sea/routes.ts')
+  const { world } = await vite.ssrLoadModule('/src/sea/world.ts')
   const scene = new Scene(), launch = new Group()
   const harbour = addHarbour(scene)
   const buoys = scene.children.filter(o => o.name === 'Channel buoy')
-  assert.equal(buoys.length, 4)
+  assert.equal(buoys.length, buoyStations.filter(buoy=>world[buoy.id].enabled).length)
   const anchors = buoys.map(b => b.position.clone())
   for (const time of [0, 1.1, 2.2, 3.3]) {
     harbour.update(time, launch)
     buoys.forEach(({ position: p }, i) => {
       near(p.x, anchors[i].x)
       near(p.z, anchors[i].z)
-      near(p.y, waveHeight(p.x, p.z, time))
+      near(p.y, harbour.heightAt(p.x, p.z))
     })
     near(scene.getObjectByName('Lagoon').material.uniforms.seconds.value, time)
   }

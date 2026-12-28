@@ -1,0 +1,202 @@
+import '../chart.css'
+import { available, frame, range, project, seascape } from './chart'
+import { destinations, type Destination } from './world'
+import type { Pose } from './simulation'
+import type { DockNavigation } from '../navigation'
+import { planPassage, distanceOnRoute } from './routes'
+import type { Boundaries } from './collisions'
+
+const symbols = {
+  home: ['M2 11 12 3 22 11M5 9V21H19V9M10 21V14H14V21', 'About Tanmay · Read profile'],
+  projects: ['M3 21H15M8 21V4L21 8H2L8 4M12 8V21M19 8V14Q19 18 16 15', 'Featured work · Browse showcase'],
+  technology: ['M3 20H21M5 20V13A7 7 0 0 1 19 13V20M3 13H21M12 13L21 3', 'Technical skills · Browse survey console'],
+  experience: ['M4 22H20M6 22V9L12 2L18 9V22M12 11V15H15M8 15A4 4 0 1 0 16 15A4 4 0 1 0 8 15', 'Professional experience'],
+  'open-source': ['M2 13H22L17 20H7ZM12 13V3L20 10H12', 'Open source · Read verified contributions'],
+  lighthouse: ['M6 21L9 9H15L18 21ZM8 9V5L12 2L16 5V9M2 6H5M19 6H22', 'Contact · Open professional profiles'],
+}
+
+export function bindChart(canvas: HTMLCanvasElement, signal: AbortSignal, navigation: DockNavigation,
+    pose: Pose, travel: (id: string) => Promise<Destination>, reset: (pose: Pose) => void,
+    reduced: MediaQueryList, onMode: () => void, bounds: Boundaries) {
+  const host = canvas.parentElement!
+  const button = document.createElement('button')
+  button.id = 'map'
+  button.setAttribute('aria-keyshortcuts','M')
+  button.setAttribute('aria-haspopup','dialog')
+  button.innerHTML = 'Map <kbd>M</kbd>'
+  host.querySelector('.sea-actions')!.prepend(button)
+  const dialog = document.createElement('dialog')
+  dialog.id = 'chart'
+  dialog.setAttribute('aria-labelledby','chart-name')
+  const docks = destinations.filter(d => available(d.id))
+  function label(d: Destination, pin: boolean) {
+    if (d.id === 'secret') return ''
+    const p = project(d.marker)
+    const attrs = pin ? `class="port-pin" tabindex="-1" aria-hidden="true" style="left:${p.left}%;top:${p.top}%"` : ''
+    return `<button ${attrs} data-port="${d.id}" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${symbols[d.id][0]}"/></svg>${d.name}</button>`
+  }
+  dialog.innerHTML = `
+    <div class="chart-head"><h2 id="chart-name">Konkan coast</h2><button id="chart-close" autofocus>Close ×</button></div>
+    <div class="chart-layout">
+      <div class="plot" style="aspect-ratio:${frame.width}/${frame.height}">
+        ${seascape()}${docks.map(d => label(d,true)).join('')}
+        <svg class="waters player" viewBox="${frame.x} ${frame.z} ${frame.width} ${frame.height}" aria-hidden="true"></svg>
+        <output id="heading"></output>
+      </div>
+      <div role="group" aria-label="Destinations">
+        <div class="chart-head"><strong class="label">Harbours</strong><button id="chart-reset">Reset view</button></div>
+        <div class="port-list">${docks.map(d => label(d,false)).join('')}</div>
+        <div aria-live="polite" id="destination"></div>
+        <div id="passage" hidden><button id="waypoint">Set destination</button><button id="travel">Travel here</button></div>
+        <p id="passage-status" role="status"></p>
+      </div>
+    </div>`
+  const guide = document.createElement('button')
+  guide.id = 'guide'
+  guide.hidden = true
+  guide.innerHTML = '<span aria-hidden="true">↑</span><b></b> ×'
+  const arrival = document.createElement('div')
+  arrival.id = 'arrival'
+  arrival.setAttribute('role','status')
+  host.append(dialog, guide, arrival)
+  const find = (id: string) => dialog.querySelector<HTMLElement>('#'+id)!
+  const travelButton = dialog.querySelector<HTMLButtonElement>('#travel')!
+  const vessel = dialog.querySelector<SVGGElement>('#vessel')!
+  dialog.querySelector('.player')!.append(vessel)
+  const ports = [...dialog.querySelectorAll<HTMLButtonElement>('[data-port]')]
+  const actions = dialog.querySelectorAll<HTMLButtonElement>('button:not(#chart-close)')
+  let selected: Destination | undefined
+  let waypoint: Destination | undefined
+  let route: ReturnType<typeof planPassage> = []
+  let leg = 0
+  let generation = 0
+  let timer = 0
+  let restore: HTMLElement = canvas
+  const arrow = guide.querySelector('span')!
+  const caption = guide.querySelector('b')!
+  function mode(value: string) {
+    host.dataset.chart = value
+    onMode()
+  }
+  function select(d?: Destination) {
+    selected = d
+    mode(d ? 'destination-selected' : 'chart')
+    for (const item of ports) item.setAttribute('aria-pressed',String(item.dataset.port === d?.id))
+    find('passage').hidden = !d
+    find('passage-status').textContent = ''
+    find('travel').textContent = 'Travel here'
+    find('destination').innerHTML = d && d.id !== 'secret'
+      ? `<strong>${d.name} · ${Math.round(range(pose,d))} m</strong><br>${symbols[d.id][1]}`
+      : 'Select a harbour to plan your passage.'
+  }
+  function cancelGuide() {
+    waypoint = undefined
+    guide.hidden = true
+    caption.textContent = ''
+  }
+  function close() {
+    generation++
+    navigation.chart(false)
+  }
+  function busy(value: boolean) {
+    for (const action of actions) action.disabled = value
+    find('chart-close').textContent = value ? 'Cancel' : 'Close ×'
+    if (value) find('chart-close').focus()
+  }
+  async function depart() {
+    if (!selected || travelButton.disabled || !dialog.open) return
+    const token = ++generation
+    busy(true)
+    mode('travelling')
+    find('passage-status').textContent = 'Preparing passage to ' + selected.name + '…'
+    try {
+      const [dock] = await Promise.all([travel(selected.id),
+        new Promise(resolve => setTimeout(resolve, reduced.matches ? 0 : 400))])
+      if (token !== generation) return
+      reset(dock.spawn)
+      cancelGuide()
+      mode('arrival')
+      arrival.textContent = 'Arrived at ' + dock.name
+      clearTimeout(timer)
+      timer = window.setTimeout(() => { arrival.textContent = '' }, 2200)
+      close()
+    } catch {
+      if (token !== generation) return
+      busy(false)
+      mode('destination-selected')
+      find('passage-status').textContent = 'Harbour unavailable. Your boat has stayed in place.'
+      find('travel').textContent = 'Retry'
+      find('chart-close').textContent = 'Cancel'
+      find('travel').focus()
+    }
+  }
+  for (const item of ports) item.onclick = () => select(available(item.dataset.port!))
+  find('chart-reset').onclick = () => select()
+  find('chart-close').onclick = close
+  find('travel').onclick = depart
+  find('waypoint').onclick = () => {
+    if(!selected)return
+    const planned = planPassage(pose,selected.id,bounds)
+    if(!planned.length) {
+      find('passage-status').textContent = 'Move into open water to join the marked route, or choose Travel here.'
+      return
+    }
+    waypoint = selected
+    route = planned
+    leg = 0
+    close()
+  }
+  guide.onclick = () => { cancelGuide(); canvas.focus() }
+  button.onclick = () => navigation.chart(true)
+  dialog.oncancel = e => { e.preventDefault(); e.stopPropagation(); close() }
+  window.addEventListener('keydown', e => {
+    if (e.code !== 'KeyM' || e.ctrlKey || e.altKey || e.metaKey || e.repeat) return
+    if (dialog.open) close()
+    else if (document.body.dataset.appMode === 'exploration') navigation.chart(true)
+  }, {signal})
+  signal.addEventListener('abort', () => {
+    generation++
+    clearTimeout(timer)
+    delete host.dataset.chart
+    for (const node of [button,dialog,guide,arrival]) node.remove()
+  }, {once:true})
+  return {
+    present(open: boolean, current: Pose) {
+      if (open === dialog.open) return
+      if (open) {
+        arrival.textContent = ''
+        restore = document.activeElement === button ? button : canvas
+        pose = current
+        const deg = pose.yaw * 180 / Math.PI
+        vessel.setAttribute('transform',`translate(${pose.x} ${pose.z}) rotate(${deg})`)
+        find('heading').textContent = 'Heading ' + String((Math.round(deg)%360+360)%360).padStart(3,'0') + '°'
+        busy(false)
+        select(waypoint)
+        dialog.showModal()
+        dialog.scrollTop = 0
+      } else {
+        generation++
+        if (host.dataset.chart === 'arrival' && !reduced.matches)
+          canvas.animate([{opacity:0},{opacity:1}], {duration:420,easing:'ease-out'})
+        delete host.dataset.chart
+        dialog.close()
+        if (arrival.textContent || waypoint) canvas.focus({preventScroll:true})
+        else restore.focus({preventScroll:true})
+      }
+    },
+    update(current: Pose, bearing: number) {
+      if (!waypoint) return
+      if (range(current, waypoint) <= waypoint.interactionRadius) return cancelGuide()
+      while(leg<route.length-1 && Math.hypot(current.x-route[leg].x,current.z-route[leg].z)<3) leg++
+      const distance=distanceOnRoute(current,route,leg)
+      const text = waypoint.name + ' · ' + Math.round(distance) + ' m'
+      if (caption.textContent !== text) {
+        caption.textContent = text
+        guide.setAttribute('aria-label','Cancel waypoint to ' + text)
+        guide.hidden = false
+      }
+      arrow.style.transform = `rotate(${Math.atan2(route[leg].x-current.x,current.z-route[leg].z)-bearing}rad)`
+    },
+  }
+}

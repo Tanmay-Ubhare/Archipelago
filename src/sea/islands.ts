@@ -2,9 +2,9 @@ import { Group } from 'three'
 import type { Boundaries } from './collisions'
 import { Geometry, randomSequence, type Point } from './geometry'
 import { radius, type Coast } from './water'
-import { coasts } from './world'
+import { originalCoasts as coasts } from './world'
 import { addHomeShore } from './homeShore'
-export { coasts }
+export { coasts } from './world'
 
 const stone = [0x76483c, 0x914f3d, 0x805549, 0x5c4b47, 0xa5694a]
 const shrub = [0x285e48, 0x327257, 0x67944a, 0x809f4a, 0x417d50]
@@ -76,7 +76,7 @@ function island(shape: Geometry, land: Coast, random: () => number, bounds: Boun
   }
 }
 
-function makePalm(shape: Geometry, x: number, y: number, z: number, height: number, lean: number) {
+export function makePalm(shape: Geometry, x: number, y: number, z: number, height: number, lean: number) {
   const random = randomSequence(Math.round((x + z) * 100))
   let crown: Point = [x, y - 0.55, z]
   for (let i = 1; i <= 7; i++) {

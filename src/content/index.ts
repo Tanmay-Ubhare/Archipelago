@@ -60,10 +60,15 @@ export type Contribution = Exhibit & {
   status: 'open' | 'merged' | 'closed'
   repository: string
   issue: string
+  pullRequest?: number
+  testing?: string
+  linkComparison?: boolean
 }
 
 export type Role = Entry & {
   type: 'role'
+  started?: string
+  projects?: readonly string[]
   title: string
   organization: string
   dates: string
@@ -75,6 +80,7 @@ export type Role = Entry & {
 export type SkillGroup = Entry & {
   type: 'skill-group'
   title: string
+  practice?: string
   verifiedTools: readonly string[]
   projects?: readonly string[]
 }
@@ -148,6 +154,7 @@ const approved = [
   {
     type: 'role', slug: 'yellow-cube-internship', visibility: 'published',
     title: 'Project intern', organization: 'Yellow Cube', dates: 'January–April 2025',
+    started: '2025-01', projects: ['advocate-diary'],
     responsibilities: [
       'Integrated frontend views for the Advocate Diary and helped shape how users navigate case management tasks.',
       'Collaborated on the Legal Assistant Tool with industry guidance from Just Chambers.',
@@ -158,6 +165,8 @@ const approved = [
   {
     type: 'contribution', slug: 'mass-ai-atlas', visibility: 'published', title: 'Mass AI Atlas', status: 'merged',
     repository: 'holzerjm/mass-ai-atlas', issue: 'Issue #56 identified inline links on the events page that relied on colour alone.',
+    pullRequest: 62, linkComparison: true,
+    testing: 'The pull request reports that the events accessibility test passed. The full Playwright run had 30 passes and one timeout. The directory accessibility test passed when rerun individually.',
     summary: 'Underlined inline links on the events page so readers can recognize links without relying on colour.',
     role: 'I updated the generator, rebuilt the events page and removed the matching accessibility test exception.',
     problem: 'Links in the submission paragraph, event listings and footer were difficult to distinguish from surrounding text.',
@@ -169,13 +178,13 @@ const approved = [
       { type: 'link', slug: 'atlas-original-issue', visibility: 'published', title: 'Original issue #56', url: 'https://github.com/holzerjm/mass-ai-atlas/issues/56' },
     ],
   },
-  { type: 'skill-group', slug: 'programming-languages', visibility: 'published', title: 'Programming languages', verifiedTools: ['TypeScript', 'Python', 'JavaScript'], projects: ['ai-chatbot', 'mass-ai-atlas'] },
-  { type: 'skill-group', slug: 'frontend', visibility: 'published', title: 'Frontend development', verifiedTools: ['HTML', 'CSS', 'React', 'Next.js', 'Tailwind CSS'], projects: ['ai-chatbot', 'advocate-diary', 'mass-ai-atlas'] },
-  { type: 'skill-group', slug: 'backend', visibility: 'published', title: 'Backend development', verifiedTools: ['FastAPI', 'Node.js', 'Next.js API routes'], projects: ['ai-chatbot', 'advocate-diary'] },
-  { type: 'skill-group', slug: 'databases', visibility: 'published', title: 'Databases', verifiedTools: ['Supabase', 'PostgreSQL', 'Prisma'], projects: ['ai-chatbot', 'advocate-diary'] },
-  { type: 'skill-group', slug: 'applied-ai', visibility: 'published', title: 'AI and machine learning', verifiedTools: ['LangGraph', 'Language model integration'], projects: ['ai-chatbot'] },
-  { type: 'skill-group', slug: 'integrations', visibility: 'published', title: 'Automation and integrations', verifiedTools: ['Server-sent events', 'Supabase Auth'], projects: ['ai-chatbot'] },
-  { type: 'skill-group', slug: 'development-tools', visibility: 'published', title: 'Development tools', verifiedTools: ['Git', 'GitHub', 'Playwright'], projects: ['mass-ai-atlas'] },
+  { type: 'skill-group', slug: 'programming-languages', visibility: 'published', title: 'Programming languages', practice: 'Typed the chat interface in TypeScript, used Python for its API and updated the Atlas generator in JavaScript.', verifiedTools: ['TypeScript', 'Python', 'JavaScript'], projects: ['ai-chatbot', 'mass-ai-atlas'] },
+  { type: 'skill-group', slug: 'frontend', visibility: 'published', title: 'Frontend development', practice: 'Built streamed chat views and integrated case-management screens. Improved how inline links read on the Atlas events page.', verifiedTools: ['HTML', 'CSS', 'React', 'Next.js', 'Tailwind CSS'], projects: ['ai-chatbot', 'advocate-diary', 'mass-ai-atlas'] },
+  { type: 'skill-group', slug: 'backend', visibility: 'published', title: 'Backend development', practice: 'Used FastAPI for the chat API and worked on a team project built with Next.js API routes.', verifiedTools: ['FastAPI', 'Node.js', 'Next.js API routes'], projects: ['ai-chatbot', 'advocate-diary'] },
+  { type: 'skill-group', slug: 'databases', visibility: 'published', title: 'Databases', practice: 'Integrated Supabase for chat history. The Advocate Diary team used PostgreSQL and Prisma for case records.', verifiedTools: ['Supabase', 'PostgreSQL', 'Prisma'], projects: ['ai-chatbot', 'advocate-diary'] },
+  { type: 'skill-group', slug: 'applied-ai', visibility: 'published', title: 'AI and machine learning', practice: 'Integrated a language model workflow using LangGraph in the chat prototype.', verifiedTools: ['LangGraph', 'Language model integration'], projects: ['ai-chatbot'] },
+  { type: 'skill-group', slug: 'integrations', visibility: 'published', title: 'Automation and integrations', practice: 'Streamed replies with server-sent events and connected sign-in to Supabase Auth.', verifiedTools: ['Server-sent events', 'Supabase Auth'], projects: ['ai-chatbot'] },
+  { type: 'skill-group', slug: 'development-tools', visibility: 'published', title: 'Development tools', practice: 'Updated the Atlas generator and removed the matching Playwright accessibility test exception in a GitHub pull request.', verifiedTools: ['Git', 'GitHub', 'Playwright'], projects: ['mass-ai-atlas'] },
 ] satisfies ApprovedRecord[]
 
 export function publishContent(records: readonly ContentRecord[]) {
@@ -237,6 +246,7 @@ export function publishContent(records: readonly ContentRecord[]) {
   }))
   const contributions = published.filter(item => item.type === 'contribution').map(item => ({
     type: item.type, status: item.status, ...exhibit(item), repository: item.repository, issue: item.issue,
+    pullRequest: item.pullRequest, testing: item.testing, linkComparison: item.linkComparison,
   }))
   const related = new Set([...projects, ...contributions].map(item => item.slug))
   const resume = published.filter(item => item.type === 'resume').flatMap(item =>
@@ -250,12 +260,13 @@ export function publishContent(records: readonly ContentRecord[]) {
     projects,
     contributions,
     roles: published.filter(item => item.type === 'role').map(
-      ({ slug, title, organization, dates, responsibilities, verifiedTools, outcome }) =>
-        ({ slug, title, organization, dates, responsibilities, verifiedTools, outcome }),
+      ({ slug, title, organization, dates, started, responsibilities, verifiedTools, outcome, projects: relatedProjects }) =>
+        ({ slug, title, organization, dates, started, responsibilities, verifiedTools, outcome,
+          projects: relatedProjects?.filter(id => projects.some(project => project.slug === id)) }),
     ),
     skillGroups: published.filter(item => item.type === 'skill-group').map(
-      ({ slug, title, verifiedTools, projects }) =>
-        ({ slug, title, verifiedTools, projects: projects?.filter(id => related.has(id)) }),
+      ({ slug, title, practice, verifiedTools, projects }) =>
+        ({ slug, title, practice, verifiedTools, projects: projects?.filter(id => related.has(id)) }),
     ),
   }
 }

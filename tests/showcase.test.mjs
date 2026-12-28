@@ -16,7 +16,7 @@ test('one destination and one accessible selector serve every published project'
     for (const text of [project.title, project.category, project.status, project.summary, project.role, ...project.verifiedTools]) {
       assert.ok(plaque.includes(text), text)
     }
-    assert.equal(plaque.includes('data-study'), Boolean(project.caseStudy))
+    assert.ok(plaque.includes(`data-study href="#/projects/${project.slug}"`))
     for (const link of project.links ?? []) assert.ok(plaque.includes(link.url))
     assert.equal(plaque.includes('<img'), Boolean(project.media?.length))
   }
@@ -26,9 +26,10 @@ test('gallery sources remain inert until selected and have independent controls'
   const media = [{src:'/private-a.webp',alt:'View A'}, {src:'/private-b.webp',alt:'View B'}]
   const project = {...content.projects[0],media,caseStudy:undefined,links:[]}
   const html = renderPortfolio(template,{...content,projects:[project]})
-  const [start,rest] = html.split('<template>')
+  const [,showcase] = html.split('class="dock-projects"')
+  const [start,rest] = showcase.split('<template>')
   const [gallery,end] = rest.split('</template>')
-  assert.doesNotMatch(start+end,/private-[ab]/)
+  assert.doesNotMatch(start+end.split('</article>')[0],/private-[ab]/)
   for (const asset of media) assert.ok(gallery.includes(asset.alt) && gallery.includes(asset.src))
   for (const name of ['Previous project','Next project','Previous screenshot','Next screenshot']) {
     assert.ok(html.includes('aria-label="' + name + '"'))

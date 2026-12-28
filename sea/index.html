@@ -30,6 +30,11 @@
       </div>
     </header>
     <main id="portfolio" tabindex="-1" aria-label="Quick Portfolio">
+      <div class="portfolio-toolbar">
+        <span class="label">Quick Portfolio</span>
+        <button id="portfolio-explore" hidden aria-haspopup="dialog">Explore by boat</button>
+      </div>
+      <p id="project-unavailable" role="status" hidden>This project is unavailable. Browse the published projects below.</p>
       {{sections}}
       <a class="back-link" href="#top">Back to top <span aria-hidden="true">↑</span></a>
     </main>
@@ -97,6 +102,39 @@
             <p>Steer between the red and green buoys toward the yellow crane. At Project Island, choose <strong>View Projects</strong> to come alongside.</p>
             <p class="sail-keys">Use WASD or the arrow keys to sail. Hold Space to brake.</p>
             <p class="sail-touch">Drag the joystick to sail. Hold Brake to stop.</p>
+          </div>
+          <div data-page="contact" data-title="Contact {{name}}" hidden>{{profiles}}</div>
+          <div data-page="open-source" data-title="Open source contributions" hidden>
+            <div id="contribution-console" aria-label="Contribution workbench">
+              <div class="career-track"><span id="repository-name"></span></div>
+              <div class="skill-ledger" aria-live="polite">{{contributionRecords}}</div>
+              <div class="skill-dials" hidden>
+                <button type="button" aria-label="Previous contribution" aria-keyshortcuts="ArrowLeft">←</button>
+                <output aria-label="Contribution position"></output>
+                <button type="button" aria-label="Next contribution" aria-keyshortcuts="ArrowRight">→</button>
+              </div>
+            </div>
+          </div>
+          <div data-page="experience" data-title="Career timeline" hidden>
+            <div id="career-console" aria-label="Career timeline">
+              <div class="career-track" aria-label="Experience dates">{{careerDates}}</div>
+              <div class="skill-ledger" aria-live="polite">{{careerRecords}}</div>
+              <div class="skill-dials" hidden>
+                <button type="button" aria-label="Previous role" aria-keyshortcuts="ArrowLeft">←</button>
+                <output aria-label="Role position"></output>
+                <button type="button" aria-label="Next role" aria-keyshortcuts="ArrowRight">→</button>
+              </div>
+            </div>
+          </div>
+          <div data-page="skills" data-title="Technology Observatory" hidden>
+            <div id="skill-console" aria-label="Technical skills console">
+              <div class="skill-ledger" aria-live="polite">{{skillConsole}}</div>
+              <div class="skill-dials">
+                <button type="button" aria-label="Previous skill category" aria-keyshortcuts="ArrowLeft">←</button>
+                <output aria-label="Category position"></output>
+                <button type="button" aria-label="Next skill category" aria-keyshortcuts="ArrowRight">→</button>
+              </div>
+            </div>
           </div>
           <div data-page="projects" data-title="Projects" hidden>
             <div id="selector">

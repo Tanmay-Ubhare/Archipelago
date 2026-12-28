@@ -7,7 +7,7 @@ import { tick, Voyage } from '../src/sea/simulation.ts'
 
 test('registry has unique finite entries and only built docks can activate', () => {
   assert.equal(new Set(destinations.map(d => d.id)).size, destinations.length)
-  assert.deepEqual(destinations.filter(d => d.enabled).map(d => d.id), ['home', 'projects'])
+  assert.deepEqual(destinations.filter(d => d.enabled).map(d => d.id), ['home', 'projects', 'technology', 'experience', 'open-source', 'lighthouse'])
   for (const d of destinations) {
     assert.equal(world[d.id], d)
     assert.ok(d.name && d.contentId)
@@ -93,6 +93,35 @@ test('live colliders clear each launch, full turning area, approaches and both c
     const zones = new DockZones()
     const target = d === world.home ? world.projects : world.home
     assert.equal(zones.update(boat.pose),d)
+    if(d.id==='open-source') {
+      clear({...d.approach,yaw:Math.PI},{x:-64,z:23,yaw:Math.PI})
+      clear({x:-64,z:23,yaw:Math.PI/2},{x:0,z:23,yaw:Math.PI/2})
+      clear({x:0,z:23,yaw:0},world.home.spawn)
+      assert.equal(bounds.clear({x:-64,z:-10,yaw:0}),false)
+      continue
+    }
+    if(d.id==='experience') {
+      clear({...d.approach,yaw:-Math.PI/2},{x:0,z:35,yaw:-Math.PI/2})
+      clear({x:0,z:35,yaw:0},world.home.spawn)
+      assert.equal(bounds.clear({x:70,z:35,yaw:0}),false)
+      continue
+    }
+    if(d.id==='technology') {
+      clear({...d.approach,yaw:Math.PI},{x:52,z:1,yaw:Math.PI})
+      clear({x:52,z:-9,yaw:Math.PI/2},{x:0,z:-9,yaw:Math.PI/2})
+      assert.equal(bounds.clear({x:52,z:-22,yaw:0}),false)
+      continue
+    }
+    if(d.id==='lighthouse') {
+      const corner={x:0,z:d.dock.z,yaw:Math.PI/2}
+      clear(spawn,corner)
+      clear({...corner,yaw:0},world.home.spawn)
+      while(boat.time<6) boat.advance(tick,{throttle:-1,steer:0,brake:false,boost:false},bounds.resolve)
+      assert.ok(boat.pose.x>-36 && !zones.update(boat.pose))
+      assert.equal(bounds.clear({x:-58,z:46,yaw:0}),false)
+      assert.equal(bounds.clear({x:-74,z:46,yaw:0}),false)
+      continue
+    }
     let left = false
     while (boat.time < 11 && Math.abs(boat.pose.z - target.dock.z) > .14) {
       boat.advance(tick, { throttle:1, steer:0, brake:false, boost:false }, bounds.resolve)
