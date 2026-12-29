@@ -1,0 +1,16 @@
+A08  |  Hull motion, wake and spray
+
+OPEN ONLY THESE IMAGES
+archipelago-kit/refs/12-ocean-shaders.png
+
+IMPLEMENT
+1. Sample wave heights at bow, stern, port and starboard. Apply damped heave and pitch to visual root only. Add modest inward bank and acceleration bow lift. Clamp offsets to prevent clipping. Remove duplicate idle bobbing.
+
+2. Record two stern corners at distance intervals into a fixed-size ring buffer. Build two widening ribbons along history, fade by age and speed and keep old turns fixed in world space. Break foam with noise. Pool spray particles near motor and bow. At idle transition to contact ripples only.
+
+3. Clear history after recovery, fast travel and long tab pauses. Keep wake from painting land using the shared mask. Lower spray density before reducing steering fidelity.
+
+ACCEPTANCE
+Film a launch, S turn, stop, reverse and teleport. No stretched streaks, rigid rotating wake, spray at idle or growing resource count.
+
+Apply AGENTS.md checks. If passed update checkpoint to B01. Otherwise keep A08 active and record exact remaining step. Stop here.

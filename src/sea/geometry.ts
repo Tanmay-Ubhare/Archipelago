@@ -49,9 +49,9 @@ export class Geometry {
   private rings: Instance[] = []
   private positions: number[] = []
   private colors: number[] = []
-  private bounds?: Boundaries
+  private bounds?: Pick<Boundaries, 'outline'>
 
-  constructor(bounds?: Boundaries) {
+  constructor(bounds?: Pick<Boundaries, 'outline'>) {
     this.bounds = bounds
   }
 

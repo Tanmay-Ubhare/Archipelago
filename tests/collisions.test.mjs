@@ -5,7 +5,7 @@ import { FollowCamera } from '../src/sea/camera.ts'
 import { createServer } from 'vite'
 import { Boundaries, hull, safeSpawn } from '../src/sea/collisions.ts'
 import { destinations, world } from '../src/sea/world.ts'
-import { Voyage, tick } from '../src/sea/simulation.ts'
+import { Voyage, propulsion, tick } from '../src/sea/simulation.ts'
 
 const boost = { throttle: 1, steer: 0, boost: true, brake: false }
 const reverse = { ...boost, throttle: -1, boost: false }
@@ -49,7 +49,7 @@ test('thin pier and corner contacts are stable through capped stalls and 30/60/1
     bounds.rectangle(5,-15,5.01,2)
     bounds.rectangle(-5,-12.01,8,-12)
     const boat = new Voyage({ x:0, z:0, yaw:Math.PI/4 })
-    boat.speed = 13
+    boat.speed = propulsion.boostSpeed
     sail(boat,bounds,boost,.3,fps)
     boat.advance(2,boost,bounds.resolve)
     assert.ok(boat.speed > 3 && boat.pose.x < 3.12)
@@ -71,9 +71,9 @@ test('head-on shore resistance, long contact, reverse off rocks and turning in a
   const coast = new Boundaries()
   coast.shore([[-12,0,-10],[12,0,-10],[12,0,-22],[-12,0,-22]])
   const boat = new Voyage()
-  boat.speed = 13
-  sail(boat,coast,boost,.5)
-  assert.ok(boat.pose.z < -6 && boat.speed > 10)
+  boat.speed = propulsion.boostSpeed
+  sail(boat,coast,boost,.3)
+  assert.ok(boat.pose.z < -6 && boat.speed > propulsion.boostSpeed * .9)
   sail(boat,coast,boost,12)
   assert.ok(coast.clear(boat.pose) && Math.abs(boat.pose.z + 7.46) < .001)
   assert.equal(boat.speed,0)
@@ -132,13 +132,10 @@ test('real shore and recovery reject obstructed interiors, disabled berths and b
   bounds.circle(0,-57,.5)
   assert.equal(safeSpawn(stuck,destinations,bounds),world.home.spawn)
   bounds.rectangle(-10,-10,10,10)
-  assert.equal(safeSpawn(stuck,destinations,bounds),world.technology.spawn)
-  bounds.circle(52,-12.5,.5)
-  assert.equal(safeSpawn(stuck,destinations,bounds),world['open-source'].spawn)
-  bounds.circle(-64,-1.5,.5)
-  assert.equal(safeSpawn(stuck,destinations,bounds),world.experience.spawn)
-  bounds.circle(60.5,35,.5)
-  assert.equal(safeSpawn(stuck,destinations,bounds),world.lighthouse.spawn)
-  bounds.circle(-49.5,46,.5)
+  for (const id of ['experience','technology','open-source','lighthouse']) {
+    const { spawn } = world[id]
+    assert.equal(safeSpawn(stuck,destinations,bounds),spawn)
+    bounds.circle(spawn.x,spawn.z,.5)
+  }
   assert.equal(safeSpawn(stuck,destinations,bounds),undefined)
 })

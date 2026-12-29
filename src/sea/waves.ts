@@ -42,6 +42,7 @@ vec3 waveSample(vec2 p) {
 export type Attitude = { heave: number; pitch: number; roll: number }
 const level = (): Attitude => ({ heave: 0, pitch: 0, roll: 0 })
 const pitchLimit = Math.PI / 30
+const heaveLimit = .22
 
 // A stationary launch uses the same four supports as a powered one.
 export class Buoyancy {
@@ -64,7 +65,7 @@ export class Buoyancy {
     const stern = this.sample(x - 1.7 * s, z + 1.7 * c, time)
     const port = this.sample(x - 0.72 * c, z - 0.72 * s, time)
     const starboard = this.sample(x + 0.72 * c, z + 0.72 * s, time)
-    const heave = (bow + stern + port + starboard) * 0.25
+    const heave = MathUtils.clamp((bow + stern + port + starboard) * .25, -heaveLimit, heaveLimit)
     const velocity = Math.abs(speed)
     const acceleration = dt ? MathUtils.clamp((speed - this.speed) / dt, -9, 6) : 0
     const trim = acceleration * 0.0035 * Math.min(1, velocity / 3) + 0.014 * boostLift

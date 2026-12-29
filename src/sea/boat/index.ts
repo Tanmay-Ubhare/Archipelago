@@ -1,3 +1,4 @@
+import { MathUtils } from 'three'
 import type { Attitude } from '../waves'
 import { propulsion, steering, type Drive, type Pose } from '../simulation'
 import { createConsole, createInterior } from './cockpit'
@@ -35,10 +36,22 @@ export function createLaunch() {
     const reverse = Math.min(1, Math.max(0, -speed / 0.6))
     engine.pivot.rotation.y = steer * steering.motorRadians * (1 - 2 * reverse)
     engine.housing.position.y = Math.sin(52 * t) * (0.001 + 0.004 * Math.abs(power) + 0.002 * boost)
-    if (!reduced) engine.propeller.rotation.z += dt * (speed * 3 + power * (9 + 5 * boost))
+    if (!reduced) {
+      engine.propeller.rotation.z = (engine.propeller.rotation.z +
+        dt * (speed * 3 + power * (9 + 5 * boost))) % (2 * Math.PI)
+    }
+    // Dampen the swing relative to the hull, with less travel toward the gunwale.
+    const swing = MathUtils.clamp(-attitude.roll * 0.62, -0.12, 0.24)
+    gear.front.rotation.z = reduced ? 0 : MathUtils.damp(gear.front.rotation.z, swing, 9, dt)
+    gear.aft.rotation.z = reduced ? 0 : MathUtils.damp(gear.aft.rotation.z, swing, 7, dt)
     gear.front.rotation.x = 0.075 * Math.sin(t * 2.6) - flow * 0.19
     gear.aft.rotation.x = 0.09 * Math.sin(t * 2.2) - flow * 0.23
     gear.flutter(t, flow)
   }
-  return { root, visual, stern, propeller: engine.propeller, update }
+  function resetFittings() {
+    gear.front.rotation.set(0, 0, 0)
+    gear.aft.rotation.set(0, 0, 0)
+  }
+
+  return { root, visual, stern, propeller: engine.propeller, update, resetFittings }
 }

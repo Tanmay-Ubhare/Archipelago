@@ -1,10 +1,13 @@
 import { type Group, type Scene } from 'three'
 import { Boundaries } from './collisions'
-import { channel, destinations, type Destination } from './world'
+import { authorityFrame, channel, destinations, lighthouseFrame, world, type Destination } from './world'
 import { Geometry } from './geometry'
 import { addIslands, coasts } from './islands'
+import { shapeCoastalBanks } from './coastalBanks'
+import { explorationSites } from './geography'
 import { createWater } from './water'
-import { addHomeJetty } from './homeJetty'
+import { addHomeJetty, homeDockCorner } from './homeJetty'
+import { homeContactShading, shadeHomeDetail } from './homeShading'
 import { addHomeVillage } from './homeVillage'
 import { projectPort } from './projectPort'
 import { addHomeLife, fishingSkiff } from './homeLife'
@@ -12,7 +15,7 @@ import { lighthouse } from './lighthouse'
 import { observatory } from './observatory'
 import { portAuthority } from './portAuthority'
 import { shipyard } from './shipyard'
-import { buoyStations } from './routes'
+import { buoyStations, raceMark } from './routes'
 import { floatingProps, wakeStrength } from './waterProps'
 import type { Pose } from './simulation'
 
@@ -23,17 +26,30 @@ export function addHarbour(scene: Scene) {
   const near = new Geometry(bounds)
   const far = new Geometry(bounds)
   const palms = addIslands(near, far, bounds)
+  const coastalBanks = shapeCoastalBanks(bounds)
+  const villagePier = new Geometry()
+  const [pierWest,pierNorth,pierEast,pierSouth] = explorationSites.fishing.pier
+  bounds.rectangle(pierWest,pierNorth,pierEast,pierSouth)
+  villagePier.box([(pierWest+pierEast)/2,.95,(pierNorth+pierSouth)/2],
+    [pierEast-pierWest,.28,pierSouth-pierNorth],0x966a45)
+  for (const x of [pierWest+.25,(pierWest+pierEast)/2,pierEast-.25]) {
+    for (const z of [pierNorth+.25,pierSouth-.25]) villagePier.post([x,-.9,z],[x,1.22,z],.14,0x604832)
+  }
   const jetty = new Geometry()
   addHomeJetty(jetty)
   const port = projectPort()
   const tender = fishingSkiff(bounds,-11.5,-66,1.7)
-  const light = lighthouse(bounds)
+  const light = lighthouse(lighthouseFrame.collision(bounds))
+  lighthouseFrame.mount(light.island)
   const lab = observatory()
-  const authority = portAuthority(bounds)
+  const authority = portAuthority(authorityFrame.collision(bounds))
+  authorityFrame.mount(authority.island)
   const yard = shipyard()
-  const serviceBoat = fishingSkiff(bounds,67.9,42.3,1.55)
+  const service = authorityFrame.point(67.9,42.3)
+  const serviceBoat = fishingSkiff(bounds,service.x,service.z,1.55)
   const yardBoat = fishingSkiff(bounds,-57.9,-13,1.55)
-  const dinghy = fishingSkiff(bounds,-59,52,1.54)
+  const coastalSkiff = lighthouseFrame.point(-59,52)
+  const dinghy = fishingSkiff(bounds,coastalSkiff.x,coastalSkiff.z,1.54,true)
   for (const dock of destinations) {
     if (dock.enabled) for (const rect of dock.boundaries.piers) bounds.rectangle(...rect)
   }
@@ -57,15 +73,33 @@ export function addHarbour(scene: Scene) {
       floating.add(buoy,x,z,channel.buoyRadius,.23)
       bounds.circle(x, z, channel.buoyRadius)
   }
-  const water = createWater(coasts)
-  const shore = near.build('Home shore', true)
+  const gate=new Geometry()
+  for (const side of [-1,1]) {
+    const x=raceMark.x+side*6.3, z=raceMark.z
+    const post=new Geometry()
+    post.post([0,-.4,0],[0,1.8,0],.38,0xd5a65f)
+    post.post([0,1.2,0],[0,1.62,0],.4,side<0?0xd25a37:0xf4e9ce)
+    floating.add(post.build('Race entrance marker',false),x,z,.4,.13)
+    bounds.circle(x,z,.4)
+    gate.post([x,.1,raceMark.z],[x,4.71,raceMark.z],.15,0x764728)
+    gate.post([x,4.69,raceMark.z],[x,4.89,raceMark.z],.23,0xffc14b)
+  }
+  for(let j=0;j<2;j++)for(let i=0;i<28;i++)gate.box(
+    [raceMark.x+(i-13.5)*.45,3.99+j*.45,raceMark.z],[.45,.45,.075],(i+j)%2?paper:0x14353e)
+  bounds.span(raceMark.x-6.3,raceMark.z-.04,raceMark.x+6.3,raceMark.z+.04,3.76)
+  const shore = near.build('Home shore', true, .94)
   const village = addHomeVillage(shore)
   const life = addHomeLife(village.ground, bounds)
-  const homeJetty = jetty.build('Fishing jetty', true, .72)
+  const homeJetty = jetty.build('Fishing jetty', true, .63)
+  homeJetty.add(homeDockCorner())
+  shadeHomeDetail(homeJetty)
+  scene.add(homeContactShading(village.ground), village.roofDetail)
   const obstacles = [
     shore,
-    homeJetty,
-    far.build('Distant coast', false),
+    homeJetty, gate.build('Chequered race gate',false),
+    far.build('Distant coast', true, .90),
+    coastalBanks.terrain,
+    villagePier.build('Fishing Village landing', true, .68),
     port.quay,
     light.island,
     lab.island,
@@ -74,7 +108,8 @@ export function addHarbour(scene: Scene) {
     ...village.buildings,
     ...life.obstacles,
   ]
-  scene.add(water.mesh, ...obstacles, ...palms, ...life.objects, ...port.details, tender.boat, tender.lines)
+  const water = createWater(coasts, undefined, obstacles)
+  scene.add(water.mesh, ...obstacles, coastalBanks.planting, ...palms, ...life.objects, ...port.details, tender.boat, tender.lines)
   scene.add(dinghy.boat,dinghy.lines)
   scene.add(serviceBoat.boat,serviceBoat.lines)
   scene.add(yardBoat.boat,yardBoat.lines)
@@ -82,7 +117,7 @@ export function addHarbour(scene: Scene) {
   const nearDetails = [
     {x:-36,z:23,model:undefined as Group|undefined},
     {x:27,z:-9,model:undefined as Group|undefined},
-    {x:-46,z:48,model:undefined as Group|undefined},
+    {...lighthouseFrame.point(-46,48),model:undefined as Group|undefined},
   ]
   function detail(spot:typeof nearDetails[number],visible:boolean) {
     if(visible&&!spot.model){
@@ -113,16 +148,19 @@ export function addHarbour(scene: Scene) {
       if (!asset || asset.parent !== scene || !asset.visible) throw Error('Missing harbour')
       for(const spot of nearDetails)if(Math.hypot(spot.x-dock.spawn.x,spot.z-dock.spawn.z)<40)detail(spot,true)
     },
-    bounds, obstacles: [...obstacles, ...palms], sample: water.sample, heightAt: water.heightAt,
+    bounds, obstacles: [...obstacles, ...palms], sample: water.sample, heightAt: water.heightAt, shoreline: water.shoreline,
     update(time: number, launch: Group, reduced = false, visual?: Group, pose?:Pose,speed=0,dt=0) {
       water.update(time, launch, reduced, visual)
       if(!pose){fallback.x=launch.position.x;fallback.z=launch.position.z;pose=fallback}
       const near=(x:number,z:number)=>Math.hypot(x-pose.x,z-pose.z)<59
       const seconds=reduced?0:time
+      coastalBanks.update(pose.x,pose.z,seconds)
       if(near(0,-64))port.update(seconds)
-      if(near(-74,46))light.update(seconds)
+      const beacon = world.lighthouse.boundaries.land
+      if(near(beacon.x,beacon.z))light.update(seconds)
       if(near(56,-42))lab.update(seconds)
-      if(near(86,35))authority.update(seconds)
+      const clock = world.experience.boundaries.land
+      if(near(clock.x,clock.z))authority.update(seconds)
       if(near(-64,-10))yard.update(seconds)
       for(const skiff of skiffs){
         const {x,z}=skiff.boat.position

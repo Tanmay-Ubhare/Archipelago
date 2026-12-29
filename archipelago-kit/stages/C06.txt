@@ -1,0 +1,17 @@
+C06  |  Shallows and marine life
+
+OPEN ONLY THESE IMAGES
+archipelago-kit/refs/20-marine-life.png
+archipelago-kit/refs/12-ocean-shaders.png
+
+IMPLEMENT
+1. Place reef east of Home off the channel. Group coral, seagrass and sponge clusters on seabed. Keep visible from sailing view through depth fade. Lower image is an asset reference, underwater controls are optional.
+
+2. Animate a pooled school around a spline with seeded offsets and lateral separation from the bow. Let turtles surface outside the lane. Fade distant groups. Avoid object creation in frame updates. Scale population down on low quality.
+
+3. Tie caustics to A05. Use local wake glow at night and limit transparent layers. Do not introduce a separate full-world underwater renderer.
+
+ACCEPTANCE
+Observe idle, approach and departure. Fish react once, return naturally and never float above water. Compare frame cost with schools enabled and disabled.
+
+Apply AGENTS.md checks. If passed update checkpoint to D01. Otherwise keep C06 active and record exact remaining step. Stop here.

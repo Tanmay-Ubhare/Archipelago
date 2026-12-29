@@ -8,23 +8,24 @@ export const tick = 1 / 60
 
 // Metres, seconds and m/s². Response times are for a full lever sweep.
 export const propulsion = {
-  cruiseSpeed: 8, boostSpeed: 13, reverseSpeed: 3,
-  acceleration: 4, boostAcceleration: 6, reverseAcceleration: 2.5,
-  coastDeceleration: 1.6, brakeDeceleration: 9,
+  cruiseSpeed: 14, boostSpeed: 22, reverseSpeed: 4,
+  acceleration: 9, boostAcceleration: 12, reverseAcceleration: 3.5,
+  coastDeceleration: 2.8, brakeDeceleration: 18,
   throttleSeconds: 0.18, boostSeconds: 0.26,
-  dragAtCruise: 0.4, shiftDeceleration: 4.5,
+  dragAtCruise: 0.65, shiftDeceleration: 4.5,
 } as const
 
 // Degrees per second, metres per second, response times in seconds and bank in degrees.
 export const steering = {
-  idleYaw: 26, cruiseYaw: 70, boostYaw: 48, fullAuthoritySpeed: 4,
+  idleYaw: 26, cruiseYaw: 62, boostYaw: 44, fullAuthoritySpeed: 5,
   turnSeconds: 0.115, releaseSeconds: 0.14, maxBank: 6,
   wheelRadians: 1.35, motorRadians: 0.48,
 } as const
 
 function yawLimit(speed: number) {
   const low = Math.min(1, speed / steering.fullAuthoritySpeed)
-  const high = Math.max(0, speed - propulsion.cruiseSpeed) / (propulsion.boostSpeed - propulsion.cruiseSpeed)
+  const high = Math.min(1, Math.max(0, speed - propulsion.cruiseSpeed) /
+    (propulsion.boostSpeed - propulsion.cruiseSpeed))
   const degrees = steering.idleYaw + (steering.cruiseYaw - steering.idleYaw) * low * (2 - low)
     - (steering.cruiseYaw - steering.boostYaw) * high * high * (3 - 2 * high)
   return degrees * Math.PI / 180
@@ -97,7 +98,9 @@ export class Voyage {
       if (!this.speed) this.power = this.boost = 0
       return
     }
-    const target = demand * (demand < 0 ? p.reverseSpeed : boosting ? p.boostSpeed : p.cruiseSpeed)
+    // Keep small joystick movements precise around a berth at the faster cruise limit.
+    const target = demand * Math.abs(demand) *
+      (demand < 0 ? p.reverseSpeed : boosting ? p.boostSpeed : p.cruiseSpeed)
     const thrust = demand < 0 ? p.reverseAcceleration
       : p.acceleration + (p.boostAcceleration - p.acceleration) * this.boost
     // Ease into each limit, including the glide back to cruise on Shift release.

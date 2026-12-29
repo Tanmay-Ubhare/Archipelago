@@ -7,15 +7,39 @@ test('marked passages clear the hull and cached scenery survives repeated travel
   const vite=await createServer({server:{middlewareMode:true,watch:null,hmr:false,ws:false},optimizeDeps:{noDiscovery:true}})
   t.after(()=>vite.close())
   const {addHarbour}=await vite.ssrLoadModule('/src/sea/harbour.ts')
-  const {clearLeg,passages,routeGates,planPassage}=await vite.ssrLoadModule('/src/sea/routes.ts')
+  const {clearLeg,geographicRoutes,passages,raceCircuit,routeGates,planPassage}=await vite.ssrLoadModule('/src/sea/routes.ts')
+  const {explorationSites}=await vite.ssrLoadModule('/src/sea/geography.ts')
+  const {hull}=await vite.ssrLoadModule('/src/sea/collisions.ts')
   const {destinations,world}=await vite.ssrLoadModule('/src/sea/world.ts')
   const {prepareTravel}=await vite.ssrLoadModule('/src/sea/chart.ts')
   const scene=new Scene()
   const harbour=addHarbour(scene)
-  for(const trail of passages)for(let i=1;i<trail.points.length;i++) {
+  const fishing=explorationSites.fishing
+  assert.equal(raceCircuit[0],raceCircuit.at(-1))
+  assert.ok(harbour.bounds.clear(fishing.spawn,.24))
+  assert.ok(harbour.bounds.clear(fishing.dock,.24))
+  const [west,north,east,south]=fishing.pier
+  assert.ok(!harbour.bounds.clear({x:(west+east)/2,z:(north+south)/2,yaw:0}))
+  const beam=2*Math.max(...hull.map(([,right,radius])=>Math.abs(right)+radius))
+  for(const trail of [...passages,...geographicRoutes])for(let i=1;i<trail.points.length;i++) {
     const a=trail.points[i-1],b=trail.points[i]
-    assert.ok(clearLeg(a,b,harbour.bounds),JSON.stringify([trail.id,a,b]))
-    assert.ok(clearLeg(b,a,harbour.bounds),JSON.stringify([trail.id,b,a]))
+    // The opening jetty and the mangrove cut use the narrow allowance.
+    // Test both headings and intermediate offsets through the water.
+    const lanes=a===world.home.dock||trail.id==='mangrove-shortcut'?3:4
+    const lateral=(lanes-1)*beam/2
+    const length=Math.hypot(b.x-a.x,b.z-a.z)
+    const intervals=Math.ceil(2*lateral/.5)
+    for(let j=0;j<=intervals;j++){
+      const offset=lateral*(2*j/intervals-1)
+      const dx=(a.z-b.z)*offset/length,dz=(b.x-a.x)*offset/length
+      const start={x:a.x+dx,z:a.z+dz},end={x:b.x+dx,z:b.z+dz}
+      assert.ok(clearLeg(start,end,harbour.bounds)&&clearLeg(end,start,harbour.bounds),JSON.stringify({id:trail.id,a,b,offset}))
+    }
+    if(i<trail.points.length-1) {
+      for(let heading=0;heading<24;heading++) {
+        assert.ok(harbour.bounds.clear({...b,yaw:heading*Math.PI/12},.24),JSON.stringify({id:trail.id,b,heading}))
+      }
+    }
   }
   for(const {x,z,dx,dz,span,id} of routeGates){
     // Keep seven metres of useful centerline approach between paired markers.
@@ -28,6 +52,11 @@ test('marked passages clear the hull and cached scenery survives repeated travel
     const path=planPassage(a.spawn,b.id,harbour.bounds)
     assert.ok(path.length,JSON.stringify([a.id,b.id]))
     assert.deepEqual(path.at(-1),b.dock)
+    let previous=a.spawn
+    for(const next of path){
+      if(next.x!==previous.x||next.z!==previous.z)assert.ok(clearLeg(previous,next,harbour.bounds))
+      previous=next
+    }
   }
   await assert.rejects(prepareTravel('home',async()=>{throw Error('Unavailable on this attempt')},harbour.bounds),/Unavailable/)
   const sizes=[]
@@ -40,6 +69,26 @@ test('marked passages clear the hull and cached scenery survives repeated travel
     sizes.push(geometry.size)
   }
   assert.deepEqual(sizes,[sizes[0],sizes[0],sizes[0]])
+  for(const dock of destinations.filter(d=>d.enabled)){
+    let start=explorationSites.mangroves.anchor
+    const path=planPassage(start,dock.id,harbour.bounds)
+    assert.ok(path.length,dock.id)
+    for(const point of path){
+      assert.ok(clearLeg(start,point,harbour.bounds))
+      start=point
+    }
+  }
+  const {Boundaries}=await vite.ssrLoadModule('/src/sea/collisions.ts')
+  const span=new Boundaries()
+  span.span(-10,-22,10,-21,3.76)
+  assert.ok(clearLeg(world.home.spawn,world.projects.dock,span))
+  span.span(-10,-22,10,-21,1.32)
+  assert.equal(clearLeg(world.home.spawn,world.projects.dock,span),false)
+  span.rectangle(-4,-69,4,-59)
+  assert.deepEqual(planPassage(world.home.spawn,'projects',span),[])
+  const {dialTime}=await vite.ssrLoadModule('/src/sea/portAuthority.ts')
+  assert.equal(dialTime(new Date(2026,1,1,12)),0)
+  assert.equal(dialTime(new Date(2026,1,1,18)),360)
   assert.equal(planPassage(world.home.spawn,'secret',harbour.bounds).length,0)
 })
 

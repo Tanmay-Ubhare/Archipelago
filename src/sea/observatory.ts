@@ -17,7 +17,7 @@ export function observatory() {
       [11.93,12.35,4.72,teal],[12.35,12.9,4.61,iron]]) {
       build.face(c,ring(a,r,y),ring(b,r,y),ring(b,r,h),ring(a,r,h))
     }
-    build.face(0x498078,ring(a,4.62,spring),ring(b,4.62,spring),[x,spring,z])
+    build.face(wood,ring(a,4.52,11.32),ring(b,4.52,11.32),[x,11.32,z])
     if(i%4===0) {
       build.beveledBox(ring(a,4.51,9.4),[.35,2.26,1.22],teal,[0,-a,0])
       build.box(ring(a,4.73,9.4),[.12,1.86,.86],iron,[0,-a,0])
@@ -40,18 +40,36 @@ export function observatory() {
   }
   const hood=dome.build('Copper observatory dome',true,.56)
   hood.position.set(x,spring,z)
+  const shutters=[-1,1].map(side=>{
+    const panels=new Geometry()
+    for(let i=0;i<12;i++){
+      const a=Math.PI/2+side*.342,b=a-side*.13,t=i*Math.PI/24,h=t+Math.PI/24
+      panels.face(copper,cap(a,t),cap(b,t),cap(b,h),cap(a,h))
+      panels.post(cap(b,t),cap(b,h),.045,brass)
+    }
+    const door=panels.build('Meridian shutter',true)
+    hood.add(door)
+    return door
+  })
   const mount = new Group()
-  mount.position.set(x,spring+.7,z+.44)
+  mount.position.set(x,spring+1.05,z)
+  mount.scale.setScalar(.86)
+  mount.rotation.order='YXZ'
+  build.post([x,11.32,z],[x,13.7,z],.29,brass)
   const optic=new Geometry()
   optic.post([0,-.9,0],[0,.1,0],.63,iron)
-  optic.post([0,0,-1.9],[0,2.45,3.2],.57,iron)
+  optic.post([0,-.79,-1.65],[0,2.36,4.93],.44,teal)
   const shaft=(t:number):Point=>[0,t*.43,t*.9]
-  for(const t of [-1.75,-1.19,-.54,1.37,2.3,3.13,3.48]) {
+  for(const t of [-1.75,-1.19,-.54,1.37,2.3,3.13,4.68,5.5]) {
     optic.post(shaft(t-.12),shaft(t+.12),t>3?.72:.625,t>1?brass:copper)
   }
-  optic.post([0,1.53,3.15],[0,1.56,3.22],.59,0x277f8c)
+  optic.post([0,2.39,5.01],[0,2.43,5.08],.59,0x277f8c)
   optic.post([.62,.45,.35],[.62,1.03,1.58],.15,brass)
   optic.ring([.5,.28,.25],[.58,.58,.55],copper,[0,Math.PI/2,0])
+  for(let j=0;j<8;j++){
+    const a=j*Math.PI/4
+    optic.post([.5,.28,.25],[.5,.28+.55*Math.cos(a),.25+.55*Math.sin(a)],.03,brass)
+  }
   mount.add(optic.build('Survey telescope',true,.4))
   // Landing and stepped, laterite-faced ramp from the headland terrace.
   const [west,north,east,south]=world.technology.boundaries.piers[0]
@@ -68,12 +86,22 @@ export function observatory() {
     }
   }
   for(let i=0;i<21;i++) {
-    const v=-26.8-i*.45, h=1.38+i*.225
-    build.box([52,h-.15,v],[2.1,.29,.47],i%2?0xc69a75:0xd9b089)
+    const v=-21.93-i*.39, h=1.42+i*.235
+    const centre=53.5+.93*Math.sin(i*Math.PI/20)
+    build.box([centre,h*.5,v],[2.27,h-.19,.4],i%3?0x8b4a32:0x995437)
+    build.box([centre,h-.15,v],[2.1,.29,.41],i%2?0xc69a75:0xd9b089)
     for(const k of [-1,1]){
-      build.box([52+k*1.03,h-.54,v],[.31,.62,.46],0x9d573c)
-      if(i%3===0) build.post([52+k*1.19,h,v],[52+k*1.19,h+.94,v],.04,iron)
-      if(i>0) build.post([52+k*1.19,h+.94,v],[52+k*1.19,h+.715,v+.45],.041,iron)
+      build.box([centre+k*1.03,h-.54,v],[.31,.62,.46],0x9d573c)
+      if(i%3===0) build.post([centre+k*1.19,h,v],[centre+k*1.19,h+.94,v],.04,iron)
+      if(i>0) build.post([centre+k*1.19,h+.94,v],[53.5+.93*Math.sin((i-1)*Math.PI/20)+k*1.19,h+.705,v+.39],.041,iron)
+    }
+  }
+  for(let i=0;i<16;i++){
+    const u=53.5-1.5*i/15,v=-29.97-i*.415
+    build.beveledBox([u,6.12,v],[2.43,.17,.44],i%2?0xc89e71:0xe5bc8b)
+    if(i%3===0)for(const side of [-1,1]){
+      build.post([u+side*1.17,1.35,v],[u+side*1.17,6.88,v],.095,wood)
+      build.rock([u+side*1.17,6.88,v],[.146,.146,.146],brass)
     }
   }
   build.box([52,6.05,-38],[4.4,.32,3.8],0xc09970)
@@ -137,6 +165,11 @@ export function observatory() {
     shed.beveledBox([u,1.37+h*.5,v],[.86,h,.7],wood)
     for(const k of [-1,1]) shed.box([u+k*.32,1.4+h*.5,v],[.09,h+.057,.72],copper)
   }
+  for(let j=0;j<3;j++){
+    shed.ring([0,3.48,-.37],[1.11-j*.32,1.11-j*.32,.32],teal)
+    const a=j*Math.PI/3
+    shed.post([-1.25*Math.cos(a),3.48-1.25*Math.sin(a),-.32],[1.25*Math.cos(a),3.48+1.25*Math.sin(a),-.32],.041,teal)
+  }
   // An engraved azimuth diagram sits beside the screen.
   shed.box([-3.64,3.3,-.41],[.65,.74,.1],0xe6c799)
   shed.ring([-3.64,3.33,-.343],[.24,.24,.09],teal)
@@ -151,8 +184,34 @@ export function observatory() {
     shed.post([u,4.6,.71],[u,4.91,.71],.115,brass)
     shed.post([u,4.63,.76],[u,4.86,.76],.083,0xffd27a)
   }
-  const pavilion=shed.build('Waterfront survey pavilion',true)
-  pavilion.position.set(world.technology.focus.x,0,world.technology.focus.z)
+  const landing=shed.build('Waterfront survey pavilion',true)
+  landing.scale.setScalar(.54)
+  landing.position.set(world.technology.focus.x,.67,world.technology.focus.z)
+  const desk=new Geometry()
+  desk.beveledBox([0,3.46,-.57],[6.6,3.26,.38],wood)
+  desk.beveledBox([0,3.46,-.38],[6.36,3.04,.1],brass)
+  desk.box([0,3.46,-.31],[6.21,2.92,.065],iron)
+  desk.beveledBox([0,1.85,.17],[6.92,.3,1.86],wood)
+  for(const u of [-2.7,2.7])desk.post([u,.98,.13],[u,1.8,.13],.14,teal)
+  const pavilion=desk.build('Observatory instrument desk',true)
+  pavilion.scale.setScalar(.49)
+  pavilion.position.set(x,10.93,z+.91)
+  pavilion.userData.aim=(index:number,count:number,dt:number,reduced:boolean)=>{
+    const k=reduced?1:1-Math.exp(-6*dt)
+    const target=-1.58+.22*Math.sin(index*2*Math.PI/count)
+    hood.rotation.y+=(target-hood.rotation.y)*k
+    mount.rotation.y=hood.rotation.y
+    mount.rotation.x+=(.13*Math.cos(index*2*Math.PI/count)-mount.rotation.x)*k
+    shutters.forEach((door,i)=>{door.rotation.y=(i? -1:1)*(.165+.022*Math.cos(index*2*Math.PI/count))})
+  }
+  // Park the slit toward the channel outside. Aim broadside to the desk inside.
+  const park=()=>{
+    hood.rotation.y=mount.rotation.y=-.48
+    mount.rotation.x=.05
+    shutters.forEach((door,i)=>{door.rotation.y=i?-.145:.145})
+  }
+  pavilion.userData.park=park
+  park()
   const island=build.build('Eastern observatory',true)
   const fan = new Group()
   fan.position.set(64.5,7.7,-37.32)
@@ -173,10 +232,8 @@ export function observatory() {
   }
   const flag=windsock.build('Survey windsock',false)
   flag.position.set(47,4.37,-23)
-  island.add(mount,hood,pavilion,antenna,rotor,fan,flag)
+  island.add(landing,mount,hood,pavilion,antenna,rotor,fan,flag)
   return { island,pavilion,update(time:number) {
-    hood.rotation.y=.085*Math.sin(time*.23)
-    mount.rotation.y=hood.rotation.y+.033*Math.sin(time*.55)
     rotor.rotation.y=time*2.4
     fan.rotation.z=time*3.4
     flag.rotation.y=.6+.2*Math.sin(time*1.5)

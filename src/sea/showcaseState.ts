@@ -19,8 +19,12 @@ export class ShowcaseState {
   get next() {return wrap(this.index+1,this.records.length)}
   get count() {return this.records[this.index]?.images.length ?? 0}
 
+  private photos=new Map<string,number>()
+
   project(delta:number) {
-    return {project:wrap(this.requested.project+delta,this.records.length),photo:0}
+    const project=wrap(this.requested.project+delta,this.records.length)
+    const record=this.records[project]
+    return {project,photo:record?wrap(this.photos.get(record.id)??0,record.images.length):0}
   }
 
   slide(delta:number) {
@@ -37,6 +41,7 @@ export class ShowcaseState {
   commit(revision:number) {
     if (revision!==this.revision) return false
     this.visible=this.requested
+    if(this.id)this.photos.set(this.id,this.visible.photo)
     this.transition='revealing'
     return true
   }
@@ -45,6 +50,16 @@ export class ShowcaseState {
     this.revision++
     this.requested=this.visible
     this.transition='idle'
+  }
+
+  // Opaque midpoint prevents a sightline through the roof on inland approaches.
+  passage(host:HTMLElement, page:HTMLElement) {
+    const t=this.progress
+    if(page.inert!==(this.mode!=='active'))page.inert=this.mode!=='active'
+    if(t===0 || t===1) {
+      if(host.dataset.passage)delete host.dataset.passage
+    } else host.dataset.passage=String(Math.max(0,Math.abs(2*t-1)*1.35-.32))
+    return t<.5 ? t*.18 : 1-(1-t)*.18
   }
 
   frame(open:boolean,dt:number,reduced:boolean) {

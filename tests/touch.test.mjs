@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setStick } from '../src/sea/controls.ts'
-import { Voyage } from '../src/sea/simulation.ts'
+import { propulsion, Voyage } from '../src/sea/simulation.ts'
 
 test('stick uses a circular dead zone and continuous radial travel', () => {
   const axes = {}
@@ -23,18 +23,19 @@ test('partial travel limits speed, pulling back stops before reverse, brake wins
   const near = expected => assert.ok(Math.abs(boat.speed - expected) < .001)
   setStick(input,0,-.56)
   run(40)
-  near(4)
+  near(propulsion.cruiseSpeed * .25)
   input.boost = true
   run(30)
-  near(6.5)
+  const partialBoost = propulsion.boostSpeed * .25
+  near(partialBoost)
   setStick(input,0,1)
   run(3)
-  assert.ok(boat.speed > 0 && boat.speed < 6.5)
+  assert.ok(boat.speed > 0 && boat.speed < partialBoost)
   run(40)
-  near(-3)
+  near(-propulsion.reverseSpeed)
   setStick(input,0,.56)
   run(30)
-  near(-1.5)
+  near(-propulsion.reverseSpeed * .25)
   input.brake = true
   run(5)
   near(0)

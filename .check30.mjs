@@ -1,6 +1,6 @@
 import {preview} from 'vite'
 import {spawn} from 'node:child_process'
-import {mkdtempSync,writeFileSync} from 'node:fs'
+import {mkdirSync,mkdtempSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {once} from 'node:events'
 import assert from 'node:assert/strict'
@@ -25,7 +25,8 @@ const wait=async expr=>{for(let i=0;i<210;i++){if(await js(expr))return;await sl
 const key=(code,key,type='rawKeyDown')=>send('Input.dispatchKeyEvent',{code,key,type,windowsVirtualKeyCode:({Escape:27,Enter:13,ArrowLeft:37,ArrowRight:39,Tab:9})[key]??key.toUpperCase().charCodeAt(0)})
 const tap=async(c,k=c)=>{await key(c,k);await key(c,k,'keyUp');await sleep(270)}
 const size=(width,height)=>send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false})
-const shot=async name=>writeFileSync('.world-'+name+'.jpg',Buffer.from((await send('Page.captureScreenshot',{format:'jpeg',quality:85})).data,'base64'))
+mkdirSync('evidence/legacy',{recursive:true})
+const shot=async name=>writeFileSync('evidence/legacy/world-'+name+'.jpg',Buffer.from((await send('Page.captureScreenshot',{format:'jpeg',quality:85})).data,'base64'))
 const base='http://127.0.0.1:4271/sea/'
 const go=async path=>{await send('Page.navigate',{url:base+path});await sleep(550)}
 const click=async q=>js('document.querySelector('+JSON.stringify(q)+').click()')
@@ -36,6 +37,8 @@ const forward=()=>js('history.forward()')
 await send('Page.addScriptToEvaluateOnNewDocument',{source:"window.metrics={listeners:0,buffers:0};const add=EventTarget.prototype.addEventListener;EventTarget.prototype.addEventListener=function(...a){metrics.listeners++;return add.apply(this,a)};for(const [key,sign] of [['createBuffer',1],['deleteBuffer',-1]]){const old=WebGL2RenderingContext.prototype[key];WebGL2RenderingContext.prototype[key]=function(...a){metrics.buffers+=sign;return old.apply(this,a)}}"})
 await size(960,600)
 await go('')
+// This legacy repeat-travel stress check uses an already visited chart.
+await js("sessionStorage.setItem('harbours','projects,technology,experience,lighthouse,open-source')")
 await click('#explore')
 await mode('exploration')
 const travel=async id=>{

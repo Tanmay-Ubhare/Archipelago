@@ -2,16 +2,15 @@
   box-sizing:border-box;
   width:min(68rem,94vw);
   max-width:none;
-  max-height:92dvh;
+  max-height:99dvh;
   padding:clamp(.8rem,2vw,1.65rem);
   border:0;
   border-radius:1.2rem;
-  color:#102d38;
-  background:#fff9ed;
-  box-shadow:0 20px 80px #082c3980;
+  color:#ffefd2;
+  background:transparent;
   overscroll-behavior:contain;
 }
-#chart::backdrop { background:#092f3b99; }
+#chart::backdrop {background:transparent}
 .chart-head { display:flex; justify-content:space-between; align-items:center; gap:.4rem }
 .chart-head h2 { font:600 clamp(1.6rem,3vw,2.4rem) Georgia,serif; letter-spacing:-.04em }
 .chart-head h2::before { display:none }
@@ -19,8 +18,7 @@
 .plot {
   width:100%;
   position:relative;
-  background:#83c5bf;
-  box-shadow:0 0 0 3px #fff9ed,0 0 0 4px #98664c;
+  background:transparent;
   overflow:hidden;
 }
 .waters { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
@@ -39,24 +37,9 @@
 #chart #chart-reset { text-decoration:underline; text-underline-offset:.2em }
 #chart [data-port] svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round }
 #chart button.port-pin {
-  position:absolute;
-  transform:translate(-100%,-50%);
-  flex-direction:row-reverse;
-  background:#fff9ed;
-  box-shadow:0 2px 5px #16414833;
-  font-size:clamp(.78rem,1.4vw,1rem);
-  white-space:nowrap;
-  padding:.22rem .55rem;
-}
-#chart .port-pin::after {
-  content:"";
-  position:absolute;
-  right:-3px;
-  width:7px;
-  height:7px;
-  border-radius:50%;
-  background:#9e4027;
-  border:1px solid ivory;
+  position:absolute; transform:translate(-50%,14%); min-width:0; min-height:26px;
+  border:2px solid #c58b42; background:#fff9ed; color:#183941;
+  font:600 .85rem/1.08 Georgia; padding:.2rem .42rem;max-width:8.6rem;white-space:normal;
 }
 #chart .port-list button { width:100%; justify-content:start; border-radius:.35rem; margin-block:2px }
 #chart [data-port]:is(:hover,[aria-pressed=true]) { color:#fff9ed; background:#123f49 }
@@ -100,23 +83,48 @@
   #chart .port-pin { gap:.25rem; padding-inline:.35rem }
 }
 
-#chart .port-pin[data-port="lighthouse"] { transform:translate(-25%,-100%) }
-#chart .port-pin[data-port="lighthouse"]::after { bottom:-4px; left:25% }
-@media (max-width:58rem) {
-  #chart .port-list button { flex-direction:column; font-size:.8rem; gap:.25rem; line-height:1.15 }
-  #chart .port-list { align-items:stretch }
+@media(max-width:58rem) {
+  #chart .port-list {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+  #chart .port-list button {font-size:.8rem;gap:.25rem;line-height:1.15}
+}
+#sea[data-chart] > :not(canvas,#chart) {visibility:hidden}
+
+#chart .plot {
+  background:transparent; border-radius:1.1rem;
+  box-shadow:0 0 0 3px #ebb963,0 0 0 9px #824431,0 0 0 11px #c98539,0 16px 0 8px #512c1b;
+  max-width:calc(97dvh - 9rem);margin:auto
+}
+#chart .chart-layout {gap:1.7rem}
+#chart [role=group] {padding:.8rem;background:#f7e6c2;color:#153d40;border-radius:1rem;border:3px double #ae7239}
+#chart .chart-head #chart-close,#chart #waypoint {border:2px solid #f6b655;color:#fff8db;background:#a7421c}
+#chart #waypoint:hover {background:#793118}
+#chart .port-list button {min-height:40px}
+#chart .windrose {position:absolute;right:2%;top:2%;color:#ffd37e;text-align:center;font:600 1.2rem/1 Georgia}
+#heading {color:#143d45}
+#chart button.port-pin:is(:hover,[aria-pressed=true]) {background:#ffce6b;color:#382414}
+#chart .port-pin svg {display:none}
+.course {fill:none;stroke:#ffca55;stroke-width:1.6;stroke-dasharray:3 3;stroke-linecap:round;filter:drop-shadow(0 0 1px #a04703)}
+@media(prefers-reduced-motion:no-preference){
+  .course {animation:chart-dashes 1s linear infinite}
+  @keyframes chart-dashes {to{stroke-dashoffset:-12}}
+}
+@media(max-width:800px),(max-height:550px){
+  #chart .port-list button {flex-direction:row; min-height:38px}
+  #chart .port-list svg {display:none}
+  #chart [role=group] {padding:.4rem}
+  #chart .plot {max-width:calc(98dvh - 6.7rem)}
+  #chart #passage:not([hidden]) {grid-template-columns:1fr 1fr}
 }
 
-#chart .port-pin[data-port="technology"] { transform:translate(-12%,-50%) }
-#chart .port-pin[data-port="technology"]::after { left:12%; right:auto }
-@media (max-width:58rem) {
-  #chart .port-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) }
-  #chart .port-pin[data-port="technology"] { transform:translate(-12%,-104%); white-space:normal; max-width:8.4rem }
-  #chart .port-pin[data-port="technology"]::after { left:12%; bottom:-4px }
+@media(max-width:920px),(max-height:550px){
+  #chart button.port-pin[data-port] {min-width:0;font-size:0;transform:translate(-50%,-50%);padding:0;width:38px;height:38px}
+  #chart .port-pin svg {display:block}
+  #heading {left:2%;right:auto;bottom:1%;font-size:.76rem;pointer-events:none}
 }
 
-#chart .port-pin[data-port="experience"] { transform:translate(-92%,-100%) }
-#chart .port-pin[data-port="experience"]::after { left:91%; right:auto; bottom:-4px }
-
-#chart .port-pin[data-port="open-source"] { transform:translate(-11%,-100%); white-space:normal; min-width:6.8rem }
-#chart .port-pin[data-port="open-source"]::after { left:10%; right:auto; bottom:-4px }
+@media(min-width:921px) and (min-height:551px){
+  #chart button.port-pin[data-port="projects"] {transform:translate(-99%,7%)}
+  #chart button.port-pin[data-port="open-source"] {transform:translate(-94%,0)}
+  #chart button.port-pin[data-port="home"] {transform:translate(-30%,44%)}
+  #chart button.port-pin[data-port="lighthouse"] {transform:translate(-38%,-130%)}
+}

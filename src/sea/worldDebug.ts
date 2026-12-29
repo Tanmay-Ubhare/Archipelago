@@ -1,11 +1,71 @@
-import { BufferGeometry, DynamicDrawUsage, Float32BufferAttribute, LineBasicMaterial, LineSegments, type Scene } from 'three'
+import { BufferGeometry, DynamicDrawUsage, Float32BufferAttribute, LineBasicMaterial, LineSegments, OrthographicCamera, type Scene } from 'three'
 import { hull, limits, type Boundaries } from './collisions'
 import type { Pose } from './simulation'
 import { channel, destinations, world } from './world'
 import { sign } from './markers'
+import { clearLeg, geographicRoutes, passages } from './routes'
+import { explorationSites } from './geography'
+
+export function createWorldSurvey(bounds: Boundaries) {
+  let [west, north, east, south]: number[] = [...limits]
+  for (const { x, z, dx, dz, radius } of bounds.footprints) {
+    west = Math.min(west, x - radius, x + dx - radius)
+    north = Math.min(north, z - radius, z + dz - radius)
+    east = Math.max(east, x + radius, x + dx + radius)
+    south = Math.max(south, z + radius, z + dz + radius)
+  }
+  const camera = new OrthographicCamera(-1, 1, 1, -1, .1, 450)
+  camera.position.set((west + east) / 2, 34, (north + south) / 2)
+  camera.up.set(0, 0, -1)
+  camera.lookAt(camera.position.x, 0, camera.position.z)
+
+  return {
+    camera,
+    resize(width: number, height: number) {
+      if (!width || !height) return
+      const aspect = width / height
+      const halfHeight = Math.max((south - north) / 2 + 16, ((east - west) / 2 + 12) / aspect)
+      camera.top = halfHeight
+      camera.bottom = -halfHeight
+      camera.left = -halfHeight * aspect
+      camera.right = halfHeight * aspect
+      camera.updateProjectionMatrix()
+    },
+  }
+}
+
+export function addSurveyRoutes(scene: Scene, bounds: Boundaries, signal: AbortSignal) {
+  const clear: number[] = []
+  const circuit: number[] = []
+  const blocked: number[] = []
+  const results = [...passages, ...geographicRoutes].flatMap(({ id, points }) => points.slice(1).map((end, index) => {
+    const start = points[index]
+    const outbound = clearLeg(start, end, bounds)
+    const inbound = clearLeg(end, start, bounds)
+    const positions = outbound && inbound ? id === 'race' ? circuit : clear : blocked
+    positions.push(start.x, .17, start.z, end.x, .17, end.z)
+    return { route: id, leg: index + 1, metres: Math.hypot(end.x - start.x, end.z - start.z).toFixed(1), outbound, inbound }
+  }))
+  console.table(results)
+  for (const [positions, color] of [[clear, 0x0cfcc0], [circuit, 0xffe073], [blocked, 0xff340a]] as const) {
+    const geometry = new BufferGeometry()
+    geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
+    const material = new LineBasicMaterial({ color, depthTest: false, depthWrite: false, fog: false, transparent: true })
+    const lines = new LineSegments(geometry, material)
+    lines.name = 'Survey route hull sweep'
+    lines.renderOrder = 9
+    scene.add(lines)
+    signal.addEventListener('abort', () => {
+      lines.removeFromParent()
+      geometry.dispose()
+      material.dispose()
+    }, { once: true })
+  }
+
+}
 
 // DEV only. X-ray outlines use the actual resolved shoreline, rock, post and pier edges.
-export function addWorldDebug(scene: Scene, bounds: Boundaries, signal: AbortSignal) {
+export function addWorldDebug(scene: Scene, bounds: Boundaries, signal: AbortSignal, survey = false) {
   const batches = new Map<number, number[]>()
   function line(color: number, x: number, z: number, endX: number, endZ: number) {
     if (!batches.has(color)) batches.set(color, [])
@@ -42,12 +102,22 @@ export function addWorldDebug(scene: Scene, bounds: Boundaries, signal: AbortSig
   const [west, north, east, south] = limits
   for (const x of [west, east]) line(0xff60df, x, north, x, south)
   for (const z of [north, south]) line(0xff60df, west, z, east, z)
+  if (survey) for (const {name,anchor} of Object.values(explorationSites)) {
+    const label = sign(name, signal, '#24585a', false)
+    label.position.set(anchor.x, .9, anchor.z)
+    label.scale.set(25, 7, 1)
+    label.renderOrder = 8
+    scene.add(label)
+  }
   for (const d of destinations) {
     const { dock, approach, spawn, direction } = d
     const label = sign(d.id + (d.enabled ? '' : ' (off)'), signal, '#532058', false)
     label.position.set(dock.x + 2.5, .7, dock.z)
     label.material.sizeAttenuation = false
-    label.scale.set(.25, .07, 1)
+    if (survey) {
+      label.position.set(dock.x, .7, dock.z + 7)
+      label.scale.set(21, 5.9, 1)
+    } else label.scale.set(.25, .07, 1)
     label.renderOrder = 6
     scene.add(label)
     if (!d.enabled) continue

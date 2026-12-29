@@ -1,0 +1,17 @@
+B02  |  Home Harbour
+
+OPEN ONLY THESE IMAGES
+archipelago-kit/refs/01-home-harbour.png
+archipelago-kit/refs/15-opening-sequence.png
+
+IMPLEMENT
+1. Frame the name board to the left, ochre arch and hanging bell centrally, fishing shed right. Place a well behind the arch, teal shutters and plants by the veranda. Join stairs to the pier. Add rope, tire fenders and lamps without obstructing the walking or docking surface.
+
+2. Resolve the opposing viewpoints. R01 looks toward shore. R15 faces out to sea. Set player facing open water beside the pier with an unobstructed first turn toward the crane. Keep dock on camera right at launch. Use actual player boat only once.
+
+3. Name board opens approved introduction, bell swings with a short sound if enabled. Use shed for fishing props only. Fade first-use steering hint after movement.
+
+ACCEPTANCE
+Match both views. From cold start a new visitor can identify the first route, accelerate immediately after launch, return, read the introduction and leave.
+
+Apply AGENTS.md checks. If passed update checkpoint to B03. Otherwise keep B02 active and record exact remaining step. Stop here.

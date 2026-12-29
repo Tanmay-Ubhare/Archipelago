@@ -4,7 +4,7 @@ import { PerspectiveCamera, Vector3, Raycaster, Scene } from 'three'
 import { createServer } from 'vite'
 import { FollowCamera, frameHarbour } from '../src/sea/camera.ts'
 import { channel } from '../src/sea/world.ts'
-import { Voyage, steering, tick } from '../src/sea/simulation.ts'
+import { Voyage, propulsion, steering, tick } from '../src/sea/simulation.ts'
 
 const home = { x: 0, z: 0, yaw: 0 }
 const open = () => {}
@@ -14,7 +14,8 @@ const near = (a, b, tolerance = 1e-6) => assert.ok(Math.abs(a - b) < tolerance, 
 
 test('steering eases in and out, keeps reverse intuitive and widens the boosted circle', t => {
   const radii = []
-  for (const [speed, throttle, boost] of [[0,0,false], [8,1,false], [13,1,true], [-3,-1,false]]) {
+  const { cruiseSpeed, boostSpeed, reverseSpeed } = propulsion
+  for (const [speed, throttle, boost] of [[0,0,false], [cruiseSpeed,1,false], [boostSpeed,1,true], [-reverseSpeed,-1,false]]) {
     const boat = new Voyage()
     boat.speed = speed
     const input = { steer: 1, throttle, boost, brake: false }
@@ -23,9 +24,9 @@ test('steering eases in and out, keeps reverse intuitive and widens the boosted 
     assert.ok(first > 0 && degrees(first) < 11)
     for (let i = 0; i < 120; i++) boat.advance(tick, input, open)
     const rate = boat.yawRate
-    if (speed >= 0) near(degrees(rate), speed === 0 ? steering.idleYaw : boost ? 48 : 70, .001)
+    if (speed >= 0) near(degrees(rate), speed === 0 ? steering.idleYaw : boost ? steering.boostYaw : steering.cruiseYaw, .001)
     assert.ok(rate > first && boat.pose.yaw > 0 && boat.renderSteer > .99)
-    if (speed === -3) assert.ok(boat.pose.z > 0 && boat.pose.x < 0)
+    if (speed < 0) assert.ok(boat.pose.z > 0 && boat.pose.x < 0)
     radii.push(Math.abs(speed / rate))
     input.steer = 0
     boat.advance(tick, input, open)
@@ -51,7 +52,7 @@ test('manual bearing survives a full boat turn and resize until recenter, indepe
   near(c.position.length(), opening.length() * .55)
   rig.resize(390, 844)
   const boat = new Voyage()
-  for (let i = 0; i < 360; i++) {
+  for (let i = 0; i < 480; i++) {
     const pose = boat.advance(tick, { throttle: 1, steer: 1, boost: false, brake: false }, open)
     rig.update(pose, boat.renderDrive.speed, tick, false)
     near(direction(c).distanceTo(held), 0)

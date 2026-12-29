@@ -1,0 +1,16 @@
+A01  |  Fit the world to the master map
+
+OPEN ONLY THESE IMAGES
+archipelago-kit/refs/22-master-world.png
+
+IMPLEMENT
+1. Read layout.json. Use its pins as approximate landmarks. Compare current positions under a north-up debug camera. Preserve IDs and adapt a single registry with anchor, water berth, entry heading, interaction radius, camera eye/target, return pose, chart pin and content key. Derive chart coordinates from the same transforms.
+
+2. Trial scale is 420 m square only for a new layout. Measure boat length and existing crossings first. Overlay simplified land outlines in development. Fit Home south, gallery north of center, Shipyard west, clock northeast, dome east, market below it and beacon southeast. Reserve space for outer race and secrets. Move coupled colliders, effects and anchors together.
+
+3. Keep main passages at least four boat widths, narrow ones at least three. Connect the race at Shipyard and leave an uninterrupted navigable return below the northern bends. Preserve two exits from the central basin. Sweep a hull-sized proxy over each proposed edge and log obstructions.
+
+ACCEPTANCE
+Compare overhead screenshot to R22. Trace Home to every dock and back. Confirm the crane is visible from spawn. Keep debug pins out of production. Split relocation by shoreline if required.
+
+Apply AGENTS.md checks. If passed update checkpoint to A02. Otherwise keep A01 active and record exact remaining step. Stop here.

@@ -1,7 +1,8 @@
 import {
-  CanvasTexture, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Quaternion,
+  CanvasTexture, Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Quaternion,
   SRGBColorSpace, Vector3, type Scene, type Texture,
 } from 'three'
+import { world } from './world'
 import { align, instruments, place, type Rect } from './showcaseControls'
 import { slideScreen } from './showcaseMedia'
 import { ShowcaseState, type Selection } from './showcaseState'
@@ -103,10 +104,12 @@ export function createShowcase(host:HTMLElement,scene:Scene,docking:Docking,sign
     id:el.dataset.project!,el,name:el.querySelector('h3')!.textContent!,
     images:[...el.querySelector('template')!.content.querySelectorAll('img')],
   }))
+  const page=info.closest<HTMLElement>('[data-page]')!
   const state=new ShowcaseState(records)
   const lens=new PerspectiveCamera()
-  const eye=new Vector3(display.x,display.y,display.z+11)
-  const forward=new Quaternion()
+  const eye=new Vector3(...world.projects.camera.eye)
+  const target=new Vector3(...world.projects.camera.target)
+  const forward=new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(eye,target,lens.up))
   const controls=instruments(scene,reader,lens,()=>state.mode==='active',signal)
   const selectors=[...reader.querySelectorAll<HTMLButtonElement>('#selector button')]
   const gallery=find('#gallery-bar')
@@ -198,7 +201,7 @@ export function createShowcase(host:HTMLElement,scene:Scene,docking:Docking,sign
     place(banner,head,.104,0)
     controls.panel(frame)
     place(screen.mesh,frame,.104,0)
-    align(status,[frame[0],frame[1]+frame[3]/2-20,frame[2],50])
+    align(status,[frame[0],frame[1]+frame[3]-54,frame[2],50])
     const room=600*(lastWidth/boardWidth-1)-52
     const extend=!compact && state.mode==='active' && boardWidth<900 && room>40
       ? Math.min(235,room) : 0
@@ -294,6 +297,7 @@ export function createShowcase(host:HTMLElement,scene:Scene,docking:Docking,sign
     const revision=state.begin(target)
     const item=records[target.project]
     status.value=item.images.length?'Loading image…':''
+    const supplied=item.images.length>0
     let texture:Texture|null=null
     while(item.images.length) {
       texture=await screen.cache.load(item.images[target.photo].src)
@@ -312,7 +316,7 @@ export function createShowcase(host:HTMLElement,scene:Scene,docking:Docking,sign
       swing=reduced?0:1
       screen.reveal(cover.texture,direction,true)
     } else layout()
-    status.value=''
+    status.value=!texture && supplied ? 'Image unavailable' : ''
     caption.setAttribute('aria-label',item.images[target.photo]?.alt ?? item.name+' illustration')
     screen.reveal(texture??cover.texture,direction,reduced)
     if(item.images.length>1) {
@@ -363,6 +367,7 @@ export function createShowcase(host:HTMLElement,scene:Scene,docking:Docking,sign
     const open=docking.destination?.id==='projects' && docking.mode==='reading' && records.length>0
     const previous=state.mode
     state.frame(open,dt,reduce)
+    const transfer=previous==='inactive' && !open ? 0 : state.passage(host,page)
     const entering=open && (previous==='inactive'||previous==='closing')
     const leaving=!open && (previous==='active'||previous==='opening')
     const {width,height}=camera.view!
@@ -401,7 +406,7 @@ export function createShowcase(host:HTMLElement,scene:Scene,docking:Docking,sign
     if(screen.update(dt,reduce)===1 && state.transition==='revealing') state.transition='idle'
     const t=state.progress
     if(!t) return camera
-    const mix=t*t*(3-2*t)
+    const mix=transfer
     lens.position.copy(camera.position).lerp(eye,mix)
     lens.quaternion.copy(camera.quaternion).slerp(forward,mix)
     lens.fov=camera.fov

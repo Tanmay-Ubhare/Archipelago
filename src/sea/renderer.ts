@@ -1,6 +1,6 @@
 import {
-  DirectionalLight, InstancedMesh, Mesh, NeutralToneMapping, PCFShadowMap,
-  PerspectiveCamera, Scene, WebGLRenderer,
+  DirectionalLight, InstancedMesh, Mesh, NeutralToneMapping, PCFShadowMap, SRGBColorSpace,
+  type Camera, PerspectiveCamera, Scene, WebGLRenderer,
 } from 'three'
 import { FollowCamera } from './camera'
 import { bindControls } from './controls'
@@ -8,12 +8,11 @@ import { addHarbour } from './harbour'
 import { createLaunch } from './boat'
 import { type Pose, propulsion, steering, Voyage } from './simulation'
 import { Buoyancy } from './waves'
-import { Wake } from './wake'
+import { Wake, wakeLifetime } from './wake'
 import { destinations, DockZones, world } from './world'
 import { safeSpawn } from './collisions'
 import { prepareTravel } from './chart'
 import { bindChart } from './chartView'
-import { addMarkers } from './markers'
 import { Docking } from './docking'
 import { bindDockUI } from './dockUI'
 import { lightHarbour } from './lighting'
@@ -26,7 +25,7 @@ import type { DockNavigation } from '../navigation'
 export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () => void,
     onFirstFrame: () => void, navigation: DockNavigation, onMode: () => void) {
   const canvas = document.createElement('canvas')
-  canvas.setAttribute('aria-label', 'Motorboat on the Konkan coast. Use WASD or arrows to steer, Space to brake, Shift to boost and R to reset. Drag to orbit, scroll to zoom and press C to recenter the camera.')
+  canvas.setAttribute('aria-label', 'Motorboat in the Archipelago. Use WASD or arrows to steer, Space to brake, Shift to boost and R to reset. Drag to orbit, scroll to zoom and press C to recenter the camera.')
   const context = canvas.getContext('webgl2', { antialias: true })
   if (!context) throw new Error('WebGL2 unavailable')
 
@@ -38,6 +37,7 @@ export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () =
   let renderer: WebGLRenderer | undefined
   let frame: number | undefined
   let previousTime: number | undefined
+  let lastWaterFrame: number | undefined
   let firstFrame = true
   let running = true
   let lastWidth = 0
@@ -58,6 +58,7 @@ export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () =
       if (object instanceof InstancedMesh) object.dispose()
       if (object instanceof Mesh) {
         object.geometry.dispose()
+        object.customDepthMaterial?.dispose()
         const materials = Array.isArray(object.material) ? object.material : [object.material]
         for (const material of materials) material.dispose()
       }
@@ -67,31 +68,52 @@ export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () =
   }, { once: true })
 
   renderer = new WebGLRenderer({ canvas, context })
+  renderer.outputColorSpace = SRGBColorSpace
   renderer.toneMapping = NeutralToneMapping
+  renderer.toneMappingExposure = 1
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = PCFShadowMap
   const low = navigator.hardwareConcurrency <= 4
   const lighting = lightHarbour(scene, low)
   const launch = createLaunch()
-  const wake = new Wake(propulsion.boostSpeed, low)
-  signal.addEventListener('abort', () => wake.reset(), { once: true })
-  scene.add(launch.root, wake.mesh, wake.spray.mesh)
+  scene.add(launch.root)
   const harbour = addHarbour(scene)
-  const signals = harbourSignals(scene,host,signal)
-  const updateMarkers = addMarkers(scene, camera, signal)
+  const wake = new Wake(propulsion.boostSpeed, low, harbour.shoreline)
+  signal.addEventListener('abort', () => wake.reset(), { once: true })
+  scene.add(wake.mesh, wake.spray.mesh)
+  const signals = harbourSignals(scene,host,signal,camera,canvas)
   let debugFrame: ((pose: Pose) => void) | undefined
-  if (import.meta.env.DEV && new URLSearchParams(location.search).get('debug') === 'world') {
-    void import('./worldDebug').then(({ addWorldDebug }) => {
-      if (!signal.aborted) debugFrame = addWorldDebug(scene, harbour.bounds, signal)
-    })
+  let surveyView: Camera | undefined
+  let resizeSurvey: ((width: number, height: number) => void) | undefined
+  if (import.meta.env.DEV) {
+    const debug = new URLSearchParams(location.search).get('debug')
+    if (debug === 'world' || debug === 'survey' || debug === 'terrain') {
+      void import('./worldDebug').then(({ addWorldDebug, addSurveyRoutes, createWorldSurvey }) => {
+        if (signal.aborted) return
+        if (debug !== 'terrain') debugFrame = addWorldDebug(scene, harbour.bounds, signal, debug === 'survey')
+        if (debug === 'survey') addSurveyRoutes(scene, harbour.bounds, signal)
+        if (debug !== 'world') {
+          const survey = createWorldSurvey(harbour.bounds)
+          surveyView = survey.camera
+          resizeSurvey = survey.resize
+          resizeSurvey(lastWidth, lastHeight)
+        }
+      })
+    }
   }
   const motion = new Buoyancy(harbour.sample, steering.maxBank)
+  const recoveryMargin = .55
+  let lastWaterPose: Pose | undefined = harbour.bounds.clear(voyage.pose, recoveryMargin)
+    ? { ...voyage.pose } : undefined
   const freeze = import.meta.env.DEV ? new URLSearchParams(location.search).get('waveTime') : null
   const frozenTime = freeze && Number.isFinite(+freeze) && +freeze >= 0 ? +freeze : undefined
   function floatStep(pose: Pose, speed: number, yawRate: number, time: number, dt: number, boostLift = 0) {
     zones.update(pose)
     motion.step(pose, speed, yawRate, frozenTime ?? time, dt, boostLift, voyage.impact)
     harbour.floating.step(pose,speed,dt)
+    // Leave a little space to pull away after a reset near a pier or bank.
+    if ((!lastWaterPose || Math.hypot(pose.x - lastWaterPose.x, pose.z - lastWaterPose.z) >= .75) &&
+        harbour.bounds.clear(pose, recoveryMargin)) lastWaterPose = { ...pose }
   }
   floatStep(voyage.pose, 0, 0, voyage.time, 0)
   const follow = new FollowCamera(camera, harbour.obstacles)
@@ -107,11 +129,13 @@ export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () =
   let relocated = false
   function relocate(spawn: Pose) {
     voyage.reset(spawn)
+    lastWaterPose = undefined
     harbour.bounds.contactCount = 0
     zones.current = undefined
     floatStep(voyage.pose, 0, 0, voyage.time, 0)
     follow.reset(voyage.pose, reducedMotion.matches)
     wake.reset()
+    launch.resetFittings()
     harbour.floating.clearRipples()
     relocated = true
   }
@@ -125,6 +149,7 @@ export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () =
     lastWidth = width
     lastHeight = height
     follow.resize(width, height, host.classList.contains('touch'))
+    resizeSurvey?.(width, height)
     renderer!.setPixelRatio(Math.min(devicePixelRatio, low ? 1.5 : 2))
     renderer!.setSize(width, height, false)
   }
@@ -132,18 +157,26 @@ export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () =
   function draw(now: number) {
     if (!running || document.hidden || signal.aborted) return
     try {
+      if(host.dataset.chart){
+        chart.render(renderer!)
+        frame=requestAnimationFrame(draw)
+        return
+      }
       const dt = previousTime === undefined ? 0 : Math.min(0.1, Math.max(0, (now - previousTime) / 1000))
       previousTime = now
+      if (lastWaterFrame !== undefined && now - lastWaterFrame >= wakeLifetime * 1000) wake.reset()
+      lastWaterFrame = now
       const reset = controls.takeReset()
       if (reset) {
-        const spawn = safeSpawn(voyage.pose, destinations, harbour.bounds)
-        // If all registered berths are blocked, stop here instead of teleporting into land.
+        const spawn = lastWaterPose && harbour.bounds.clear(lastWaterPose, recoveryMargin) ? lastWaterPose
+          : safeSpawn(voyage.pose, destinations, harbour.bounds)
         relocate(spawn ?? voyage.pose)
       }
       const input = controls.read()
       const pose = voyage.advance(dt, input, harbour.bounds.resolve, floatStep, docking)
       const mode = host.dataset.mode
       dock.sync()
+      if(docking.mode==='reading' && docking.destination)chart.visit(docking.destination.id)
       if (host.dataset.mode !== mode) onMode()
       if (!running || signal.aborted) return
       const time = reducedMotion.matches ? 0 : frozenTime ?? voyage.renderTime
@@ -153,16 +186,19 @@ export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () =
       wake.update(launch.stern, drive, voyage.renderTime, harbour.heightAt,
         launch.propeller, voyage.yawRate, reducedMotion.matches)
       follow.update(pose, drive.speed, dt, reducedMotion.matches,
-        docking.mode === 'undocking' || docking.destination?.id==='projects' ? undefined : docking.destination?.focus)
+        docking.mode !== 'undocking' && docking.destination?.id==='home' ? docking.destination.focus : undefined)
       const exhibit = skills(contact(showcase.update(camera,dt,reducedMotion.matches),dt,reducedMotion.matches),dt,reducedMotion.matches)
       const view = contributions(career(exhibit,dt,reducedMotion.matches),dt,reducedMotion.matches)
+      // Cut across walls under a short dip to teal. Keep both endpoints live.
+      const transition=host.dataset.passage
+      if (transition) canvas.style.opacity=transition
+      else if(canvas.style.opacity) canvas.style.removeProperty('opacity')
       chart.update(pose, follow.heading)
       signals(pose,time,dt,reducedMotion.matches,docking.mode==='exploring')
-      updateMarkers(pose, zones.current, dt, canvas.clientHeight, docking.mode !== 'exploring' || view!==camera)
       debugFrame?.(pose)
       lighting.update(view.position, pose.x, pose.z, drive.speed, now, relocated || firstFrame)
       relocated = false
-      renderer!.render(scene, view)
+      renderer!.render(scene, surveyView ?? view)
       if (firstFrame) {
         firstFrame = false
         onFirstFrame()
@@ -183,11 +219,11 @@ export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () =
   resume()
   return {
     present(id: string | undefined, visible: boolean, animate: boolean, chartOpen = false) {
+      const changedChart=!!host.dataset.chart!==chartOpen
       if (chartOpen) chart.present(true, voyage.pose)
       dock.setRoute(id, visible && !chartOpen)
       if (!chartOpen) chart.present(false, voyage.pose)
-      animate = animate && !chartOpen
-      if (running === animate) return
+      if (running === animate && !changedChart) return
       running = animate
       if (running) resize()
       else showcase.suspend()

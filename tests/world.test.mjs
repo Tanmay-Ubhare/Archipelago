@@ -44,24 +44,37 @@ test('live colliders clear each launch, full turning area, approaches and both c
   })
   t.after(() => vite.close())
   const { addHarbour } = await vite.ssrLoadModule('/src/sea/harbour.ts')
+  const { planPassage, clearLeg } = await vite.ssrLoadModule('/src/sea/routes.ts')
   const scene = new Scene()
   const { bounds } = addHarbour(scene)
   const mask = scene.getObjectByName('Lagoon').material.uniforms.shore.value.image
   const { region } = await vite.ssrLoadModule('/src/sea/oceanFields.ts')
+  const { geographyCoasts } = await vite.ssrLoadModule('/src/sea/geography.ts')
   const shoreDistance = (x, z) => DataUtils.fromHalfFloat(mask.data[
     Math.floor((z - region.z) / region.depth * mask.height) * mask.width +
     Math.floor((x - region.x) / region.width * mask.width)
   ])
-  const rim = world.home.boundaries.land.outline
-  for (const [i, [x, z]] of rim.entries()) {
-    const [xx, zz] = rim[(i + 1) % rim.length]
-    assert.ok(bounds.footprints.some(e => e.beach && e.x === x && e.z === z &&
-      e.dx === xx - x && e.dz === zz - z), 'collision edge tracks the Home waterline')
-    const dx = xx - x, dz = zz - z
-    const offset = .42 / Math.hypot(dx, dz)
-    const midX = (x + xx) / 2, midZ = (z + zz) / 2
-    assert.ok(shoreDistance(midX + dz * offset, midZ - dx * offset) > 0, 'foam mask offshore')
-    assert.ok(shoreDistance(midX - dz * offset, midZ + dx * offset) < 0, 'foam mask inland')
+  const onNewLand = (x,z) => geographyCoasts.some(({outline})=>{
+    let inside=false
+    for(let i=0,j=outline.length-1;i<outline.length;j=i++) {
+      const [ax,az]=outline[j], [bx,bz]=outline[i]
+      if((az>z)!==(bz>z) && x<ax+(z-az)*(bx-ax)/(bz-az)) inside=!inside
+    }
+    return inside
+  })
+  for (const {id,boundaries} of [world.home,world.experience,world.lighthouse]) {
+    const rim = boundaries.land.outline
+    for (const [i, [x, z]] of rim.entries()) {
+      const [xx, zz] = rim[(i + 1) % rim.length]
+      assert.ok(bounds.footprints.some(e => e.beach && e.x === x && e.z === z &&
+        e.dx === xx - x && e.dz === zz - z), id+' collision edge tracks the waterline')
+      const dx = xx - x, dz = zz - z
+      const offset = .42 / Math.hypot(dx, dz)
+      const midX = (x + xx) / 2, midZ = (z + zz) / 2
+      const outerX=midX+dz*offset, outerZ=midZ-dx*offset
+      if (!onNewLand(outerX,outerZ)) assert.ok(shoreDistance(outerX,outerZ) > 0, id+' foam mask offshore')
+      assert.ok(shoreDistance(midX - dz * offset, midZ + dx * offset) < 0, id+' foam mask inland')
+    }
   }
   const clear = (from, to) => {
     const end = { ...to }
@@ -93,33 +106,19 @@ test('live colliders clear each launch, full turning area, approaches and both c
     const zones = new DockZones()
     const target = d === world.home ? world.projects : world.home
     assert.equal(zones.update(boat.pose),d)
-    if(d.id==='open-source') {
-      clear({...d.approach,yaw:Math.PI},{x:-64,z:23,yaw:Math.PI})
-      clear({x:-64,z:23,yaw:Math.PI/2},{x:0,z:23,yaw:Math.PI/2})
-      clear({x:0,z:23,yaw:0},world.home.spawn)
-      assert.equal(bounds.clear({x:-64,z:-10,yaw:0}),false)
-      continue
-    }
-    if(d.id==='experience') {
-      clear({...d.approach,yaw:-Math.PI/2},{x:0,z:35,yaw:-Math.PI/2})
-      clear({x:0,z:35,yaw:0},world.home.spawn)
-      assert.equal(bounds.clear({x:70,z:35,yaw:0}),false)
-      continue
-    }
-    if(d.id==='technology') {
-      clear({...d.approach,yaw:Math.PI},{x:52,z:1,yaw:Math.PI})
-      clear({x:52,z:-9,yaw:Math.PI/2},{x:0,z:-9,yaw:Math.PI/2})
-      assert.equal(bounds.clear({x:52,z:-22,yaw:0}),false)
-      continue
-    }
-    if(d.id==='lighthouse') {
-      const corner={x:0,z:d.dock.z,yaw:Math.PI/2}
-      clear(spawn,corner)
-      clear({...corner,yaw:0},world.home.spawn)
-      while(boat.time<6) boat.advance(tick,{throttle:-1,steer:0,brake:false,boost:false},bounds.resolve)
-      assert.ok(boat.pose.x>-36 && !zones.update(boat.pose))
-      assert.equal(bounds.clear({x:-58,z:46,yaw:0}),false)
-      assert.equal(bounds.clear({x:-74,z:46,yaw:0}),false)
+    if(d.id!=='home' && d.id!=='projects') {
+      for (const [start, end] of [[spawn, world.home], [world.home.spawn, d]]) {
+        const route = planPassage(start, end.id, bounds)
+        assert.deepEqual(route.at(-1), end.dock)
+        let previous = start
+        for (const point of route) {
+          if (point.x !== previous.x || point.z !== previous.z) assert.ok(clearLeg(previous, point, bounds))
+          previous = point
+        }
+      }
+      const [west,north,east,south] = d.boundaries.piers[0]
+      assert.equal(bounds.clear({x:(west+east)/2,z:(north+south)/2,yaw:0}),false)
+      assert.equal(bounds.clear({...d.boundaries.land,yaw:0}),false)
       continue
     }
     let left = false

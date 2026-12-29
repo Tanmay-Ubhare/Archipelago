@@ -1,12 +1,17 @@
 import type { Pose } from './simulation'
 import type { Coast } from './oceanFields'
 import { content } from '../content/index.ts'
+import { siteFrame } from './siteFrame.ts'
+import { geographyCoasts } from './geography.ts'
 
 
 export type DestinationId = 'home' | 'projects' | 'technology' | 'experience' | 'open-source' | 'lighthouse' | 'secret'
 type ContentId = 'about' | 'projects' | 'skills' | 'experience' | 'open-source' | 'contact' | 'exploration'
 type Point = Readonly<Pick<Pose, 'x' | 'z'>>
 type Footprint = readonly [west: number, north: number, east: number, south: number]
+type CameraPoint = readonly [x: number, y: number, z: number]
+type ExhibitFrame = Readonly<{ eye: CameraPoint; target: CameraPoint }>
+const consoleFrame: ExhibitFrame = { eye: [0, 3.47, 6.45], target: [0, 3.47, 0] }
 
 // Water coordinates are metres. All headings are radians clockwise from north.
 // Dock is the resting centre, spawn is the departure pose, marker is on the pier.
@@ -25,10 +30,12 @@ export type Destination = Readonly<{
   exitRadius: number
   focus: Point
   marker: Point
+  // Local to the physical exhibit, or absolute if the exhibit is in world space.
+  camera?: ExhibitFrame
   boundaries: { readonly land: Coast | null; readonly piers: readonly Footprint[] }
 }>
 
-const jetty = { edge: -4, length: 12, width: 2.65, boathouse: { x: -15.45, z: -2.9 } }
+const jetty = { edge: -4, length: 12, width: 2.65, boathouse: { x: -16.2, z: 5.86 } }
 const crane = { x: -8.5, z: -64, baseWidth: 4.4 }
 const quay = { x: -2, z: -75, width: 22.3, depth: 13.3 }
 export const channel = { crane, jetty, quay, gates: [-18, -46], halfWidth: 6, buoyRadius: .61 } as const
@@ -80,7 +87,22 @@ export const authorityCoast = {
     return [86+13*r*Math.cos(a),35+11*r*Math.sin(a)]
   }),
 } satisfies Coast
-export const coasts = [...originalCoasts, lightCoast, authorityCoast]
+export const authorityFrame = siteFrame(9, -143)
+export const lighthouseFrame = siteFrame(20, 88, -1)
+const placedLightCoast = lighthouseFrame.coast(lightCoast)
+const placedAuthorityCoast = authorityFrame.coast(authorityCoast)
+export const coasts: Coast[] = [...originalCoasts, placedLightCoast, placedAuthorityCoast, ...geographyCoasts]
+
+function placeDestination<T extends DestinationId>(source: Destination & { id: T },
+    frame: ReturnType<typeof siteFrame>, land: Coast) {
+  return {
+    ...source,
+    position: frame.place(source.position), dock: frame.pose(source.dock), spawn: frame.pose(source.spawn),
+    approach: frame.place(source.approach), focus: frame.place(source.focus), marker: frame.place(source.marker),
+    direction: frame.yaw ? { x: -source.direction.x, z: -source.direction.z } : source.direction,
+    boundaries: { land, piers: source.boundaries.piers.map(frame.rectangle) },
+  }
+}
 
 function berth<T extends DestinationId>(id: T, name: string, contentId: ContentId,
     x: number, z: number, dx: number, dz: number) {
@@ -97,19 +119,34 @@ function berth<T extends DestinationId>(id: T, name: string, contentId: ContentI
 }
 
 const projects = berth('projects', 'Project Island', 'projects', 0, crane.z, 0, -1)
+export const projectDisplay = { x: 1.6, y: 5.18, z: -72, width: 12, height: 6.4 } as const
+export const authoritySource = {
+  ...berth('experience','Port Authority Island','experience',63,35,1,0),
+  enabled:content.roles.length>0, spawn:{x:60.5,z:35,yaw:Math.PI/2},
+  focus:{x:74.3,z:37.48},marker:{x:68,z:31},
+  camera:consoleFrame,
+  boundaries:{land:authorityCoast,piers:[[67.5,30.1,78.5,39.9],[69,39.9,71.6,45]]},
+} as const satisfies Destination
+export const lighthouseSource = {
+  ...berth('lighthouse', 'Lighthouse Island', 'contact', -52, 46, -1, 0),
+  enabled:true, spawn:{x:-49.5,z:46,yaw:-Math.PI/2},
+  focus:{x:-60.3,z:44.65}, marker:{x:-57,z:43},
+  camera:{eye:[0,2.96,3.65],target:[0,2.96,0]},
+  boundaries:{land:lightCoast,piers:[[-65,42.5,-56.5,49.5],[-58,49.5,-56.5,55]]},
+} as const satisfies Destination
 export const world = {
   home: {
     ...berth('home', 'Home Harbour', 'about', 0, 0, 0, 1),
     // Midway between the end of the jetty and the first buoy pair.
     approach: { x: 0, z: -12.5 },
     enabled: true, dock: { x: 0, z: 0, yaw: 0 }, spawn: { x: 0, z: 0, yaw: 0 },
-    focus: jetty.boathouse, marker: { x: jetty.edge - jetty.width / 2, z: 0 },
+    focus: {x:-11.62,z:0}, marker: { x: jetty.edge - jetty.width / 2, z: 0 },
     boundaries: {
       land: coasts[0],
       piers: [
         [jetty.edge - jetty.width, -jetty.length / 2, jetty.edge, jetty.length / 2],
         [-12.6, -1.43, jetty.edge - jetty.width, 1.43],
-        [-12.64, -4.66, -11, 1.46],
+        [-12.64, -4.66, -11, 2.48], [-17.6,-7.7,-12.5,-2.5], [3.38,-1.84,4.86,5.44],
         [jetty.boathouse.x - 3.3, jetty.boathouse.z - 4.4, jetty.boathouse.x + 3.3, jetty.boathouse.z + 4.4],
       ],
     },
@@ -118,7 +155,11 @@ export const world = {
     ...projects, enabled: true,
     // Extra metre aft for the outboard when departing south.
     spawn: { x: 0, z: projects.dock.z + 1, yaw: Math.PI },
-    marker: { x: -5, z: quay.z + quay.depth / 2 }, focus: { x: 1.6, z: -72 },
+    marker: { x: -5, z: quay.z + quay.depth / 2 }, focus: projectDisplay,
+    camera: {
+      eye: [projectDisplay.x, projectDisplay.y, projectDisplay.z + 11],
+      target: [projectDisplay.x, projectDisplay.y, projectDisplay.z],
+    },
     boundaries: {
       land: coasts[4],
       piers: [
@@ -131,27 +172,19 @@ export const world = {
   technology: {
     ...berth('technology', 'Technology Observatory', 'skills', 52, -15, 0, -1),
     enabled: true, spawn: { x: 52, z: -12.5, yaw: 0 },
-    focus: { x: 52, z: -23.5 }, marker: { x: 48, z: -20 },
+    focus: { x: 49.1, z: -23.5 }, marker: { x: 48, z: -20 },
+    camera: consoleFrame,
     boundaries: { land: coasts[5], piers: [[46,-31,58,-19.5]] },
   },
-  experience: {
-    ...berth('experience','Port Authority Island','experience',63,35,1,0),
-    enabled:content.roles.length>0, spawn:{x:60.5,z:35,yaw:Math.PI/2},
-    focus:{x:72,z:35},marker:{x:68,z:31},
-    boundaries:{land:authorityCoast,piers:[[67.5,30.1,78.5,39.9],[69,39.9,71.6,45]]},
-  },
+  experience: placeDestination(authoritySource, authorityFrame, placedAuthorityCoast),
   'open-source': {
     ...berth('open-source','Open Source Shipyard','open-source',-64,-4,0,-1),
     enabled:content.contributions.length>0, spawn:{x:-64,z:-1.5,yaw:0},
     focus:{x:-65.15,z:-13}, marker:{x:-59.7,z:-9.2},
+    camera:consoleFrame,
     boundaries:{land:coasts[6],piers:[[-71,-24,-57,-8.5],[-57,-13.4,-53,-11.3],[-84,-22,-71,-10.4]]},
   },
-  lighthouse: {
-    ...berth('lighthouse', 'Lighthouse Island', 'contact', -52, 46, -1, 0),
-    enabled:true, spawn:{x:-49.5,z:46,yaw:-Math.PI/2},
-    focus:{x:-58.5,z:46}, marker:{x:-57,z:43},
-    boundaries:{land:lightCoast,piers:[[-65,42.5,-56.5,49.5],[-58,49.5,-56.5,55]]},
-  },
+  lighthouse: placeDestination(lighthouseSource, lighthouseFrame, placedLightCoast),
   // Reserve water inside the existing western and southern world limits.
   secret: berth('secret', 'Secret Island', 'exploration', -99, 55, -1, 0),
 } as const satisfies { [K in DestinationId]: Destination & { id: K } }

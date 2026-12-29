@@ -101,3 +101,13 @@ test('gallery coalesces requests, bounds concurrent loads and disposes evicted t
   assert.equal(await late,null)
   assert.equal(released,2)
 })
+
+test('only committed selections update each project’s remembered image',()=>{
+  const state=new ShowcaseState([{id:'a',images:[1,2,3]},{id:'b',images:[4]}])
+  state.commit(state.begin(state.slide(-1)))
+  const stale=state.begin(state.slide(1))
+  state.commit(state.begin(state.project(1)))
+  assert.equal(state.commit(stale),false)
+  assert.deepEqual(state.slide(-1),{project:1,photo:0})
+  assert.deepEqual(state.project(1),{project:0,photo:2})
+})

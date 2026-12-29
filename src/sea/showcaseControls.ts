@@ -60,6 +60,7 @@ export function instruments(scene:Scene, reader:HTMLDialogElement, lens:Perspect
     face.position.z=.53
     group.add(rim,face)
     const target=new Mesh(box,new MeshBasicMaterial({visible:false}))
+    target.name='Project key '+(el.getAttribute('aria-label') || el.id || el.textContent)
     target.userData.control=el
     scene.add(group,target)
     return {group,face,target,base:0}
@@ -68,7 +69,8 @@ export function instruments(scene:Scene, reader:HTMLDialogElement, lens:Perspect
   function feedback() {
     for (const [el,key] of keys) {
       const selected=el.getAttribute('aria-current')==='true'
-      key.face.material.color.setHex(down===el ? 0xdf7628 : hover===el ? 0x227577 :
+      key.face.material.color.setHex(down===el ? 0xffb94d : hover===el ? 0x227577 :
+        el.matches('#selector button') ? 0xbc4c1c :
         selected ? 0xffbe55 : el.id==='dock-close'?0xa64226:0x10424b)
       key.group.position.z=key.base-(el===down ? .042 : 0)
     }

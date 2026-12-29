@@ -1,0 +1,17 @@
+E02  |  Profile and optimize
+
+OPEN ONLY THESE IMAGES
+archipelago-kit/refs/12-ocean-shaders.png
+archipelago-kit/refs/16-day-sunset-night.png
+
+IMPLEMENT
+1. Use production preview and repeat the same 30-second trip from Home through boost, docking and gallery. Log hardware, browser, resolution, DPR, real vs emulated device, cold transfer, first usable controls, median and p95 frame time, draw calls and resource counts. Compare night and storm.
+
+2. Trial targets 60 fps desktop and 30 phone, critical compressed transfer under 8 MB and input ready within 5 seconds at 20 Mbps and 60 ms latency. Record measured results rather than assumptions. Separate actual phone tests from software rendering.
+
+3. Fix one measured bottleneck per substep. Try deferred media, instancing, LOD, lower shadow resolution, capped pixel ratio or smaller particle pools. Use sustained slow frames and recovery delay to avoid oscillation. Preserve steering and marker visibility. Re-run same route and compare images.
+
+ACCEPTANCE
+Report before and after, outstanding target gaps and results after five exhibit cycles. Verify no unbounded growth, no broken recovery on tab resume or resize.
+
+Apply AGENTS.md checks. If passed update checkpoint to E03. Otherwise keep E02 active and record exact remaining step. Stop here.

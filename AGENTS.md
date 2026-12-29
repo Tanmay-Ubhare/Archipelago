@@ -1,46 +1,26 @@
-# Tanmay’s Archipelago · Codex instructions
+# Archipelago • Tanmay Ubhare
 
-Build an original, playable Konkan harbour portfolio for Tanmay Ubhare. Visitors may pilot a motorboat or read the same work immediately in accessible HTML. Keep the first crossing memorable and the work easy to find.
+## Checkpoint
+- Active B08 | IN PROGRESS | Consolidated verification pending.
+- Next action — B01–B08 implemented. Consolidated verification pending. Run build, tests and Chrome checks on all six berths, chart, travel and recovery. Check evidence/B-series-final/.
+- Commands — npm.cmd run dev; npm.cmd run typecheck; node --test (Get-ChildItem tests/*.test.mjs).FullName; npm.cmd run build; npm exec vite preview -- --host 127.0.0.1. Open /sea/. In Vite dev use /sea/?debug=survey&waveTime=0 for the annotated overhead and /sea/?debug=terrain&waveTime=0 for terrain alone.
+- Paths — src/sea/geography.ts, islands.ts, world.ts, siteFrame.ts, routes.ts, chart.ts and oceanFields.ts own geography, destinations, navigation and shoreline masks. harbour.ts and renderer.ts assemble and render the scene. simulation.ts, collisions.ts, dockUI.ts, camera.ts and wake.ts own movement, hull clearance, dock approach, follow framing and wake sampling. coastalPalette.ts, lighting.ts, backdrop.ts and homeShading.ts own the daylight pass. coastalBanks.ts builds the shaped A01 shores and vegetation. coastWind.ts supplies the shared wind direction. water.ts, waves.ts and oceanShaders.ts own the shared wave inputs, visual buoyancy and ocean rendering. Wake foam reuses the water shoreline texture. waterContacts.ts bakes static contact distances. src/sea/boat/ assembles the launch and its visual pivots. Home assets are in src/assets/home. sea/index.html, src/entry.ts, navigation.ts, simulation.ts, collisions.ts, camera.ts, controls.ts and src/content/index.ts remain the main entry points.
+- Reusable waterfront assets — src/assets/home/waterfront.json exports plasterBay, shutterBay and barrelTile. Rebuild with node scripts/bake-waterfront-modules.mjs. src/assets/home/modules.json exports the four local Kenney Fantasy Town GLBs as normalized wall, pillarWood, planks and hedge parts. Rebuild with node scripts/bake-home-modules.mjs. Original license, source and credit are in src/assets/home/source.json and Kenney-License.txt. No new third-party downloads. Blender and Blockbench were unavailable on the inspected install paths.
+- A08 result — R12 review retained damped four-point buoyancy and world-space ribbons. Visual heave caps at ±0.22 m. Foam uses the ocean shoreline texture and the existing 24/72-particle pool now serves both bow and steered motor spray. Recovery, fast travel and a pause of at least 2.5 s clear the effects. Chrome filmed launch, S-turn, stop, reverse and chart teleport in evidence/A08/wake-sequence.webm (23.3 s). Confirmed zero foam and spray at settled idle and after teleport and simulated visibility pause, with the original wake buffers and one WebGL context. Matched 1440×900 and 390×844 openings passed. Built low-graphics preview passed emulated touch sailing, recovery, chart travel and two Home docking cycles without console errors. All 64 tests and production build passed. Physical touch remains UNTESTED.
+- A07 result — Cruise 14 m/s, boost 22, reverse 4, acceleration 9 m/s² and brake 18. Partial stick travel gives finer control. Docking asks visitors to slow down above 5.8 m/s. R and touch reset recover at the last clear water pose, with validated berths as fallback. The bounded 60 Hz hull sweep, wider boost arcs, level camera and existing controls passed. Wake spacing retains the 2.5 s fade at full boost with the same buffers. Actual Home–Project geometry measured 5.433 s over 64 m at both 30 and 60 fps. Thin-pier boost and overhead span checks used test fixtures. Chrome passed live sailing, reverse, idle turning, map and blur input release, recovery and two dock cycles per harbour. Production preview passed emulated touch controls, Home docking and Quick Portfolio. Matched 1440×900 and 390×844 views in evidence/A07/. All 63 tests and build passed. Physical touch remains UNTESTED.
+- A06 result — R13 comparison in evidence/A06/ shows the transverse saddle benches, open passenger well, tapered bow and submerged outboard. The visual launch keeps its 4.8 × 1.9 m hull and existing collision envelope. Independent fenders damp against visual roll and reset on relocation. Steering, reverse propeller and reduced motion passed regression coverage. Matched Chrome overhead, side, chase and opening views passed at 1440×900 with a 390×844 opening comparison. Keyboard departure, turn, brake, reverse, original-berth reset and two Home docking cycles passed. Production preview passed emulated touch joystick, reset, two Home docking cycles and Quick Portfolio. All 61 tests and build passed (236.40 kB renderer gzip). Physical touch remains UNTESTED.
+- Open issues — Some legacy harbour cliffs retain their earlier angular style. Opening portrait crops the boathouse and can crop the crane with touch UI. The crane overlaps the pavilion title during some approaches. No approved résumé, email, project screenshots or demos. External uptime, live hosting, a hand-sailed full lap and manual secondary crossings remain UNTESTED.
 
-## Primary experience for all stages
+## Session contract
+This plan supersedes old stage numbers. Work inside the existing app. "Next" means execute ONE active card from archipelago-kit/stages/<ID>.txt. Read that file and open its listed PNGs individually using image viewing tools. No need to load the gallery, archive or other cards. Sol 6.2 Medium is the default preference. Search for relevant symbols before reading files. Reuse working code. Never restart the project.
 
-The primary website must become a fullscreen, real-time, interactive Three.js world inspired by Bruno Simon’s portfolio. Keep the design and assets original. All boats, islands, buildings, vegetation, the ocean and other environmental objects must exist in actual 3D world space.
+1. Inspect status and relevant diffs. Keep existing edits, scripts, repo-specific instructions and license notices. If a feature exists, test it against the card and change only identified gaps.
+2. Set checkpoint IN PROGRESS before editing. Each numbered instruction is a resumable substep. After a working slice record exact paths, outstanding check and next action. On low budget save PARTIAL and stop. On resume inspect diffs and verify last result first.
+3. Run card checks and relevant existing tests. For graphics or integration changes also build production and inspect a running view. Compare the same camera before and after at 1440×900 and check 390×844. Keep evidence outside shipped assets. A green build cannot prove visual fidelity. Record unavailable checks as UNTESTED and keep the stage PARTIAL if acceptance remains uncertain. On a blocker save the cause and what would unblock it. Do not silently advance.
+4. On success set Active to the card's successor and state READY. Replace the checkpoint only. Keep at most three recent results plus permanent commands, key paths and unresolved issues. End with DONE after the last card. Report changes, test outcomes and next action in under 100 words. No extra planning logs, destructive cleanup, push or deployment.
 
-The existing 2D illustrated website may remain as the Quick Portfolio fallback or loading screen. Preserve immediate access to the accessible HTML portfolio. Never substitute SVG illustrations, CSS animations, pre-rendered backgrounds or 2.5D parallax for the primary 3D experience. Check future 3D stages against the live scene.
-
-## Start or resume
-
-1. Read docs/NEXT.md and check working-tree status, including untracked files. Respect existing project instructions and user edits. In an empty folder record that Git is absent. Never reset, stash, delete or replace unrelated work.
-2. Read just the active card in docs/STAGES.md, then the files named in its **Read** line under docs/. Use only relevant sections and source files. Skip old chats, whole repo dumps, full logs and unrelated specs. The stage defines scope. Specifications define behaviour. Later features can wait.
-3. Before edits set the checkpoint to IN_PROGRESS with stage, step, touched paths and next action. Implement one stage per session. If large, split into A for smallest working change, B for integration, C for checks. Checkpoint after each substep and before expensive commands.
-4. Run the narrowest meaningful test. Build after dependency changes and stages 03, 08, 15, 19, 24, 30 and 35. If graphics are available inspect the relevant view. Label unavailable checks UNTESTED. On failure retain the stage, record the reproduction and fix within scope.
-5. Append one line to docs/BUILD-LOG.md with stage, change, test result, gap and next action. Keep docs/NEXT.md under 180 words. Advance only after acceptance, or record a deferred external check and proceed with independent work. Preserve unresolved release blockers. Repeat 23 per eligible project. Stop at 35 unless optional work was requested.
-6. Report stage, result, checks and next action in 80 words or fewer. Never claim a test you did not run. No deployment or remote pushes without explicit authorization.
-
-## Extract a card from the repository root
-
-PowerShell on Windows
-
-```powershell
-$id = ((Select-String -Path docs/NEXT.md -Pattern '^Stage: [0-9]{2}$').Line -split ' ')[1]
-$show = $false
-foreach ($line in Get-Content docs/STAGES.md -Encoding UTF8) {
-    if ($line -match '^#{2,3} ') { $show = $line -match "^### Stage $id " }
-    if ($show) { Write-Output $line }
-}
-```
-
-Bash
-
-```bash
-id=$(awk '/^Stage: / {print $2; exit}' docs/NEXT.md | tr -d '\r')
-awk -v id="$id" '/^## / || /^### / {p=index($0,"### Stage " id " ")==1} p' docs/STAGES.md
-```
-
-## If interrupted
-
-Reconcile the checkpoint against the latest log line, staged and unstaged changes and relevant untracked files. Verify the last completed action before repeating it. If NEXT.md is missing, reconstruct it from these sources. Save the first incomplete action immediately. On a low budget complete one substep only and mark PARTIAL.
-
-## Boundaries
-
-Preserve the existing framework and lockfile. For a fresh app use Vite, strict TypeScript, Three.js, WebGL2, GLSL and semantic HTML/CSS. Keep the 3D entry lazy. One animation loop owns simulation and rendering. Use only original or permitted assets. Keep drafts, credentials and source documents out of the public build. Never edit featured projects. Keep this guide and docs outside the public assets directory.
+## Product rules
+- Original fictional islands. Remove regional branding from user-facing art and copy. Retain Tanmay's identity. R22 governs geography, R14 chart interaction, R18 shared materials, R13 boat, R12 water, individual sheets local compositions. Archive is excluded. Skip the customization workshop and dedicated mobile HUD redesign. Preserve usable touch input. Generated lettering, metrics, locations and props are art direction. Use real content and real text.
+- Keep one shared Project Island gallery for every project. No separate project islands. Portfolio content, navigation and contact stay available without winning, discovery or audio. Preserve the accessible HTML Quick Portfolio, deep links, Back and approved content. No education or achievements sections. Never infer public email, dates or claims from a render.
+- Use the installed engine and conventions. Preserve current Three.js/WebGL and TypeScript architecture where present. One renderer, clock and scene update owner. Avoid unrelated migrations and dependencies. Keep sources, this kit and full-size reference art out of public assets, bundles and deploy output. No reference image as a substitute for scene geometry.
+- Standard checks for every destination — approach by boat, trigger intentionally, operate with keyboard and pointer/touch, exit with Escape or visible return, restore safe berth and controls, repeat twice. Check clipping, held keys, portrait readability and console. Verify links against approved sources. If asset or data is unavailable, mark the gap explicitly.

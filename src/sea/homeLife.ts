@@ -1,14 +1,21 @@
 import {
   BufferGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group,
-  Mesh, MeshStandardMaterial, Vector3,
+  Mesh, MeshDepthMaterial, MeshStandardMaterial, Vector3,
 } from 'three'
 import { Geometry, randomSequence, type Point } from './geometry'
 import type { Boundaries } from './collisions'
 import type { Ground } from './homeVillage'
+import { coastalPalette } from './coastalPalette'
+import { coastWind } from './coastWind'
 
 type Height = (x: number, z: number) => number
-const greens = [0x386f4c, 0x477e4e, 0x60934d, 0x79a251, 0x4d875a, 0x689b59]
+const greens = [0x386f4c, coastalPalette.leafShade, 0x60934d, coastalPalette.leafLight, 0x4d875a, 0x689b59]
 const rope = 0xc39e69
+export const harbourPlants = [
+  [-12.95, 5.9, 1.21, 1], [-12.78,-6.9,.84,0], [-17.62, 3.88, .92, 1],
+  [-19.48, 8.04, .79, 0], [-23.7, 10.06, 1.23, 0], [-24.6, -5.5, .94, 1],
+  [-27.4, 4.0, 1.48, 0], [-31.6, 2.87, 1.4, 0], [-34.05,-3.95,1.8,0],
+] as const
 
 function vegetation(ground: Ground) {
   const trunk = new Geometry()
@@ -21,13 +28,14 @@ function vegetation(ground: Ground) {
     for (const [point, flex] of [[origin, 0], [edge, .46], [ridge, .38],
       [edge, .46], [tip, 1], [ridge, .38]] as const) {
       fronds.push(...point)
-      colors.push(tint.r, tint.g, tint.b)
+      const raised = .89 + .11 * flex
+      colors.push(tint.r * raised, tint.g * raised, tint.b * raised)
       weights.push(weight + flex * .55)
     }
   }
 
   for (const [x, z, h, leanX, leanZ] of [
-    [-13.2, 4.83, 6.03, 1.19, .78], [-15.1, 6.7, 4.75, -.48, .58],
+    [-14.1, 11.01, 6.03, 1.19, .78], [-19.88, 3.32, 5.75, -.48, -.58],
     [-15.0, -8.12, 7.36, 1.86, -.22], [-16.82, -9.45, 5.26, -.58, -.73],
     [-26.7, 9.52, 5.68, -.84, .41], [-30.3, -4.1, 6.2, -.27, -.89],
   ]) {
@@ -80,9 +88,9 @@ function vegetation(ground: Ground) {
   foliage.setAttribute('flex', new Float32BufferAttribute(weights, 1))
   foliage.computeVertexNormals()
   const material = new MeshStandardMaterial({
-    vertexColors: true, side: DoubleSide, roughness: .87, flatShading: true,
+    vertexColors: true, side: DoubleSide, roughness: .73, flatShading: true,
   })
-  material.onBeforeCompile = shader => {
+  const bendFronds: MeshStandardMaterial['onBeforeCompile'] = shader => {
     shader.uniforms.harbourWind = wind
     shader.vertexShader = shader.vertexShader.replace('#include <common>',
       '#include <common>\nattribute float flex;\nuniform float harbourWind;')
@@ -90,22 +98,21 @@ function vegetation(ground: Ground) {
       #include <begin_vertex>
       float gust = sin(harbourWind * 1.18 + position.x * .53 + position.z * .29);
       float flutter = sin(harbourWind * 2.1 + position.z * 2.4);
-      transformed.x += flex * flex * gust * .066;
+      transformed.x += flex * flex * gust * .076 * ${coastWind.x};
       transformed.y += flex * (.057 * gust + .027 * flutter);
-      transformed.z += flex * .043 * gust;
+      transformed.z += flex * .076 * gust * ${coastWind.z};
     `)
   }
+  material.onBeforeCompile = bendFronds
   const crowns = new Mesh(foliage, material)
+  crowns.customDepthMaterial = new MeshDepthMaterial({ side: DoubleSide })
+  crowns.customDepthMaterial.onBeforeCompile = bendFronds
   crowns.name = 'Wind in the coconut crowns'
   crowns.castShadow = true
   crowns.receiveShadow = true
 
   const scrub = new Geometry()
-  for (const [x, z, spread, flowers] of [
-    [-12.95, 5.9, 1.21, 1], [-12.78,-6.9,.84,0], [-17.62, 3.88, .92, 1],
-    [-19.48, 8.04, .79, 0], [-23.7, 10.06, 1.23, 0], [-24.6, -5.5, .94, 1],
-    [-27.4, 4.0, 1.48, 0], [-31.6, 2.87, 1.4, 0], [-34.05,-3.95,1.8,0],
-  ]) {
+  for (const [x, z, spread, flowers] of harbourPlants) {
     for (let i = 0; i < 9; i++) {
       const a = i * 2.4
       const px = x + Math.cos(a) * random() * spread
@@ -131,7 +138,7 @@ function vegetation(ground: Ground) {
     }
   }
   // Terracotta water pot and a planted earthen vessel at the porch step.
-  for (const [x, z, scale, planted] of [[-12.14,-5.2,1.2,0],[-11.94,.96,.75,1]]) {
+  for (const [x, z, scale, planted] of [[-12.14,-5.2,1.2,0],[-11.74,3.25,.94,1]]) {
     const y = Math.max(ground(x, z), 2.36)
     scrub.rock([x,y+.22*scale,z],[.24*scale,.29*scale,.24*scale],0xad644c)
     scrub.post([x,y+.35*scale,z],[x,y+.47*scale,z],.126*scale,0x824738)
@@ -174,8 +181,10 @@ function mooringFlag(ground: Ground) {
     for (let i = 0; i <= segments; i++) {
       const u = i / segments
       const billow = u * (.058 * Math.sin(time * 3.1 - 5 * u) + .026 * Math.sin(time * 4.6 - 12 * u))
-      p.setXYZ(i*2,u*.73,-u*.10+billow,u*.14+billow)
-      p.setXYZ(i*2+1,u*.73,-.45+u*.197+billow,u*.14+billow)
+      const x=u*.75*coastWind.x-billow*coastWind.z
+      const z=u*.75*coastWind.z+billow*coastWind.x
+      p.setXYZ(i*2,x,-u*.10+billow,z)
+      p.setXYZ(i*2+1,x,-.45+u*.197+billow,z)
     }
     p.needsUpdate = true
     geometry.computeVertexNormals()
@@ -207,7 +216,7 @@ function hangingNet() {
   return net
 }
 
-export function fishingSkiff(bounds: Boundaries, x = -7.53, z = 3.32, cleatHeight = 1.1) {
+export function fishingSkiff(bounds: Boundaries, x = -7.53, z = 3.32, cleatHeight = 1.1, halfTurn = false) {
   const craft = new Geometry()
   // Narrow painted plank-built hull. The skiff sits in the pocket behind
   // the jetty, away from the approach and the launch berth.
@@ -241,10 +250,11 @@ export function fishingSkiff(bounds: Boundaries, x = -7.53, z = 3.32, cleatHeigh
     craft.post([.51,.09,z],[.54,-.06,z],.053,0x494b41)
   }
   craft.box([.14,.16,.99],[.21,.15,.24],0x935a43)
-  const boat = craft.build('Moored Konkan fishing skiff', true, .74)
+  const boat = craft.build('Moored fishing skiff', true, .74)
   boat.position.set(x,0,z)
   boat.rotation.order = 'YXZ'
-  boat.rotation.y = -.083
+  const sign = halfTurn ? -1 : 1
+  boat.rotation.y = -.083 + (halfTurn ? Math.PI : 0)
   const hullEdge = sections.map(([left]) => left[3])
     .concat(sections.map(([,right]) => right[3]).reverse())
   bounds.outline(hullEdge.map(([side, , along]) => {
@@ -258,7 +268,7 @@ export function fishingSkiff(bounds: Boundaries, x = -7.53, z = 3.32, cleatHeigh
   const bow = new Mesh(cable, hemp), aft = new Mesh(cable, hemp)
   lines.add(bow,aft)
   const up = new Vector3(0,1,0), a = new Vector3(), span = new Vector3()
-  const cleats = [new Vector3(x+1.08,cleatHeight,z-1.41), new Vector3(x+1.08,cleatHeight+.01,z+2.41)]
+  const cleats = [new Vector3(x+sign*1.08,cleatHeight,z-sign*1.41), new Vector3(x+sign*1.08,cleatHeight+.01,z+sign*2.41)]
   function tether(mesh: Mesh, end: Vector3, z: number) {
     a.set(.21,.195,z).applyEuler(boat.rotation).add(boat.position)
     span.subVectors(end,a)
@@ -272,8 +282,8 @@ export function fishingSkiff(bounds: Boundaries, x = -7.53, z = 3.32, cleatHeigh
     if(reduced)swell=0
     const wave = reduced ? 0 : height(x,z)
     boat.position.y = wave - .011
-    boat.rotation.x = reduced ? 0 : .74 * Math.atan((height(x,z-1.1)-height(x,z+1.1))/2.2)
-    boat.rotation.z = reduced ? 0 : .66 * Math.atan((height(x+.43,z)-height(x-.43,z))/.86)+swell*.55*Math.sin(time*6.9)
+    boat.rotation.x = reduced ? 0 : sign * .74 * Math.atan((height(x,z-1.1)-height(x,z+1.1))/2.2)
+    boat.rotation.z = reduced ? 0 : sign * .66 * Math.atan((height(x+.43,z)-height(x-.43,z))/.86)+swell*.55*Math.sin(time*6.9)
     tether(bow,cleats[0],-1.25)
     tether(aft,cleats[1],1.14)
   }

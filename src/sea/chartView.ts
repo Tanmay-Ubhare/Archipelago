@@ -1,5 +1,7 @@
+import { relief } from './relief'
+import type { WebGLRenderer } from 'three'
 import '../chart.css'
-import { available, frame, range, project, seascape } from './chart'
+import { available, frame, range, project } from './chart'
 import { destinations, type Destination } from './world'
 import type { Pose } from './simulation'
 import type { DockNavigation } from '../navigation'
@@ -37,18 +39,19 @@ export function bindChart(canvas: HTMLCanvasElement, signal: AbortSignal, naviga
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${symbols[d.id][0]}"/></svg>${d.name}</button>`
   }
   dialog.innerHTML = `
-    <div class="chart-head"><h2 id="chart-name">Konkan coast</h2><button id="chart-close" autofocus>Close ×</button></div>
+    <div class="chart-head"><h2 id="chart-name">The Archipelago</h2><button id="chart-close" autofocus>Close ×</button></div>
     <div class="chart-layout">
       <div class="plot" style="aspect-ratio:${frame.width}/${frame.height}">
-        ${seascape()}${docks.map(d => label(d,true)).join('')}
+        ${docks.map(d => label(d,true)).join('')}
         <svg class="waters player" viewBox="${frame.x} ${frame.z} ${frame.width} ${frame.height}" aria-hidden="true"></svg>
+        <div class="windrose" aria-hidden="true">N<br>✦</div>
         <output id="heading"></output>
       </div>
       <div role="group" aria-label="Destinations">
-        <div class="chart-head"><strong class="label">Harbours</strong><button id="chart-reset">Reset view</button></div>
+        <div class="chart-head"><strong class="label">Harbours</strong><button id="zoom-out" aria-label="Zoom out">−</button><button id="zoom-in" aria-label="Zoom in">+</button><button id="chart-reset">Reset view</button></div>
         <div class="port-list">${docks.map(d => label(d,false)).join('')}</div>
         <div aria-live="polite" id="destination"></div>
-        <div id="passage" hidden><button id="waypoint">Set destination</button><button id="travel">Travel here</button></div>
+        <div id="passage" hidden><button id="waypoint">Plot Course</button><button id="travel">Travel here</button></div>
         <p id="passage-status" role="status"></p>
       </div>
     </div>`
@@ -62,8 +65,27 @@ export function bindChart(canvas: HTMLCanvasElement, signal: AbortSignal, naviga
   host.append(dialog, guide, arrival)
   const find = (id: string) => dialog.querySelector<HTMLElement>('#'+id)!
   const travelButton = dialog.querySelector<HTMLButtonElement>('#travel')!
-  const vessel = dialog.querySelector<SVGGElement>('#vessel')!
-  dialog.querySelector('.player')!.append(vessel)
+  const plot=dialog.querySelector<HTMLElement>('.plot')!
+  const overlay=dialog.querySelector<SVGSVGElement>('.player')!
+  const visited=new Set<string>(['home'])
+  try { for(const id of sessionStorage.getItem('harbours')?.split(',')??[])if(available(id))visited.add(id) } catch {}
+  let zoom=1
+  let dirty=true
+  const invalidate=()=>{dirty=true}
+  dialog.addEventListener('scroll',invalidate,{signal})
+  window.addEventListener('resize',invalidate,{signal})
+  let draw:ReturnType<typeof relief>|undefined
+  function magnify(value:number){
+    dirty=true
+    zoom=Math.min(1.75,Math.max(1,value))
+    overlay.style.transform='scale('+zoom+')'
+    for(const item of ports){
+      if(!item.classList.contains('port-pin'))continue
+      const at=project(available(item.dataset.port!)!.marker)
+      item.style.left=(50+(at.left-50)*zoom)+'%'
+      item.style.top=(50+(at.top-50)*zoom)+'%'
+    }
+  }
   const ports = [...dialog.querySelectorAll<HTMLButtonElement>('[data-port]')]
   const actions = dialog.querySelectorAll<HTMLButtonElement>('button:not(#chart-close)')
   let selected: Destination | undefined
@@ -80,11 +102,16 @@ export function bindChart(canvas: HTMLCanvasElement, signal: AbortSignal, naviga
     onMode()
   }
   function select(d?: Destination) {
+    dirty=true
     selected = d
     mode(d ? 'destination-selected' : 'chart')
     for (const item of ports) item.setAttribute('aria-pressed',String(item.dataset.port === d?.id))
     find('passage').hidden = !d
-    find('passage-status').textContent = ''
+    travelButton.hidden=!d || !visited.has(d.id)
+    const preview=d?planPassage(pose,d.id,bounds):[]
+    overlay.innerHTML=preview.length?'<polyline class="course" points="'+[pose,...preview].map(p=>p.x+','+p.z).join(' ')+'"/>':''
+    find('passage-status').textContent = d && !preview.length?'No clear route. Move into open water.':
+      d && !visited.has(d.id)?'Dock here to unlock return travel.':''
     find('travel').textContent = 'Travel here'
     find('destination').innerHTML = d && d.id !== 'secret'
       ? `<strong>${d.name} · ${Math.round(range(pose,d))} m</strong><br>${symbols[d.id][1]}`
@@ -105,7 +132,7 @@ export function bindChart(canvas: HTMLCanvasElement, signal: AbortSignal, naviga
     if (value) find('chart-close').focus()
   }
   async function depart() {
-    if (!selected || travelButton.disabled || !dialog.open) return
+    if (!selected || !visited.has(selected.id) || travelButton.disabled || !dialog.open) return
     const token = ++generation
     busy(true)
     mode('travelling')
@@ -132,14 +159,16 @@ export function bindChart(canvas: HTMLCanvasElement, signal: AbortSignal, naviga
     }
   }
   for (const item of ports) item.onclick = () => select(available(item.dataset.port!))
-  find('chart-reset').onclick = () => select()
+  find('chart-reset').onclick = () => {magnify(1);select()}
+  find('zoom-in').onclick=()=>magnify(zoom+.25)
+  find('zoom-out').onclick=()=>magnify(zoom-.25)
   find('chart-close').onclick = close
   find('travel').onclick = depart
   find('waypoint').onclick = () => {
     if(!selected)return
     const planned = planPassage(pose,selected.id,bounds)
     if(!planned.length) {
-      find('passage-status').textContent = 'Move into open water to join the marked route, or choose Travel here.'
+      find('passage-status').textContent = 'Move into open water to join the marked route.'
       return
     }
     waypoint = selected
@@ -162,25 +191,39 @@ export function bindChart(canvas: HTMLCanvasElement, signal: AbortSignal, naviga
     for (const node of [button,dialog,guide,arrival]) node.remove()
   }, {once:true})
   return {
+    render(renderer:WebGLRenderer){
+      if(!dirty)return
+      dirty=false
+      draw??=relief(signal)
+      draw(renderer,plot,pose,selected?.id,zoom)
+    },
+    visit(id:string){
+      if(visited.has(id))return
+      visited.add(id)
+      try { sessionStorage.setItem('harbours',[...visited].join(',')) } catch {}
+    },
     present(open: boolean, current: Pose) {
-      if (open === dialog.open) return
       if (open) {
+        if (dialog.open) return
         arrival.textContent = ''
         restore = document.activeElement === button ? button : canvas
         pose = current
         const deg = pose.yaw * 180 / Math.PI
-        vessel.setAttribute('transform',`translate(${pose.x} ${pose.z}) rotate(${deg})`)
+        magnify(1)
         find('heading').textContent = 'Heading ' + String((Math.round(deg)%360+360)%360).padStart(3,'0') + '°'
         busy(false)
         select(waypoint)
         dialog.showModal()
         dialog.scrollTop = 0
       } else {
+        // The browser can dismiss the native dialog before history sync.
+        // Finish chart cleanup even if the dialog is already closed.
+        if (!dialog.open && !host.dataset.chart) return
         generation++
         if (host.dataset.chart === 'arrival' && !reduced.matches)
           canvas.animate([{opacity:0},{opacity:1}], {duration:420,easing:'ease-out'})
         delete host.dataset.chart
-        dialog.close()
+        if (dialog.open) dialog.close()
         if (arrival.textContent || waypoint) canvas.focus({preventScroll:true})
         else restore.focus({preventScroll:true})
       }

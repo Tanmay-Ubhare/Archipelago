@@ -1,0 +1,16 @@
+C03  |  Waterfall cave and compass
+
+OPEN ONLY THESE IMAGES
+archipelago-kit/refs/08-waterfall-cave.png
+
+IMPLEMENT
+1. Place the recess behind the right edge of the fall. Remove invisible wall collision over the opening. Allow at least three hull widths and test camera height. Leave turning space inside and a visible way back.
+
+2. Scroll two vertical textures on the falls, foam at base and pool nearby mist. Hide spray beyond entrance. Fade ambient light, exposure and cave sound by distance. Keep crystal cue tiny outside, amber lamp and compass readable inside.
+
+3. Approach landing, activate compass and animate lid. Set a versioned discovery flag only after deliberate interaction. Reveal chart pin and guide toward an undiscovered destination. Use existing boat compass mount. Fall back to session state if storage fails.
+
+ACCEPTANCE
+Enter, reverse, leave, recover and re-enter. Restore light and sound even on interrupted transition. Discovery occurs once and is optional.
+
+Apply AGENTS.md checks. If passed update checkpoint to C04. Otherwise keep C03 active and record exact remaining step. Stop here.

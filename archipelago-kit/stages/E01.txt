@@ -1,0 +1,15 @@
+E01  |  Accessibility and content review
+
+OPEN ONLY THESE IMAGES
+archipelago-kit/refs/02-project-island.png
+archipelago-kit/refs/14-physical-chart.png
+
+IMPLEMENT
+1. Walk through HTML and 3D routes with keyboard only, existing touch and pointer. Verify semantic actions, focus return, dismiss paths, readable labels, portrait safe areas, reduced motion, independent mute and recovery. Do not introduce a permanent HUD.
+
+2. Audit real project screenshots, PR links, employment facts, public résumé, email, attribution and external destinations. Exclude private source files and unapproved data. Search visible strings and metadata for superseded branding.
+
+ACCEPTANCE
+Reach work and contact without WebGL. Test direct case URL after refresh, browser Back and loss of graphics. Record any content waiting on owner verification.
+
+Apply AGENTS.md checks. If passed update checkpoint to E02. Otherwise keep E01 active and record exact remaining step. Stop here.

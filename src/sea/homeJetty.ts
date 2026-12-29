@@ -1,14 +1,18 @@
+import { landing } from './landing'
 import { Geometry, randomSequence, type Point } from './geometry'
 import { channel } from './world'
+import { homeModule } from './homeModules'
+import { coastalPalette } from './coastalPalette'
 
 const timber = 0x694633
 const endgrain = 0xaf8057
 const rope = 0xbb9d68
 const iron = 0x424845
 const rust = 0x75543f
-const wood = [0xa17450, 0xa67b52, 0x946544, 0xa57049, 0x866144, 0xb08058, 0x987050]
+const wood = [0xa17450, 0xa67b52, 0x946544, 0xa57049, coastalPalette.timber, 0xb08058, 0x987050]
 const masonry = [0x9e5b43, 0x96553f, 0xad664c, 0xa15f4a, 0xb47356]
 const deck = .96
+export { deck as jettyDeck }
 
 function ropeRun(mesh: Geometry, a: Point, b: Point, sag: number, thickness: number) {
   let last = a
@@ -117,8 +121,11 @@ export function addHomeJetty(mesh: Geometry) {
     const z = -length / 2 + (i + .5) * spacing
     const inset = random() * .10
     const h = .151 + random() * .018
+    const gap = .012 + random() * .012
+    const shade = wood[Math.floor(random() * wood.length)]
+    if (i >= 35) continue
     mesh.beveledBox([middle + inset / 2, deck - h / 2, z],
-      [width - inset, h, spacing - .012 - random() * .012], wood[Math.floor(random() * wood.length)])
+      [width - inset, h, spacing - gap], shade)
     for (const x of [inner, outer]) {
       mesh.box([x, deck + .001, z - .022], [.025, .006, .025], 0x655145)
     }
@@ -127,13 +134,15 @@ export function addHomeJetty(mesh: Geometry) {
       mesh.box([x, deck + .0008, z + .041], [.17 + .52 * random(), .003, .014], 0xa07e5f)
     }
   }
+  mesh.beveledBox([middle,.771,length/2-1],[width-.19,.064,1.93],timber)
   for (const x of [inner, outer]) {
     mesh.beveledBox([x, .67, 0], [.25, .26, length], timber)
     for (let i = 0; i < 7; i++) {
       const z = (i - 3) * 1.91
       const cap = i % 3 === 0 ? 1.41 : 1.26
       mesh.post([x, -2.35, z], [x, cap, z], .169, timber)
-      mesh.post([x, cap, z], [x, cap + .024, z], .161, endgrain)
+      const tip=i===6
+      mesh.post([x, cap, z], [x, cap + (tip?.045:.024), z], .161, tip?0xb89053:endgrain)
       mesh.post([x, -.35, z], [x, .19, z], .176, 0x5e4938)
       if (i % 2 === 0 || x === inner) {
         for (let wrap = 0; wrap < 3; wrap++) {
@@ -198,6 +207,15 @@ export function addHomeJetty(mesh: Geometry) {
     mesh.beveledBox([-11.23, 2.78, z], [.13, .72, .13], wood[4])
   }
   for (const y of [2.67, 2.96]) mesh.beveledBox([-11.23, y, -2.96], [.095, .15, 3], wood[2])
+  landing(mesh)
   fishingGear(mesh)
+}
+
+export function homeDockCorner() {
+  const {edge,width,length}=channel.jetty
+  const span=length/6
+  return homeModule('planks',[{
+    at:[edge-width/2,deck-.157,length/2-span/2], size:[span-.014,.157,width-.045], yaw:Math.PI/2,
+  }])
 }
 

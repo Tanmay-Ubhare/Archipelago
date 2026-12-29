@@ -51,7 +51,14 @@ export function bindDockUI(canvas: HTMLCanvasElement, voyage: Voyage, zones: Doc
   }
 
   function interact() {
-    if (visible && mode === 'exploring' && offered && offered === zones.current) navigation.enter(offered.id)
+    if (!visible || requested || mode !== 'exploring' || !offered || offered !== zones.current) return
+    if (Math.abs(voyage.speed) > 5.8) {
+      clearTimeout(timer)
+      status.textContent = 'Slow down before docking.'
+      timer = window.setTimeout(() => { status.textContent = '' }, 3500)
+      return
+    }
+    navigation.enter(offered.id)
   }
 
   function showReader() {
@@ -79,6 +86,7 @@ export function bindDockUI(canvas: HTMLCanvasElement, voyage: Voyage, zones: Doc
       status.textContent = ''
       cancel.hidden = mode !== 'docking'
       if (mode === 'docking') {
+        for(const page of pages) page.inert=page.dataset.page!=='about'
         offer()
         canvas.focus({ preventScroll: true })
         status.textContent = 'Approaching ' + docking.destination!.name

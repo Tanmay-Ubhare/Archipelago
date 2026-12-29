@@ -1,12 +1,16 @@
-import { BufferGeometry, Float32BufferAttribute, InstancedMesh, Mesh, Raycaster, Vector3, type Group } from 'three'
+import { BufferGeometry, Float32BufferAttribute, Group, InstancedMesh, LOD, Mesh, Raycaster, Vector3 } from 'three'
 import { Geometry, randomSequence, type Point } from './geometry'
 import { channel } from './world'
+import { homeModule, type Placement } from './homeModules'
+import { shadeHomeDetail } from './homeShading'
+import { coastalPalette } from './coastalPalette'
 
 const timber = 0x654633
 const oldWood = 0x946543
 const plaster = 0xffe4ba
 const wallStone = [0x9d5943, 0x8c4c39, 0xa96147, 0xaa6a50, 0x925540]
-const terracotta = [0xa75943, 0xb75e45, 0xbe674d, 0xc87254, 0xb56247, 0xca785a]
+const terracotta = [0xa75943, coastalPalette.tile, 0xbe674d, 0xc87254, 0xb56247, 0xca785a]
+const seaGreenRoof = [0x245c5a,0x2b6966,0x397773,0x427c75,0x316663,0x508881]
 const enamel = 0x467064
 const dark = 0x324e4b
 
@@ -50,14 +54,14 @@ function fixture(mesh: Geometry, origin: Point, yaw: number) {
 type Fixture = ReturnType<typeof fixture>
 
 function gable(walls: Fixture, tiles: Fixture, depth: number, span: number, eave: number,
-    rise: number, random: () => number, hip = 0) {
+    rise: number, random: () => number, hip = 0, palette = terracotta) {
   const half = span / 2
   const pitch = Math.atan(rise / half)
   const slope = Math.hypot(half, rise)
   const rows = Math.ceil(slope / .54)
   for (const side of [-1, 1]) {
     const front = depth / 2, ridge = front - hip
-    tiles.face(terracotta[0], [-front, eave, side * half], [front, eave, side * half],
+    tiles.face(palette[0], [-front, eave, side * half], [front, eave, side * half],
       [ridge, eave + rise, 0], [-ridge, eave + rise, 0])
     walls.box([0, eave - .018, side * half], [depth, .18, .13], timber)
     for (let j = 0; j < rows; j++) {
@@ -69,7 +73,7 @@ function gable(walls: Fixture, tiles: Fixture, depth: number, span: number, eave
         const x = -xMax + (i + .5) * width
         const y = eave + rise * (1 - t)
         const z = side * half * t
-        const tint = terracotta[Math.floor(random() * terracotta.length)]
+        const tint = palette[Math.floor(random() * palette.length)]
         tiles.box([x, y + .05, z], [width * .98, .116, slope / rows + .063], tint, side * pitch)
       }
     }
@@ -81,12 +85,12 @@ function gable(walls: Fixture, tiles: Fixture, depth: number, span: number, eave
   }
   if (hip) for (const g of [-1, 1]) {
     const end = g * depth / 2, apex = g * (depth / 2 - hip)
-    tiles.face(terracotta[2], [end, eave, -half], [end, eave, half], [apex, eave + rise, 0])
+    tiles.face(palette[2], [end, eave, -half], [end, eave, half], [apex, eave + rise, 0])
     for (let i = 0; i < rows; i++) {
       const t = (i + .44) / rows
       const strip = span * t
       tiles.box([apex + g * hip * t, eave + rise * (1 - t) + .045, 0],
-        [Math.hypot(rise, hip) / rows + .035, .095, strip], terracotta[i % terracotta.length], 0,
+        [Math.hypot(rise, hip) / rows + .035, .095, strip], palette[i % palette.length], 0,
         -g * Math.atan2(rise, hip))
     }
   }
@@ -95,7 +99,7 @@ function gable(walls: Fixture, tiles: Fixture, depth: number, span: number, eave
   for (let i = 0; i < sections; i++) {
     const x = -depth / 2 + hip + i * cap
     const y = eave + rise + .055
-    tiles.post([x - .022, y, 0], [x + cap, y, 0], .137, terracotta[(i + 3) % terracotta.length])
+    tiles.post([x - .022, y, 0], [x + cap, y, 0], .137, palette[(i + 3) % palette.length])
   }
 }
 
@@ -217,31 +221,89 @@ function tileGeometry() {
   return tile
 }
 
+function tileBay(placements: Placement[], from: Point, span: number, run: number, rise: number, yaw: number) {
+  const pitch = Math.atan2(rise,run), slope = Math.hypot(run,rise)
+  const rows=Math.ceil(slope/.54), columns=Math.ceil(span/.43)
+  const step=slope/rows, width=span/columns
+  for(let row=0;row<rows;row++){
+    const v=(row+.40)*step
+    for(let column=0;column<columns;column++){
+      const u=(column+.5)*width-span/2
+      const high=(column+row)%2===0
+      const index=(column*7+row*11)%terracotta.length
+      placements.push({
+        at:at(from,yaw,[u,-v*Math.sin(pitch)+(high?.031:.018),v*Math.cos(pitch)]),
+        size:[width*(high?1.02:1.12),high?.19:.118,step+.121],
+        yaw,pitch,tint:terracotta[index],
+      })
+    }
+  }
+}
+
 function boathouse(stone: Geometry, wood: Geometry, roof: Geometry, random: () => number) {
   const { x, z } = channel.jetty.boathouse
   const origin: Point = [x, 2.475, z]
   const wall = fixture(stone, origin, 0), trim = fixture(wood, origin, 0), tiles = fixture(roof, origin, 0)
   footing(wall, 6.6, 8.8, -2.03)
   // The front is panelled between structural posts. The porch has its own lean-to.
-  wall.box([-.08, 1.48, 0], [5.64, 2.96, 6.96], plaster)
+  wall.box([-.24, 1.48, 0], [5.28, 2.96, 6.96], 0xf4d9ad)
+  for(const side of [-1,1]){
+    wall.box([2.54,1.48,side*3.40],[.32,2.96,.16],plaster)
+    wall.box([-.1,.44,side*3.49],[5.62,.87,.12],0x48726c)
+  }
   wall.box([-.13, 2.94, 0], [5.74, .18, 7.05], 0xead0a7)
-  door(trim, 2.745, .82, 2.17, 2.30, 0x487166)
-  shutters(trim, 2.748, 1.46, -1.73, 1.07, 1.13)
   for (const zz of [-3.39, -.56, 2.24, 3.39]) {
-    trim.box([2.81, 1.53, zz], [.23, 3.13, .19], timber)
+    trim.box([2.71, 1.53, zz], [.15, 3.13, .19], timber)
   }
   for (const side of [-1, 1]) {
     const flank = fixture(wood, [x, origin[1], z + side * 3.51], -side * Math.PI / 2)
     shutters(flank, 0, 1.45, -.98, 1.32, 1.18)
     shutters(flank, 0, 1.45, 1.22, .96, 1.01)
-    const end = 2.81 * side
-    wall.face(plaster, [end, 2.97, -3.5], [end, 2.97, 3.5], [end, 4.73, 0])
-    trim.post([end, 3.02, -3.41], [end, 4.78, 0], .09, timber)
-    trim.post([end, 3.02, 3.41], [end, 4.78, 0], .09, timber)
-    trim.box([end, 3.0, 0], [.166, .23, 7.25], timber)
-    trim.box([end, 3.84, 0], [.155, 1.54, .17], timber)
+    trim.box([2.81 * side, 3.0, 0], [.166, .23, 7.25], timber)
   }
-  gable(trim, tiles, 7.92, 8.68, 2.93, 2.14, random)
+  const roofTiles: Placement[] = []
+  const halfDepth=3.91, halfSpan=4.28, eave=3.09, rise=1.72
+  for(const side of [-1,1]){
+    const foot=side*halfSpan
+    tiles.face(coastalPalette.tile,[-halfDepth,eave,foot],[halfDepth,eave,foot],
+      [halfDepth,eave+rise,0],[-halfDepth,eave+rise,0])
+    trim.box([0,eave-.095,foot],[halfDepth*2,.16,.18],timber)
+    for(let u=-3.4;u<=3.5;u+=.58) {
+      trim.post([u,eave-.11,foot],[u,eave+.18,side*(halfSpan-.74)],.054,timber)
+    }
+    tileBay(roofTiles,[0,eave+rise,0],halfDepth*2,halfSpan,rise,side<0?Math.PI:0)
+  }
+  for(const end of [-1,1]){
+    const x=end*2.74
+    wall.face(plaster,[x,eave,-3.48],[x,eave,3.48],[x,eave+rise-.18,0])
+    for(const side of [-1,1]){
+      trim.post([end*halfDepth,eave-.045,side*(halfSpan+.08)],
+        [end*halfDepth,eave+rise+.018,0],.095,timber)
+      trim.post([x+end*.04,eave+.09,0],[x+end*.04,eave+.75,side*1.58],.083,oldWood)
+    }
+    trim.post([x+end*.04,eave+.09,0],[x+end*.04,eave+rise-.14,0],.091,timber)
+  }
+  for(let x=-3.88,i=0;x<3.9;x+=.405,i++){
+    tiles.post([x-.017,eave+rise+.035,0],[Math.min(x+.42,3.98),eave+rise+.035,0],.133,terracotta[i%terracotta.length])
+  }
+  // An elevated watch room gives the boathouse an asymmetric harbour silhouette.
+  const towerOrigin:Point=[x-1.16,origin[1],z-1.12]
+  const tower=fixture(stone,towerOrigin,0), towerWood=fixture(wood,towerOrigin,0)
+  const towerRoof=fixture(roof,towerOrigin,0)
+  tower.box([0,4.99,0],[2.34,2.75,2.18],0xe7bd8a)
+  tower.box([0,4.96,0],[2.53,.24,2.38],0x90583a)
+  tower.box([0,6.31,0],[2.54,.23,2.45],0xf3dcad)
+  shutters(towerWood,1.19,5.52,0,1.17,.92)
+  for (const direction of [-1,1]) {
+    const side=fixture(wood,[towerOrigin[0],towerOrigin[1],towerOrigin[2]+direction*1.1],-direction*Math.PI/2)
+    shutters(side,0,5.52,0,.96,.92)
+  }
+  for (const u of [-1.15,1.15]) for(const v of [-1.09,1.09])
+    towerWood.box([u,5.56,v],[.14,1.49,.14],0x9a643d)
+  gable(towerWood,towerRoof,3.08,2.92,6.39,1.04,random,1.2,seaGreenRoof)
+  towerWood.post([-.39,7.44,0],[-.39,8.19,0],.051,0x6c5945)
+  towerWood.post([-.39,8.13,-.51],[-.39,8.13,.54],.036,0xcd9953)
+  towerWood.face(0xd19449,[-.39,8.13,.645],[-.39,8.29,.31],[-.39,7.98,.31])
   // Veranda bears on the existing laterite landing. The name is above the
   // entrance on its outer fascia where the main gable cannot occlude it.
   const porchZ = .43
@@ -249,20 +311,19 @@ function boathouse(stone: Geometry, wood: Geometry, roof: Geometry, random: () =
   wall.box([3.86, -.225, porchZ], [.38, .18, 5.45], 0xaf7354)
   trim.box([4.51, 2.81, porchZ], [.19, .26, 5.76], timber)
   for (const zz of [-2.19, -.75, 2.93]) {
-    trim.box([3.93, 1.38, zz], [.177, 2.77, .184], timber)
     wall.box([3.93, .05, zz], [.271, .236, .28], 0xa76249)
     trim.post([3.93, 2.28, zz], [4.49, 2.79, zz], .069, oldWood)
     trim.post([3.93, 2.36, zz], [3.93, 2.78, zz + .38], .067, oldWood)
   }
-  for (let row = 0; row < 4; row++) {
-    for (let j = 0; j < 14; j++) {
-      tiles.box([2.77 + (row + .5) * .48, 3.19 - row * .095, porchZ + (j - 6.5) * .426],
-        [.527, .125, .42], terracotta[(row * 3 + j) % terracotta.length], 0, -.20)
-    }
-  }
+  // Porch roof is aligned to a half-metre span/depth grid at the join.
+  const porchSpan=6, porchRun=2, porchRise=.4
+  tiles.face(coastalPalette.tile,[2.65,3.21,porchZ-porchSpan/2],[2.65,3.21,porchZ+porchSpan/2],
+    [2.65+porchRun,3.21-porchRise,porchZ+porchSpan/2],[2.65+porchRun,3.21-porchRise,porchZ-porchSpan/2])
+  tileBay(roofTiles,[2.65,3.21,porchZ],porchSpan,porchRun,porchRise,Math.PI/2)
   nameboard(trim)
   lantern(trim, 3.03, 1.91, -.55)
   lantern(trim, 3.03, 1.86, 2.22)
+  return roofTiles
 }
 
 function structures(stone: Geometry, wood: Geometry, roof: Geometry, ground: Ground, random: () => number) {
@@ -320,7 +381,7 @@ function structures(stone: Geometry, wood: Geometry, roof: Geometry, ground: Gro
   // A small rest shelter at the top of the footpath and an open boat shed
   // at the back of the bay. Their eaves and open sides distinguish them.
   for (const { x, z, yaw, w, d, h, roofRise } of [
-    { x:-17.8, z:6.28, yaw:.37, w:2.79, d:2.54, h:1.92, roofRise:.59 },
+    { x:-15.05, z:-5.1, yaw:0, w:5.2, d:5.1, h:2.53, roofRise:1.15 },
     { x:-21.1, z:12.25, yaw:-.12, w:3.01, d:3.64, h:2.37, roofRise:1.11 },
   ]) {
     const floor = ground(x, z) + .2
@@ -334,7 +395,7 @@ function structures(stone: Geometry, wood: Geometry, roof: Geometry, ground: Gro
     trim.box([0, h - .02, w * .42], [d, .18, .16], timber)
     trim.box([0, h - .02, -w * .42], [d, .18, .16], timber)
     gable(trim, tiles, d + .57, w + .63, h, roofRise, random, roofRise < .8 ? .47 : 0)
-    if (h > 2) {
+    if (h > 2 && z>0) {
       for (let i = 0; i < 7; i++) {
         trim.box([-d / 2 + .12, h * .42, -w / 2 + (i + .5) * w / 7], [.091,h*.83,w/7-.019], oldWood)
       }
@@ -355,11 +416,28 @@ export function addHomeVillage(shore: Group) {
   const ground = groundSampler(shore)
   const random = randomSequence(8172026)
   const masonry = new Geometry(), timber = new Geometry(), roof = new Geometry()
-  boathouse(masonry, timber, roof, random)
+  const tiles = boathouse(masonry, timber, roof, random)
+  const { x, z } = channel.jetty.boathouse
+  const facade = homeModule('plasterBay',[{at:[x+2.745,2.475,z],size:[1,1,1]}])
+  const shutters = homeModule('shutterBay',[{at:[x+2.745,2.475+.92,z-1.73],size:[1,1,1]}])
+  const rear = homeModule('wall',[{at:[x-2.91,2.475,z],size:[.11,2.95,3.5],yaw:Math.PI}])
+  const columns = homeModule('pillarWood', [-2.19,-.75,2.93].map(offset=>({
+    at:[x+3.93,2.475,z+offset], size:[.184,2.77,.184],
+  })))
+  const beds: Placement[] = []
+  for (const [u,v,width,yaw] of [[-14.34,-6.82,1.16,-.15],[-13.83,-6.46,.85,.72],[-17.94,1.08,1.05,1.12]]) {
+    const height = ground(u,v)
+    if (height > 1.5) beds.push({ at:[u,height-.085,v],size:[.48,.64,width],yaw })
+  }
   structures(masonry, timber, roof, ground, random)
+  const roofDetail = new LOD()
+  roofDetail.name = 'Boathouse roof distance detail'
+  roofDetail.position.set(x,2.475,z)
+  roofDetail.addLevel(shadeHomeDetail(homeModule('barrelTile',tiles)),0)
+  roofDetail.addLevel(new Group(),42,.14)
   // Narrow earth paths climb past the shelter and fork uphill toward the cottages.
   for (const path of [
-    [[-15.8,2.4],[-17.8,3.42],[-20.06,4.75],[-22.3,4.9],[-25.23,4],[-28.3,2.4]],
+    [[-13.3,0],[-17.8,1.12],[-20.06,2.1],[-22.3,4.9],[-25.23,4],[-28.3,2.4]],
     [[-22.3,4.9],[-23.22,1.22],[-23.26,-2.24],[-23.41,-5.3],[-21.12,-8.26]],
   ]) {
     for (let i = 1; i < path.length; i++) {
@@ -378,10 +456,13 @@ export function addHomeVillage(shore: Group) {
   }
   return {
     ground,
+    roofDetail,
     buildings: [
-      masonry.build('Home foundations and plaster', true, .92),
-      timber.build('Home timber, shutters and nameboard', true, .74),
-      roof.build('Home terracotta tiles', true, .82, tileGeometry()),
+      shadeHomeDetail(facade), shadeHomeDetail(shutters), shadeHomeDetail(rear),
+      shadeHomeDetail(columns), shadeHomeDetail(homeModule('hedge',beds)),
+      shadeHomeDetail(masonry.build('Home foundations and plaster', true, .92)),
+      shadeHomeDetail(timber.build('Home timber, shutters and nameboard', true, .74)),
+      shadeHomeDetail(roof.build('Home roof tiles', true, .82, tileGeometry())),
     ],
   }
 }

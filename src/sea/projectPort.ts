@@ -1,10 +1,10 @@
 import { Geometry, type Point, randomSequence } from './geometry'
 import { glyphs } from './homeVillage'
-import { channel, world } from './world'
+import { channel, projectDisplay, world } from './world'
 
 const ink = 0x243e46, teal = 0x156162, brass = 0xe6aa51, cream = 0xffedc5
 const iron = 0x435562, slate = 0x425660, rust = 0xb55738, glass = 0x437985
-const yellow = 0xffbc27, concrete = 0xd5bd98
+const yellow = 0xd69932, concrete = 0xd5bd98
 const letters = {
   ...glyphs,
   P: [[0,0,0,1,.5,1,.7,.8,.7,.63,.5,.46,0,.46]],
@@ -96,24 +96,22 @@ function gantry(g: Geometry) {
   g.box([x+1.18,9.12,z+.56],[1.72,1.02,2.16],glass)
   for (const a of [-.77,0,.77]) g.box([x+1.18+a,9.1,z+1.65],[.076,1.1,.06],ink)
   g.box([x+1.17,9.78,z+.56],[2,.19,2.49],slate)
-  for (let i=0;i<4;i++) g.beveledBox([x-4.44,8.51+.39*i,z],[2.02,.36,2.33],i===3?yellow:0x78645a)
-  for (const side of [-1,1]) {
-    const depth = z+side*.69
-    for (const h of [9.98,11.34]) g.box([x+3.6,h,depth],[18.1,.29,.28],yellow)
-    for (let i=0;i<14;i++) {
-      const u=x-5.4+i*1.29, rise=i%2*1.36
-      g.post([u,9.98+rise,depth],[u+1.29,11.34-rise,depth],.114,yellow)
-      if (side===1 && i%2===0) g.box([u,10,z],[.18,.16,1.38],0xcb7927)
+  // Tapered lattice jib rakes out over the west side, clear of the title.
+  const trolley=x-9.6
+  for(const side of [-1,1]){
+    const d=z+side*.57
+    const node=(i:number,top:number):Point=>[x-i*1.2,9.15+i*.93+top*(1.47-.12*i),d]
+    for(let i=0;i<8;i++){
+      for(const j of [0,1])g.post(node(i,j),node(i+1,j),.126,yellow)
+      g.post(node(i,i%2),node(i+1,1-i%2),.069,yellow)
+      if(!(i%2))g.post(node(i,0),node(i,1),.078,brass)
     }
-    for (const end of [-5.28,1.75,11.96]) {
-      g.post([x,14.55,depth],[x+end,11.43,depth],end===1.75?.15:.054,end===1.75?yellow:iron)
-    }
-    g.post([x,14.55,depth],[x-1.22,11.43,depth],.15,yellow)
+    g.post([x+1.06,9.84,d],[x-.83,12.39,d],.12,yellow)
+    g.post([x-.83,12.39,d],node(8,1),.042,iron)
+    g.post([trolley,16.79,d-.12],[trolley,16.79,d+.12],.4,yellow)
   }
-  g.box([x,14.55,z],[.54,.34,1.77],rust)
-  const trolley = x+2.44
-  g.beveledBox([trolley,9.72,z],[1.63,.56,1.78],ink)
-  for (const u of [-.47,.47]) g.post([trolley+u,9.75,z+.87],[trolley+u,9.75,z+.99],.265,brass)
+  g.beveledBox([trolley,16.66,z],[1.63,.56,1.78],ink)
+  for (const u of [-.47,.47]) g.post([trolley+u,16.66,z+.87],[trolley+u,16.66,z+.99],.265,brass)
   const hoist = new Geometry()
   for (const dx of [-.36,.36]) hoist.box([dx,-2.08,0],[.059,4.16,.059],ink)
   hoist.box([0,-4.23,0],[1.09,.59,.68],yellow)
@@ -121,7 +119,7 @@ function gantry(g: Geometry) {
   const path: Point[] = [[0,-4.5,0],[0,-4.86,0],[-.29,-5.08,0],[-.21,-5.39,0],[.15,-5.42,0],[.35,-5.16,0]]
   for (let i=1;i<path.length;i++) hoist.post(path[i-1],path[i],.092,iron)
   const hook = hoist.build('Suspended travelling hook',true,.49)
-  hook.position.set(trolley,9.51,z)
+  hook.position.set(trolley,16.46,z)
   return hook
 }
 
@@ -149,8 +147,7 @@ function warehouse(g: Geometry, x: number, z: number, w: number, d: number, tone
 }
 
 function yard(g: Geometry) {
-  warehouse(g,-9,-85,10,8,0xe4b778)
-  warehouse(g,1.7,-86,8.6,7,cream)
+  warehouse(g,-3.5,-85,14,8,cream)
   // Broad paved apron and terraced approach to the higher warehouse floors.
   g.box([-2,1.38,-81.26],[22,1.82,3.5],concrete)
   for (let i=0;i<5;i++) g.box([-2,1.48+i*.164,-77.94-.36*i],[22,.29,.4],0xc59c72)
@@ -191,7 +188,7 @@ function yard(g: Geometry) {
 }
 
 // The visible front plane and selector centres are shared with the camera and hit targets.
-export const display = { ...world.projects.focus, y:5.18, width:12, height:6.4 }
+export const display = projectDisplay
 
 function pavilion(g: Geometry) {
   const {x,y,z} = display

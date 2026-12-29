@@ -1,8 +1,11 @@
-import { CanvasTexture, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Quaternion, Raycaster,
-  SRGBColorSpace, Vector2, Vector3, type Group } from 'three'
+import { astrolabe } from './astrolabe'
+import { physicalKeys } from './physicalKeys'
+import { CanvasTexture, Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Quaternion,
+  SRGBColorSpace, Vector3, type Group } from 'three'
 import { Geometry } from './geometry'
 import type { Docking } from './docking'
 import { ShowcaseState } from './showcaseState'
+import { world } from './world'
 
 export function createConsole(host: HTMLElement,pavilion: Group,docking: Docking,signal: AbortSignal,
     destination: 'technology' | 'experience' | 'open-source' = 'technology') {
@@ -16,13 +19,51 @@ export function createConsole(host: HTMLElement,pavilion: Group,docking: Docking
   const markers=[...screen.querySelectorAll<HTMLButtonElement>('[data-record-index]')]
   if(career||shipyard)screen.querySelector<HTMLElement>('.skill-dials')!.hidden=cards.length<2
   const counter=screen.querySelector('output')!
+  const page=screen.closest<HTMLElement>('[data-page]')!
   const state=new ShowcaseState([])
   const view=new PerspectiveCamera()
-  const eye=pavilion.localToWorld(new Vector3(0,3.47,6.45))
-  const eyeRotation=pavilion.getWorldQuaternion(new Quaternion())
+  const frame=world[destination].camera!
+  const eye=pavilion.localToWorld(new Vector3(...frame.eye))
+  const target=pavilion.localToWorld(new Vector3(...frame.target))
+  const eyeRotation=new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(eye,target,view.up))
   const repo=screen.querySelector<HTMLElement>('#repository-name')
   const hardware=new Geometry()
-  if(career) {
+  if(career||shipyard){
+    // Articulated task lamp set back from the paper and the lever.
+    const stem=career?-3.23:3.2
+    const shade=stem*.88
+    hardware.post([stem,2.13,.03],[stem,4.66,-.2],.054,0xb47436)
+    hardware.post([stem,4.66,-.2],[shade,4.96,.61],.057,0xd69f45)
+    hardware.rock([stem,4.66,-.2],[.114,.115,.114],0xffc460)
+    hardware.rock([shade,4.91,.61],[.345,.23,.27],career?0x246a51:0xbb7430)
+    hardware.post([shade,4.78,.61],[shade,4.85,.61],.37,0xd49439)
+    hardware.post([shade,4.76,.61],[shade,4.79,.61],.3,0xffdb84)
+    for(const side of [-1,1]){
+      hardware.beveledBox([side*2.92,3.5,-.11],[.09,2.8,.1],0xc98738)
+      for(const y of [2.21,4.8])hardware.rock([side*2.92,y,-.04],[.073,.074,.062],0xffd06b)
+    }
+  }
+  if(shipyard){
+    // Chalk hull lines on the real workbench remain visible from the basin.
+    for(let j=0;j<4;j++)for(let i=0;i<16;i++){
+      const chalk=(u:number):[number,number,number]=>{
+        const y=2.9+j*.31+.66*u**4
+        return [u*(1.78+j*.2),y,.073-(y-3.48)*.193]
+      }
+      hardware.post(chalk(i/8-1),chalk((i+1)/8-1),.018,0xc1e1de)
+    }
+    for(let j=-3;j<=3;j++)hardware.post([j*.53,2.92,.18],[j*.66,4.34,-.09],.024,0xf2cd86)
+  }
+  if(career){
+    // Bound leather and two ivory leaves on the approach, under the live type.
+    for(const side of [-1,1]){
+      hardware.beveledBox([side*1.34,3.44,-.245],[2.7,2.19,.14],0x663c29,[0,side*.053,0])
+      hardware.beveledBox([side*1.3,3.44,-.15],[2.55,2.03,.099],0xf3d59a,[0,side*.053,0])
+      for(let j=0;j<6;j++)hardware.box([side*1.31,4-j*.224,-.08],[j%3?1.87:1.5,.039,.023],0x916445,[0,side*.053,0])
+    }
+    hardware.box([.1,2.39,-.044],[.17,.58,.04],0xaa3822)
+  }
+  if(career && cards.length>1) {
     hardware.post([-2.91,4.72,-.29],[2.91,4.72,-.29],.064,0xb98542)
     const dates=screen.querySelector('.career-track')!.children
     for(let i=0;i<cards.length;i++){
@@ -48,7 +89,7 @@ export function createConsole(host: HTMLElement,pavilion: Group,docking: Docking
       signal.addEventListener('abort',()=>dateMap.dispose(),{once:true})
     }
   }
-  for(const side of cards.length>1?[-1,1]:[]) {
+  for(const side of (career||shipyard) && cards.length>1?[-1,1]:[]) {
     hardware.beveledBox([side*2.48,2.41,-.33],[1.21,.57,.16],0xd49b50)
     hardware.beveledBox([side*2.48,2.41,-.218],[1.13,.5,.12],0x214953)
   }
@@ -66,17 +107,56 @@ export function createConsole(host: HTMLElement,pavilion: Group,docking: Docking
   ctx.font='600 57px Georgia'
   ctx.textAlign='center'
   ctx.textBaseline='middle'
-  ctx.fillText(career?'KONKAN PORT AUTHORITY':shipyard?'SHIPWRIGHT WORKSHOP':'KONKAN SURVEY STATION',512,66,938)
+  ctx.fillText(career?'PORT AUTHORITY':shipyard?'SHIPWRIGHT WORKSHOP':'TECHNICAL SKILLS',512,66,938)
   const map=new CanvasTexture(nameplate)
   map.colorSpace=SRGBColorSpace
   const plaque=new Mesh(new PlaneGeometry(3.88,.49),new MeshBasicMaterial({map}))
   plaque.position.set(0,5.06,1.27)
+  if(!career && !shipyard)plaque.position.set(1.51,4.81,-.14)
+  if(!career && !shipyard)plaque.scale.setScalar(.69)
   pavilion.add(plaque)
   signal.addEventListener('abort',()=>map.dispose(),{once:true})
   let index=0
   const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
   const dockLink=shipyard?new Mesh(new PlaneGeometry(2.22,.36),new MeshBasicMaterial({color:0x9d6636})):undefined
-  let physicalDown=false
+  const keys=physicalKeys(reader,view,()=>state.mode==='active' && reader.open &&
+    docking.destination?.id===destination && !document.querySelector('.study[open]'),signal)
+  let bellFrame:((dt:number)=>void)|undefined
+  const leaf=career && cards.length>1 ? new Mesh(new PlaneGeometry(2.9,2.49,22,1),
+    new MeshBasicMaterial({color:0xffefcf,side:2})) : undefined
+  let turn=0
+  if(leaf){
+    leaf.position.set(0,3.41,.36)
+    leaf.visible=false
+    pavilion.add(leaf)
+  }
+  if(career){
+    const bell=new Geometry()
+    bell.post([0,0,0],[0,.075,0],.32,0x57311c)
+    bell.rock([0,.13,0],[.27,.23,.27],0xf2af4b)
+    bell.post([0,.29,0],[0,.43,0],.052,0xa47036)
+    bell.post([0,.41,0],[0,.46,0],.097,0xfed784)
+    const cap=bell.build('Clerk’s bell',true,.36)
+    cap.position.set(2.94,2.12,.49)
+    pavilion.add(cap)
+    const ring=document.createElement('button')
+    ring.textContent='Ring desk bell'
+    ring.className='desk-bell'
+    screen.append(ring)
+    let strike=0
+    ring.addEventListener('click',()=>{
+      strike=.7
+      ring.textContent='Bell rung'
+    },{signal})
+    keys(pavilion,'Clerk’s bell',[2.94,2.35,.49],[.74,.72,.73],()=>ring.click(),
+      v=>{cap.position.y=2.12-v*.046})
+    bellFrame=(dt:number)=>{
+      if(!strike)return
+      strike=Math.max(0,strike-dt)
+      cap.rotation.z=reducedMotion.matches?0:Math.sin(36*strike)*strike*.44
+      if(!strike)ring.textContent='Ring desk bell'
+    }
+  }
   if(dockLink) {
     dockLink.position.set(0,2.06,.765)
     const paint=document.createElement('canvas')
@@ -94,46 +174,39 @@ export function createConsole(host: HTMLElement,pavilion: Group,docking: Docking
     dockLink.material.map.colorSpace=SRGBColorSpace
     signal.addEventListener('abort',()=>dockLink.material.map?.dispose(),{once:true})
     pavilion.add(dockLink)
-    const ray=new Raycaster(), pointer=new Vector2()
-    function hit(event:PointerEvent) {
-      if(!dockLink?.visible || state.mode!=='active' || docking.destination?.id!==destination || !reader.open ||
-        (event.target as Element).closest('#contribution-console, a, button'))return false
-      view.updateMatrixWorld()
-      pointer.set(event.clientX/reader.clientWidth*2-1,1-event.clientY/reader.clientHeight*2)
-      ray.setFromCamera(pointer,view)
-      return ray.intersectObject(dockLink,false).length>0
-    }
-    function clear() {
-      physicalDown=false
-      dockLink!.material.color.setHex(0xc79c65)
-    }
-    reader.addEventListener('pointerdown',event=>{
-      if(event.isPrimary&&event.button===0&&hit(event)) {
-        physicalDown=true
-        dockLink.material.color.setHex(0xdf8a44)
-      }
-    },{signal})
-    reader.addEventListener('pointermove',event=>{
-      if(!physicalDown)dockLink.material.color.setHex(hit(event)?0xffffff:0xc79c65)
-    },{signal})
-    reader.addEventListener('pointerup',event=>{
-      const valid=physicalDown&&event.isPrimary&&hit(event)
-      clear()
-      if(valid)cards[index]?.querySelector<HTMLAnchorElement>('[data-pr]')?.click()
-    },{signal})
-    reader.addEventListener('pointercancel',clear,{signal})
-    reader.addEventListener('close',clear,{signal})
+    const lever=new Geometry()
+    lever.post([0,0,0],[0,.58,.04],.063,0xc89b52)
+    lever.rock([0,.61,.04],[.145,.17,.145],0xdc5826)
+    const arm=lever.build('Pull request lever',true)
+    arm.position.set(1.46,1.76,.84)
+    pavilion.add(arm)
+    dockLink.name='View pull request'
+    keys(pavilion,'Pull request lever',[.26,2.25,.86],[3,.76,.25],
+      ()=>cards[index]?.querySelector<HTMLAnchorElement>('[data-pr]')?.click(),value=>{
+        arm.rotation.x=value*.26
+        dockLink.position.z=.765-value*.031
+        dockLink.material.color.setHex(value?0xffba66:0xffffff)
+      },()=>dockLink.visible)
   }
   function show(delta=0) {
     if(!cards.length)return
+    if(leaf && delta && !reducedMotion.matches){turn=Math.sign(delta);leaf.visible=true;screen.classList.add('turning')}
     index=(index+delta+cards.length)%cards.length
     cards.forEach((card,i)=>{card.hidden=i!==index})
     markers.forEach((marker,i)=>marker.setAttribute('aria-pressed',String(i===index)))
     if(repo)repo.textContent=cards[index].dataset.repository ?? ''
-    if(dockLink)dockLink.visible=!!cards[index].querySelector('[data-pr]')
+    if(dockLink){
+      dockLink.visible=!!cards[index].querySelector('[data-pr]')
+      pavilion.getObjectByName('Pull request lever')!.visible=dockLink.visible
+    }
     screen.querySelector('.skill-ledger')!.scrollTop=0
     counter.value=(index+1)+' / '+cards.length
-    if(delta&&!reducedMotion.matches)cards[index].animate([{opacity:.55},{opacity:1}],{duration:160})
+    if(delta && reducedMotion.matches && career)cards[index].animate([{opacity:.8},{opacity:1}],{duration:90})
+    if(delta && !reducedMotion.matches){
+      cards[index].animate([{opacity:0,transform:'translateX('+Math.sign(delta)*12+'%)'},{opacity:1,transform:'none'}],{duration:230})
+    }
+    if(shipyard && !reducedMotion.matches)cards[index].querySelector('[data-status=merged]')?.animate(
+      [{opacity:0,scale:1.7},{opacity:1,scale:1}],{delay:235,duration:155,fill:'backwards'})
   }
   controls.forEach((button,i)=>{
     button.disabled=cards.length<2
@@ -148,25 +221,46 @@ export function createConsole(host: HTMLElement,pavilion: Group,docking: Docking
       if(!event.repeat)show(event.key==='ArrowLeft'?-1:1)
     }
   },{signal})
+  signal.addEventListener('abort',()=>screen.querySelector('.desk-bell')?.remove(),{once:true})
+  const dial=destination==='technology'?astrolabe(pavilion,screen,cards,keys,i=>show(i-index),signal):undefined
   show()
   let layout=''
   return (camera:PerspectiveCamera,dt:number,reduced:boolean)=>{
     const open=docking.destination?.id===destination && docking.mode==='reading' && cards.length>0
     if(!open&&!state.progress)return camera
     state.frame(open,dt,reduced)
+    const transfer=state.passage(host,page)
+    bellFrame?.(dt)
+    if(leaf && turn){
+      turn=Math.sign(turn)*Math.max(0,Math.abs(turn)-dt*2.5)
+      const pos=leaf.geometry.attributes.position
+      for(let i=0;i<pos.count;i++){
+        const u=(i%23)/22,angle=Math.PI*(1-Math.abs(turn))*(1-.28*u*Math.abs(turn))
+        pos.setX(i,Math.sign(turn)*u*2.9*Math.cos(angle))
+        pos.setZ(i,u*1.65*Math.sin(angle))
+      }
+      pos.needsUpdate=true
+      if(!turn){leaf.visible=false;screen.classList.remove('turning')}
+    }
+    if(dial){
+      if(state.progress<.5)pavilion.userData.park()
+      else dial(index,dt,reduced || state.progress<.72)
+    }
     const {width,height}=camera.view!
-    const size=Math.min(width*.9,height*(shipyard?1.17:1.23))
-    const centre=height*(shipyard?.54:.6)
+    const size=Math.min(width*.9,height*(dial ? 1.04 : shipyard ? 1.17 : 1.23))
+    const portrait=width<561 && height>width
+    const centre=height*(dial ? (portrait ? .44 : .665) : shipyard ? .54 : .56)
     const key=width+'/'+height+'/'+state.mode
     if(key!==layout) {
       layout=key
+      if(shipyard && state.mode==='active')show()
       reader.classList.toggle(readyClass,state.mode==='active')
       screen.style.setProperty('--skills-width',size+'px')
       screen.style.setProperty('--skills-centre',centre+'px')
     }
     const t=state.progress
     if(!t)return camera
-    const mix=t*t*(3-2*t)
+    const mix=transfer
     view.position.copy(camera.position).lerp(eye,mix)
     view.quaternion.copy(camera.quaternion).slerp(eyeRotation,mix)
     view.fov=camera.fov

@@ -1,7 +1,7 @@
 import { Group, Mesh, MeshStandardMaterial, BoxGeometry } from 'three'
 import { Geometry, randomSequence, type Point } from './geometry'
 import { makePalm } from './islands'
-import { authorityCoast, world } from './world'
+import { authorityCoast, authoritySource } from './world'
 import type { Boundaries } from './collisions'
 
 const cream=0xffe4bd, trim=0xffefd3, teal=0x23555a, bronze=0xbe8b48, timber=0x785032
@@ -41,7 +41,11 @@ function arch(g:Geometry,x:number,y:number,z:number,w:number,h:number) {
   g.box([x-.19,y-.055,z],[.38,.12,w+.31],trim)
 }
 
-export function portAuthority(bounds: Boundaries) {
+export function dialTime(local:Date){
+  return (local.getHours()%12)*60+local.getMinutes()+local.getSeconds()/60
+}
+
+export function portAuthority(bounds: Pick<Boundaries, 'outline' | 'shore'>) {
   const g=new Geometry(bounds)
   const {x,z,outline,height}=authorityCoast
   const random=randomSequence(28135)
@@ -93,7 +97,7 @@ export function portAuthority(bounds: Boundaries) {
   }
 
   // Two-storey harbour office with a shaded arcaded veranda.
-  g.beveledBox([85.02,2.7,35],[8.31,.63,10.2],rocks[1])
+  g.beveledBox([85.72,2.7,35],[9.71,.63,10.8],rocks[1])
   g.beveledBox([85.5,5.99,35],[7.1,6.02,9.16],cream)
   g.box([81.5,3.02,35],[2.1,.25,9.84],trim)
   g.box([81.5,5.91,35],[2.26,.28,9.84],trim)
@@ -147,7 +151,7 @@ export function portAuthority(bounds: Boundaries) {
         i%2?0x59813d:0x36704a,[.15,a,.29])
     }
   }
-  for(const [a,b,c,d] of world.experience.boundaries.piers) {
+  for(const [a,b,c,d] of authoritySource.boundaries.piers) {
     const n=Math.ceil((d-b)/.27)
     for(let i=0;i<n;i++)g.box([(a+c)/2,1.28,b+(d-b)*(i+.5)/n],[c-a,.19,(d-b)/n-.012],
       [0xb77d4e,0xa86e43,0x96623d][i%3])
@@ -214,19 +218,48 @@ export function portAuthority(bounds: Boundaries) {
     p.beveledBox([u,2.21,.07],[.66,.41,.55],teal)
     p.box([u,2.28,.35],[.29,.066,.023],bronze)
   }
+  for(const side of [-1,1]){
+    for(let j=0;j<=12;j++){
+      const a=Math.PI*j/12
+      p.beveledBox([3.61*side,4.12+1.12*Math.sin(a),-.08+1.12*Math.cos(a)],
+        [.42,.27,.42],trim,[-a,0,0])
+    }
+    for(const v of [-1.2,1.04])p.beveledBox([3.61*side,2.81,v],[.4,2.7,.42],cream)
+  }
+  const jets=new Geometry()
+  const fx=78.98,fz=32.3
+  for(let i=0;i<32;i++){
+    const a=i*Math.PI/16
+    g.beveledBox([fx+1.27*Math.sin(a),2.633,fz+1.27*Math.cos(a)],[.239,.055,.49],i%2?trim:0xe5b781,[0,a,0])
+    if(i%4===0){
+      const drop=(t:number):Point=>[Math.sin(a)*t*.68,1.02+.37*Math.sin(t*Math.PI)-.71*t*t,Math.cos(a)*t*.68]
+      for(let k=0;k<9;k++)jets.post(drop(k/9),drop((k+1)/9),.027,0xaee7eb)
+    }
+  }
+  g.post([fx,2.58,fz],[fx,2.93,fz],.94,teal)
+  g.post([fx,2.93,fz],[fx,2.96,fz],.85,0x56aeca)
+  g.ring([fx,2.95,fz],[.91,.91,.49],trim,[Math.PI/2,0,0])
+  g.post([fx,2.91,fz],[fx,3.63,fz],.14,trim)
+  g.post([fx,3.49,fz],[fx,3.62,fz],.37,bronze)
+  const spray=jets.build('Eight fountain streams',false)
+  spray.position.set(fx,2.62,fz)
   const pavilion=p.build('Career timeline veranda',true)
   pavilion.rotation.y=-Math.PI/2
-  pavilion.position.set(world.experience.focus.x,0,world.experience.focus.z)
+  // Leave a sightline down the stair axis to the clock and plaza.
+  pavilion.scale.setScalar(.58)
+  pavilion.position.set(authoritySource.focus.x,.6,authoritySource.focus.z)
   // A painted frame for harbour notices beside the arrival walkway.
   g.post([74,1.35,39.24],[74,3.96,39.24],.07,timber)
   g.beveledBox([74,3.26,39.24],[.21,1.1,1.4],timber)
   g.box([73.88,3.23,39.24],[.04,.91,1.2],cream)
   for(let i=0;i<5;i++)g.box([73.85,2.94+i*.125,39.28],[.025,.025,.65+(i%2)*.21],teal)
   const island=g.build('Port Authority Island',true)
-  island.add(clocks,pavilion,flag)
+  island.add(spray,clocks,pavilion,flag)
+  const local=new Date()
   return {island,pavilion,update(time:number){
-    // One simulated minute takes eight real seconds, starting at 10:08.
-    const minute=608+time/8
+    spray.scale.y=1+.035*Math.sin(time*4)
+    local.setTime(Date.now())
+    const minute=dialTime(local)
     for(const [hourHand,minuteHand] of hands) {
       hourHand.rotation.z=-minute*Math.PI/360
       minuteHand.rotation.z=-minute*Math.PI/30

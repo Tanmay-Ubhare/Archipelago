@@ -1,0 +1,16 @@
+A05  |  Build the ocean surface
+
+OPEN ONLY THESE IMAGES
+archipelago-kit/refs/12-ocean-shaders.png
+
+IMPLEMENT
+1. Locate existing water uniforms and time source. Replace long streaks with two world-space scrolling noise layers. Try wavelengths 3 m and 0.8 m, nonparallel velocities (0.17,0.06) and (-0.05,0.11) m/s. Combine small normal variation with low-amplitude long waves. Reuse the same wave function and time for buoyancy.
+
+2. Blend shore #a8e8cc through shallow #3fd0c9 and open #128ead to deep #0e4f7a using depth or a baked distance field. Start near seabed visibility at 0–2 m and fade by 6 m. Attenuate projected caustics with depth. Keep distorted reflection stronger at grazing angles and fade horizon into sky fog.
+
+3. Use a narrow animated signed distance band at shore and rock boundaries, local radial masks for posts and hull-local contact for boats. Use #f4fbf8 foam with antialiased breakup. Separate surface ripples from wake. Avoid per-fragment loops over every prop.
+
+ACCEPTANCE
+Inspect idle boat, one pole, one rock and deep water. No bright halos over dry sand or moving texture stuck to camera. Check shader compile logs and GPU timing against A00.
+
+Apply AGENTS.md checks. If passed update checkpoint to A06. Otherwise keep A05 active and record exact remaining step. Stop here.

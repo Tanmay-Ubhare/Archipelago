@@ -1,0 +1,22 @@
+{
+  "author": "Kenney",
+  "pack": "Fantasy Town Kit 1.0",
+  "source": "https://kenney.nl/assets/fantasy-town-kit",
+  "archive": "https://github.com/ETdoFresh/kenney.nl/tree/master/fantasy-town-kit-1.0",
+  "license": "CC0-1.0",
+  "notice": "Kenney-License.txt",
+  "originals": ["wall.glb", "pillarWood.glb", "planks.glb", "hedge.glb"],
+  "runtime": "src/assets/home/modules.json",
+  "credit": "Fantasy Town Kit 1.0 by Kenney, CC0 1.0. The original license notice is retained.",
+  "modifications": "Normalized ground pivots and bounds, rounded positions to four decimal places, recoloured and instanced for the Home Harbour boathouse, porch, pier corner and retaining beds. Rebuild with node scripts/bake-home-modules.mjs.",
+  "originalWaterfrontModules": {
+    "author": "Archipelago project",
+    "source": "scripts/bake-waterfront-modules.mjs",
+    "sourceUrl": null,
+    "license": "Original project geometry, no third-party asset license",
+    "credit": "Original geometry for Tanmay’s Archipelago",
+    "runtime": "src/assets/home/waterfront.json",
+    "modules": ["plasterBay", "shutterBay", "barrelTile"],
+    "modifications": "Metre-scale arched wall with a 2.10 m door opening, shutter with recessed glazing, and clay tile with a thin wrapped lip. Wall and shutter pivots are at the mounting plane and lower edge. Tile pivot is at the centre of its bed, downhill facing positive Z. Covered tile back and underside omitted."
+  }
+}

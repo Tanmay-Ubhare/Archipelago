@@ -1,9 +1,13 @@
-import { Color, DirectionalLight, Fog, HemisphereLight, Mesh, ShaderMaterial, SphereGeometry, BackSide, Vector3, type Scene } from 'three'
+import { Color, DirectionalLight, Fog, HemisphereLight, Mesh, ShaderMaterial, SphereGeometry, BackSide, MathUtils, Vector3, type Scene } from 'three'
+import { coastalPalette } from './coastalPalette'
+import { coastalBackdrop } from './backdrop'
 
-// To the south-west, low enough to separate the planes of the roofs and cliffs.
-export const sunDirection = new Vector3(-.62, .63, .46).normalize()
-export const sunTint = new Color(0xffe3bc)
-const haze = new Color(0xc6dce1)
+// The southeast key lights the landing without flattening the south-facing wall.
+const elevation = MathUtils.degToRad(37), bearing = MathUtils.degToRad(23)
+export const sunDirection = new Vector3(Math.cos(elevation)*Math.cos(bearing),
+  Math.sin(elevation), Math.cos(elevation)*Math.sin(bearing))
+export const sunTint = new Color(coastalPalette.sun)
+const haze = new Color(coastalPalette.horizon)
 
 // Used by the sky dome and water reflections. The clouds are evaluated only
 // on the dome, where their silhouettes can be read.
@@ -30,6 +34,7 @@ void main() {
 const skyFragment = /* glsl */ `
 varying vec3 viewRay;
 uniform vec3 sun;
+uniform vec3 horizonHaze;
 ${skyGradient}
 
 float cell(vec2 p) {
@@ -59,38 +64,47 @@ void main() {
   float disc = smoothstep(.99978,.99993,dot(ray,sun));
   gl_FragColor = vec4(sky + vec3(.78,.6,.37) * disc, 1.);
   #include <tonemapping_fragment>
+  // Fog uses the display color of the authored haze. Blend to that same
+  // value in linear space after tone mapping, then encode the result once.
+  gl_FragColor.rgb = mix(horizonHaze,
+    gl_FragColor.rgb,smoothstep(-.018,.058,ray.y));
   #include <colorspace_fragment>
 }
 `
 
 export function lightHarbour(scene: Scene, low: boolean) {
   scene.background = haze.clone()
-  scene.fog = new Fog(haze, 33, 167)
+  scene.fog = new Fog(haze, 39, 177)
   const sky = new Mesh(new SphereGeometry(8, 20, 12), new ShaderMaterial({
     vertexShader: skyVertex, fragmentShader: skyFragment, side: BackSide,
-    depthWrite: false, uniforms: { sun: { value: sunDirection } },
+    depthWrite: false, uniforms: { sun: { value: sunDirection }, horizonHaze: { value: haze } },
   }))
   sky.name = 'Coastal sky'
   sky.frustumCulled = false
   sky.renderOrder = 900
 
-  const sun = new DirectionalLight(sunTint, 2.26)
+  const sun = new DirectionalLight(sunTint, 3.38)
   sun.castShadow = true
-  const size = low ? 1024 : 1536
-  const width = 56, height = 50
+  const size = low ? 1024 : 2048
+  const width = 49, height = 44
   sun.shadow.mapSize.set(size, size)
   Object.assign(sun.shadow.camera, {
-    left: -width / 2, right: width / 2, top: height / 2, bottom: -height / 2, near: 5, far: 83,
+    left: -width / 2, right: width / 2, top: height / 2, bottom: -height / 2, near: 15, far: 79,
   })
   sun.shadow.camera.updateProjectionMatrix()
-  sun.shadow.radius = low ? 2.2 : 3.3
-  sun.shadow.bias = -.00014
-  sun.shadow.normalBias = .029
+  sun.shadow.radius = low ? 1.15 : 1.65
+  // The shore has double-sided, faceted bands. Prefer a small depth
+  // offset so their back-facing vertex normals do not pull the bias
+  // into the surface. Baked deck contacts cover the nearest joins.
+  sun.shadow.bias = -.00032
+  sun.shadow.normalBias = .012
+  sun.shadow.intensity = .97
   sun.shadow.autoUpdate = false
 
-  const bounce = new DirectionalLight(0xfff3df, .57)
-  bounce.position.set(9, 4, 11)
-  scene.add(sky, sun, sun.target, bounce, new HemisphereLight(0xd5eaff, 0x9daeba, 1.65))
+  // Reflected light supports shade without a second unshadowed directional
+  // source lifting every surface that faces away from the sun.
+  scene.add(sky, coastalBackdrop(), sun, sun.target,
+    new HemisphereLight(coastalPalette.skylight,coastalPalette.bounce,1.03))
 
   const right = new Vector3(0, 1, 0).cross(sunDirection).normalize()
   const up = new Vector3().crossVectors(sunDirection, right)
@@ -104,7 +118,10 @@ export function lightHarbour(scene: Scene, low: boolean) {
       lastShadow = now
       // Snap only the light-space axes which affect texel positions. The sun
       // direction stays fixed while the small shadow volume follows the boat.
-      centre.set(x - 5, 1, z - 2)
+      // While the boat is in the Home basin, hold the projection over the
+      // landing. Fade to boat-relative coverage outside the opening shot.
+      const follow = MathUtils.smoothstep(Math.hypot(x,z), 9, 25)
+      centre.set(MathUtils.lerp(-11, x - 4, follow), 1.25, MathUtils.lerp(-1, z - 2, follow))
       const u = centre.dot(right), v = centre.dot(up)
       const texelX = width / size, texelY = height / size
       centre.addScaledVector(right, Math.round(u / texelX) * texelX - u)

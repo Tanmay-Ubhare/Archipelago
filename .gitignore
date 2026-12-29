@@ -1,3 +1,10 @@
 /node_modules/
 /dist/
 /report.md
+
+/evidence/
+/.world-*.jpg
+/test-results/
+/playwright-report/
+/coverage/
+/.b-series-check.mjs

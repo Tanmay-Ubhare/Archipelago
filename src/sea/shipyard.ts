@@ -7,11 +7,11 @@ const iron=0x253d40, teal=0x286367, brass=0xcb9859
 const boards=[0xa7683d,0xbd8150,0xb77c48,0x96603b]
 
 function unfinishedShip(g:Geometry) {
-  const length=19.4
+  const length=15.8
   // Each section shares the same keel, bilge and sheer stations.
   function skin(t:number,angle:number, inset=0):Point {
     const widest=Math.sin(Math.PI*t)**.61
-    const y=4.15+2.35*((1-t)**5+.72*t**8)
+    const y=2.52+1.12*t+1.42*((1-t)**5+.72*t**8)
     return [-76.4+length*t,y+2.76*(1-Math.cos(angle)),
       -21.2+(3.12*widest-inset)*Math.sin(angle)]
   }
@@ -20,47 +20,39 @@ function unfinishedShip(g:Geometry) {
     g.post(a,b,.17,dark)
   }
   const strips=23
-  for(let station=1;station<18;station++){
-    const t=station/18
+  for(let station=1;station<=6;station++){
+    const t=station/7
     for(let j=0;j<strips;j++){
       const a=-1.48+j*2.96/strips,b=-1.48+(j+1)*2.96/strips
-      g.post(skin(t,a,.13),skin(t,b,.13),.115,station%3?gold:wood)
+      g.post(skin(t,a,.13),skin(t,b,.13),.193,station%3?gold:wood)
     }
-    if(station%3===0){
+    {
       const a=skin(t,-1.36,.12),b=skin(t,1.36,.12)
-      g.post(a,b,.116,wood)
-      g.post([a[0],1.8,a[2]-.67],a,.097,wood)
-      g.post([b[0],1.8,b[2]+.67],b,.097,wood)
+      g.box([a[0],2.04+t,-21.2],[.47,.34,4.6],wood)
+      g.post([a[0],1.8,a[2]-.67],a,.157,wood)
+      g.post([b[0],1.8,b[2]+.67],b,.157,wood)
       g.box([a[0],1.65,-21.2],[.32,.32,8.25],dark)
     }
   }
   const planks=12
-  for(const side of [-1,1])for(let row=0;row<planks;row++){
-    // Leave the upper port ribs open and leave staggered plank ends visible.
+  for(const side of [-1,1])for(let row=0;row<7;row++){
+    // Stop just above the bilge, with staggered plank ends at the bow.
     const start=row<4?.008:(side===1?.16:.035)+(row%3)*.027
     const end=row<4?.995:(side===1?.84:.935)-(row%4)*.049
-    if(side===1&&row>7)continue
     const a=side*row*1.48/planks, b=side*(row+.975)*1.48/planks
     for(let i=0;i<18;i++){
       const u=start+(end-start)*i/18,v=start+(end-start)*(i+1)/18
       g.face(boards[(row+Math.floor(i/6))%4],skin(u,a),skin(v,a),skin(v,b),skin(u,b))
     }
   }
-  for(const side of [-1,1])for(let i=1;i<29;i++)
-    g.post(skin(i/30,side*1.48),skin((i+1)/30,side*1.48),.105,dark)
-  // Temporary shores tie the rib cage to the slip.
-  for(let i=0;i<7;i++){
-    const u=-73.2+i*2.19
-    for(const v of [-25.9,-16.71]){
-      g.post([u,1.08,v],[u,4.9,v],.105,wood)
-      g.post([u,1.38,v],[u+1.84,4.5,v],.071,hemp)
-      if(i)g.box([u-1.08,3.54,v],[2.24,.13,.81],boards[i%4])
+  for(const offset of [-1.35,1.35]){
+    const z=-21.2+offset
+    g.post([-76.4,1.48,z],[-60.6,2.6,z],.18,wood)
+    g.post([-76.4,1.65,z],[-60.6,2.77,z],.071,iron)
+    for(let i=1;i<=6;i++){
+      const x=-76.4+length*i/7
+      g.box([x,1.63+i*.077,z],[.41,.55+i*.159,.43],dark)
     }
-  }
-  // Paired inclined rails lead into the basin.
-  for(const u of [-67.85,-64.46]){
-    g.post([u,1.84,-24.3],[u,-.65,-14.2],.117,iron)
-    g.post([u,1.73,-24.3],[u,-.78,-14.2],.2,wood)
   }
 }
 
@@ -94,7 +86,29 @@ export function shipyard() {
   const hull=new Geometry()
   unfinishedShip(hull)
   const slip=hull.build('Ribbed hull and scaffolding',true)
-  slip.position.set(-9,0,5.7)
+  slip.position.set(-7.25,0,5.7)
+  // Open slip canopy. The forward bay remains uncovered for launching.
+  for(const x of [-79.3,-71.6]){
+    for(const side of [-1,1]){
+      const z=-15.5+side*4.46
+      g.beveledBox([x,4.65,z],[.37,6.58,.39],wood)
+      g.box([x,1.68,z],[.54,.6,.54],dark)
+      for(const y of [2.02,7.29])g.box([x,y,z],[.43,.13,.46],brass)
+      g.post([x,6.31,z],[x,7.81,z-side*1.31],.15,wood)
+      g.post([x,7.86,z],[x,9.86,-15.5],.18,dark)
+    }
+    g.box([x,7.76,-15.5],[.35,.32,9.6],wood)
+    g.post([x,7.76,-15.5],[x,9.87,-15.5],.135,wood)
+  }
+  for(const side of [-1,1]){
+    g.box([-75.45,7.78,-15.5+side*4.46],[8.46,.34,.37],dark)
+    g.box([-75.45,8.92,-15.5+side*2.36],[8.61,.19,5.3],0xae4830,[side*.42,0,0])
+    for(let i=0;i<28;i++){
+      const x=-79.63+i*.31
+      g.post([x,10.09,-15.5],[x,7.94,-15.5+side*4.79],.114,i%3?0xc56439:0xe88251)
+    }
+  }
+  g.post([-79.82,10.16,-15.5],[-71.08,10.16,-15.5],.18,0xb14c33)
   // Timber stack, painted crate ends and a hand-operated derrick.
   for(let row=0;row<5;row++)for(let i=0;i<4;i++)
     g.box([-60.95+i*.23,1.5+row*.115,-15.65],[.21,.091,3.71],boards[(row+i)%4])
@@ -165,6 +179,15 @@ export function shipyard() {
     shed.post([u,3.38+Math.sin(i*Math.PI/8)*.2,-.255],
       [u+.058,3.38+Math.sin((i+1)*Math.PI/8)*.2,-.255],.012,iron)
   }
+  for(const side of [-1,1]){
+    const x=side*4.06
+    shed.beveledBox([x,3.45,0],[.84,4,.3],teal)
+    for(let j=0;j<12;j++)shed.box([x,3.17+j*.15,.16],[.69,.11,.095],0x458683,[.28,0,0])
+    for(const h of [2.2,4.95])shed.box([x,h,.18],[.82,.083,.1],brass)
+    for(const h of [2.28,4.83])shed.beveledBox([side*2.39,h,.14-(h-3.5)*.19],[.49,.18,.17],brass)
+  }
+  shed.beveledBox([0,3.48,-.07],[6.08,2.82,.18],0x183f66,[-.19,0,0])
+  shed.box([0,2.2,.34],[6.21,.12,.24],gold)
   const pavilion=shed.build('Shipwright contribution workbench',true)
   pavilion.position.set(world['open-source'].focus.x,0,world['open-source'].focus.z)
   const island=g.build('Western shipyard and building slip',true)

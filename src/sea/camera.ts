@@ -1,10 +1,10 @@
-import { InstancedMesh, Matrix4, Mesh, MathUtils, Raycaster, Vector3, type Object3D, type PerspectiveCamera } from 'three'
-import type { Pose } from './simulation'
+import { InstancedMesh, Matrix4, Mesh, MathUtils, Raycaster, Vector3, type Intersection, type Object3D, type PerspectiveCamera } from 'three'
+import { angleDelta, propulsion, type Pose } from './simulation.ts'
 
 export function frameHarbour(camera: PerspectiveCamera, width: number, height: number, touch = false) {
   const wide = MathUtils.smoothstep(width / height, 0.46, 1.6)
   const pitch = MathUtils.degToRad(40 + 2 * wide)
-  const yaw = MathUtils.degToRad(5 + 11 * wide)
+  const yaw = MathUtils.degToRad(1 + 2 * wide)
   const distance = 17.6 + 1.4 * wide
   const horizontal = distance * Math.cos(pitch)
   const anchor = touch ? 0.55 + 0.04 * wide : 0.65 + 0.03 * wide
@@ -76,6 +76,7 @@ export class FollowCamera {
   private sampleCentre = new Vector3(Infinity, 0, 0)
   private nearbyCount = 0
   private ray = new Raycaster()
+  private hits: Intersection[] = []
   private focus = new Vector3()
   private direction = new Vector3()
   private eye = new Vector3()
@@ -195,7 +196,7 @@ export class FollowCamera {
       const along = x * sin + z * cos
       if (along <= 0) continue
       const side = Math.abs(x * cos - z * sin)
-      const weight = (1 - MathUtils.smoothstep(side, 1, 4)) *
+      const weight = (1 - MathUtils.smoothstep(side, 1, 3.2)) *
         (1 - MathUtils.smoothstep(r2, 49, 121)) * Math.min(1, along)
       const required = Math.min(maxPitch, Math.atan2(points[i + 1] + .55, along))
       lift = Math.max(lift, (required - this.pitch) * weight)
@@ -212,6 +213,8 @@ export class FollowCamera {
       if (along < 3 || along > safe + 1) continue
       const gap = Math.sqrt(Math.max(0, x * x + y * y + z * z - along * along))
       // The safety corridor widens with distance to allow time to retract.
+      // Low deck edges well below the boom cannot obstruct its sightline.
+      if(y<2.5 && gap>2.8)continue
       const weight = MathUtils.smoothstep(gap, 1, 2.5 + along * .32)
       const stop = Math.max(8, along - 1)
       safe = Math.min(safe, stop + (arm - stop) * weight)
@@ -225,8 +228,10 @@ export class FollowCamera {
     direction.subVectors(this.eye, origin)
     this.ray.far = direction.length() + 0.7
     direction.normalize()
-    const hit = this.ray.intersectObjects(this.obstacles)[0]
-    return hit ? hit.point.sub(this.focus).dot(this.direction) - 0.85 : Infinity
+    this.hits.length = 0
+    this.ray.intersectObjects(this.obstacles, true, this.hits)
+    const hit = this.hits[0]
+    return hit ? hit.point.dot(this.direction) - this.focus.dot(this.direction) - 0.85 : Infinity
   }
 
   update(pose: Pose, speed: number, seconds: number, reduced: boolean, exhibit?: Pick<Pose, 'x' | 'z'>) {
@@ -238,7 +243,8 @@ export class FollowCamera {
     const follow = damping(9, seconds)
     const manual = damping(13, seconds)
     // Compensate for follow lag and ease the gaze ahead along signed travel.
-    const look = reduced || this.manual ? 0 : speed * 0.095 * MathUtils.smoothstep(this.distance, 9, 17)
+    const look = reduced || this.manual ? 0 :
+      MathUtils.clamp(speed * 0.095, -1.5, 1.5) * MathUtils.smoothstep(this.distance, 9, 17)
     this.lead += (look - this.lead) * damping(5, seconds)
     const ahead = this.lead + speed / 9
     const lookX = exhibit ? (exhibit.x - pose.x) * .24 * blend : 0
@@ -247,16 +253,16 @@ export class FollowCamera {
     this.focus.z += (pose.z + lookZ - ahead * Math.cos(pose.yaw) - this.focus.z) * follow
 
     if (exhibit && !reduced) {
-      const delta = this.base.yaw - this.yaw
-      this.yaw += Math.atan2(Math.sin(delta), Math.cos(delta)) * damping(4, seconds)
+      const towardShore=Math.atan2(pose.x-exhibit.x,pose.z-exhibit.z)
+      this.yaw += angleDelta(this.yaw, towardShore) * damping(4, seconds)
     } else if (this.manual) {
-      this.yaw += (this.bearing - this.yaw) * manual
+      this.yaw += angleDelta(this.yaw, this.bearing) * manual
     } else {
-      const delta = this.base.yaw - (reduced ? 0 : pose.yaw) - this.yaw
-      this.yaw += Math.atan2(Math.sin(delta), Math.cos(delta)) * damping(5, seconds)
+      this.yaw += angleDelta(this.yaw, this.base.yaw - (reduced ? 0 : pose.yaw)) * damping(5, seconds)
     }
     this.pitch += (MathUtils.lerp(this.elevation, this.base.pitch, blend) - this.pitch) * manual
-    const boost = reduced ? 0 : Math.max(0, speed - 8) * 0.35
+    const boost = reduced ? 0 : MathUtils.clamp(speed - propulsion.cruiseSpeed, 0,
+      propulsion.boostSpeed - propulsion.cruiseSpeed) * 0.22
     const arm = MathUtils.lerp(Math.max(this.framingDistance, this.base.distance * this.zoomScale) + boost, 21, blend)
     this.selectNearby()
     const lift = this.elevationMargin()
@@ -280,13 +286,13 @@ export class FollowCamera {
     // Retract before the near plane enters geometry. Brief gaps between palm
     // leaves should not pump the camera back out.
     if (this.clearance < this.distance) {
-      this.distance = Math.max(2, this.clearance)
+      this.distance = Math.max(0.8, this.clearance)
       this.recovery = .18
     } else {
       this.recovery = Math.max(0, this.recovery - seconds)
     }
     if (preferred < this.distance || !this.recovery) {
-      this.distance += (Math.min(preferred, Math.max(2, this.clearance)) - this.distance) *
+      this.distance += (Math.min(preferred, Math.max(0.8, this.clearance)) - this.distance) *
         damping(preferred < this.distance ? 16 : 5, seconds)
     }
     // At very close range on portrait screens, centre the entire silhouette

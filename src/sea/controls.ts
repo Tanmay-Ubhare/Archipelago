@@ -123,7 +123,8 @@ export function bindControls(canvas: HTMLCanvasElement, camera: FollowCamera, si
     if (event.repeat || document.hidden || reset) return
     // A departure key returns focus to the helm. Otherwise Space can
     // activate the dock button again while the visitor tries to brake.
-    if (event.target === dockAction) canvas.focus({ preventScroll: true })
+    if (event.target === dockAction || event.target===document.body ||
+        event.target===find('harbour-signal')) canvas.focus({ preventScroll: true })
     if (event.code === 'KeyR') respawn()
     else if (event.code === 'KeyC') centerView()
     else {

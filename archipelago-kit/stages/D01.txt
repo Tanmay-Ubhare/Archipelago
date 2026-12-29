@@ -1,0 +1,16 @@
+D01  |  Opening and progressive loading
+
+OPEN ONLY THESE IMAGES
+archipelago-kit/refs/15-opening-sequence.png
+
+IMPLEMENT
+1. Capture a lightweight poster from the actual title camera with clean space left. Render name, progress and Quick Portfolio in HTML immediately. Load near shore, boat, water, controls and collisions first. Defer remote islands, media and sound. Use simplified distant silhouettes while streaming.
+
+2. Track completed real work. Show percentage only with known totals, otherwise show phase. Enable Start Exploring once input and scene are ready. No artificial wait. Match poster to first live frame. Animate release and ease behind boat, allow skip and reduced motion. Use a safe substitute if a remote mesh is late.
+
+3. Handle slow loads, rejected assets and WebGL failure with retry and independent HTML route. Preserve direct case-study URLs without forcing launch.
+
+ACCEPTANCE
+Try cold, warm, throttled and failed requests. No invisible controls, permanent 99%, duplicate animation loops or blank frames. Confirm fallback without WebGL.
+
+Apply AGENTS.md checks. If passed update checkpoint to D02. Otherwise keep D01 active and record exact remaining step. Stop here.

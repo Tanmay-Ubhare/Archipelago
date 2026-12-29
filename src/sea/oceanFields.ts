@@ -1,6 +1,6 @@
 import {
   BufferGeometry, DataTexture, DataUtils, HalfFloatType, Float32BufferAttribute, LinearFilter, LinearMipmapLinearFilter,
-  PlaneGeometry, RedFormat, RepeatWrapping,
+  NoColorSpace, PlaneGeometry, RedFormat, RepeatWrapping,
 } from 'three'
 import { randomSequence } from './geometry'
 import { radius } from './world'
@@ -13,10 +13,11 @@ export type Coast = {
 
 // World X and Z increase with U and V. Keep the signed metres in half floats
 // so linear filtering resolves narrow foam without quantised contours.
-export const region = { x: -128, z: -144, width: 256, depth: 224 }
+export const region = { x: -192, z: -208, width: 352, depth: 304 }
 const density = 4
 const width = region.width * density
 const height = region.depth * density
+export const bedProfile = { toe: .18, beachSlope: .24, shelfEdge: 6, offshoreSlope: .14 }
 
 export function bakeShore(coasts: Coast[]) {
   const distance = new Float32Array(width * height).fill(24)
@@ -78,6 +79,7 @@ export function bakeShore(coasts: Coast[]) {
     data[i] = DataUtils.toHalfFloat(land[i] ? -distance[i] : distance[i])
   }
   const texture = new DataTexture(data, width, height, RedFormat, HalfFloatType)
+  texture.colorSpace = NoColorSpace
   texture.magFilter = texture.minFilter = LinearFilter
   texture.needsUpdate = true
   return texture
@@ -94,8 +96,13 @@ export function seabed(mask: DataTexture) {
       const d = DataUtils.fromHalfFloat(data[j * width + i])
       const relief = Math.sin(x * 1.7 + z) * Math.cos(z * 1.2 - x * 0.4)
       const n = points.length / 3
-      points.push(x, -0.18 - Math.max(0, d) * (0.24 + 0.064 * relief), z)
-      if (i && j && d < 12 && d > -2) {
+      const offshore = Math.max(0, d)
+      const depth = bedProfile.toe + offshore * (bedProfile.beachSlope + .026 * relief) +
+        Math.max(0, offshore - bedProfile.shelfEdge) * bedProfile.offshoreSlope
+      points.push(x, -depth, z)
+      // Extend beyond the translucent band so oblique rays cannot expose
+      // the edge of the bed where the surface still has some transmission.
+      if (i && j && d < 23 && d > -4) {
         indices.push(n - stride - 1, n - 1, n, n - stride - 1, n, n - stride)
       }
     }
@@ -171,6 +178,7 @@ export function rippleMap() {
     }
   }
   const texture = new DataTexture(data, size, size)
+  texture.colorSpace = NoColorSpace
   texture.wrapS = texture.wrapT = RepeatWrapping
   texture.magFilter = LinearFilter
   texture.minFilter = LinearMipmapLinearFilter

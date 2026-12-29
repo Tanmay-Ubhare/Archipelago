@@ -1,29 +1,30 @@
 import { MathUtils } from 'three'
 import { brass, chrome, graphite, ivory, orange, Parts, type Point, walnut, type Workshop } from './parts'
 
-const hide = 0xbd542c
-const piping = 0xffe7b7
+const saddle = 0xc68a41
+const bolster = 0xad6b36
+const piping = 0xe1ad65
 
 export function createInterior(shop: Workshop) {
   const seats = new Parts(shop)
-  for (const x of [-0.354, 0.354]) {
-    // Paired saddle leather seats on varnished wooden pedestals.
-    seats.block([x, 0.287, 0.24], [0.51, 0.25, 0.414], 0.043, walnut, 'timber')
-    seats.block([x, 0.393, 0.22], [0.622, 0.064, 0.536], 0.031, 0xaf6434, 'timber')
-    seats.block([x, 0.471, 0.201], [0.612, 0.126, 0.49], 0.062, hide, 'leather')
-    seats.block([x, 0.65, 0.481], [0.619, 0.505, 0.124], 0.06, ivory, 'enamel', [0.22, 0, 0])
-    seats.block([x, 0.671, 0.428], [0.589, 0.485, 0.137], 0.067, hide, 'leather', [0.22, 0, 0])
-    for (let i = -2; i <= 2; i++) {
-      const u = x + 0.089 * i
-      seats.rod([u, 0.531, 0.327], [u, 0.839, 0.396], 0.006, 0x903f27, 'leather')
+  // Low transverse benches leave a clear passenger well and room below the helm.
+  for (const [z, width, backHeight] of [[0.08, 1.27, 0.25], [1.46, 1.38, 0.28]]) {
+    for (const x of [-0.43, 0.43]) {
+      seats.block([x, 0.273, z], [0.18, 0.23, 0.41], 0.026, walnut, 'timber')
     }
-    seats.block([x, 0.88, 0.502], [0.604, 0.08, 0.154], 0.04, hide, 'leather')
-    seats.rod([x - 0.261, 0.849, 0.58], [x + 0.261, 0.849, 0.58], 0.008, piping, 'leather')
+    seats.block([0, 0.377, z], [width, 0.081, 0.49], 0.029, walnut, 'timber')
+    seats.block([0, 0.463, z - 0.018], [width, 0.123, 0.47], 0.058, saddle, 'leather')
+    const backY = 0.493 + backHeight / 2
+    seats.block([0, backY, z + 0.218], [width, backHeight, 0.135], 0.061,
+      bolster, 'leather', [0.12, 0, 0])
+    seats.block([0, backY, z + 0.164], [width - 0.048, backHeight - 0.036, 0.104], 0.05,
+      saddle, 'leather', [0.12, 0, 0])
+    seats.rod([-width / 2 + 0.067, backY + backHeight / 2 - 0.033, z + 0.244],
+      [width / 2 - 0.067, backY + backHeight / 2 - 0.033, z + 0.244], 0.006, piping, 'leather')
+    for (const x of [-width / 6, width / 6]) {
+      seats.rod([x, 0.524, z - 0.186], [x, 0.524, z + 0.08], 0.003, bolster, 'leather')
+    }
   }
-  seats.block([0, 0.282, 1.468], [1.395, 0.26, 0.536], 0.035, walnut, 'timber')
-  seats.block([0, 0.45, 1.447], [1.389, 0.124, 0.519], 0.061, ivory, 'leather')
-  seats.block([0, 0.572, 1.711], [1.39, 0.27, 0.126], 0.061, hide, 'leather', [0.12, 0, 0])
-  seats.rod([-0.64, 0.656, 1.661], [0.64, 0.656, 1.661], 0.008, piping, 'leather')
 
   // A four-band life ring clipped inside the port gunwale.
   const center: Point = [-0.68, 0.42, 0.9]

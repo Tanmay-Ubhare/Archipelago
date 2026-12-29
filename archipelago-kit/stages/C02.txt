@@ -1,0 +1,17 @@
+C02  |  Mangrove fork
+
+OPEN ONLY THESE IMAGES
+archipelago-kit/refs/09-mangrove-waterways.png
+archipelago-kit/refs/22-master-world.png
+
+IMPLEMENT
+1. Connect the waterfall area to the southeast lagoon. Split the channel around a rooted islet and rejoin it beyond the bridge. Keep left broad and right short. Check actual hull width plus turning margin under the arch. Keep bridge supports on dry banks.
+
+2. Build modular stilt roots, edge lily pads and orange flowers at the shortcut entrance. Place one kingfisher on a root. Trigger a short flight toward the waterfall on approach and wait until player leaves before resetting.
+
+3. Use camera occlusion detection under the bridge. Lower or retract the camera before impact and return gradually. Exclude overhanging leaves from boat collision.
+
+ACCEPTANCE
+Navigate both directions at low and high speed, including portrait. No camera inside bridge, hidden solid roots or trapped boat. Both routes rejoin.
+
+Apply AGENTS.md checks. If passed update checkpoint to C03. Otherwise keep C02 active and record exact remaining step. Stop here.

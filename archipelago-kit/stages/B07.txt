@@ -1,0 +1,16 @@
+B07  |  Lighthouse and contact
+
+OPEN ONLY THESE IMAGES
+archipelago-kit/refs/06-lighthouse.png
+
+IMPLEMENT
+1. Place the striped tower on the southeast bluff, steps and safe sheltered berth on the opposite side. Use an emissive rotating lens, faded cone and range-limited spill. Avoid full-screen glare when the beam crosses camera.
+
+2. Place three physical radio keys for approved email, GitHub and LinkedIn. Link them through the shared contact data. Use normal accessible links activated by the visitor. Open mail composer only. Keep résumé tray inactive without an approved public document.
+
+3. Animate dial and lamp locally. No microphone access. If no approved audio exists, keep microphone decorative.
+
+ACCEPTANCE
+Check exact destinations, blocked pop-up fallback and résumé file availability without submitting anything. Verify clear return and dawn/dusk beam behavior after D02.
+
+Apply AGENTS.md checks. If passed update checkpoint to B08. Otherwise keep B07 active and record exact remaining step. Stop here.

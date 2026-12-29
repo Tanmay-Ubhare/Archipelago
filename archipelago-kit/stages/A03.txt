@@ -1,0 +1,17 @@
+A03  |  Lighting and atmospheric depth
+
+OPEN ONLY THESE IMAGES
+archipelago-kit/refs/16-day-sunset-night.png
+archipelago-kit/refs/18-modular-assets.png
+
+IMPLEMENT
+1. Set sRGB inputs centrally. Sand #e8c48a, rock #9a5b45, leaves #4f8f3a and #8dbb4a, wood #8a5a36, roof #c4512d. Keep normals and data masks linear. Verify output transformation occurs once.
+
+2. Start with a warm directional light 30–40 degrees above the horizon and cool hemisphere fill. Fit the shadow camera to the playable foreground, tune normal bias on the sample dock and avoid shadow shimmer. Add a subtle vertex-height tint and baked contact shade under eaves and plants.
+
+3. Build two or three irregular ridge silhouettes at different distances. Reduce contrast and shift toward sky color with depth. Leave openings to the ocean. Check around the full orbit.
+
+ACCEPTANCE
+Compare sample in sun and shade. Roof, side and front planes must separate. Check grounded posts, visible shadow detail, no abrupt mountain wall or fog seam.
+
+Apply AGENTS.md checks. If passed update checkpoint to A04. Otherwise keep A03 active and record exact remaining step. Stop here.

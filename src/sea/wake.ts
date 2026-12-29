@@ -1,13 +1,15 @@
 import {
   BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, MathUtils, Mesh, InstancedMesh, Matrix4, PlaneGeometry,
-  ShaderMaterial, Vector3, type Object3D,
+  ShaderMaterial, Vector3, type DataTexture, type Object3D, type Vector4,
 } from 'three'
 import type { Drive } from './simulation'
 
-const capacity = 160, spacing = .24, lifetime = 2.5
+const capacity = 160
+export const wakeLifetime = 2.5
 const columns = 5, washRows = 17
 const vertices = (2 * (capacity + 1) + washRows) * columns
 type Height = (x: number, z: number) => number
+type Shoreline = { texture: DataTexture; region: Vector4; distance: (x: number, z: number) => number }
 const flat = () => 0
 
 // Centre and half-beam encode both anchor positions and their original outward axes.
@@ -33,6 +35,10 @@ class Sample {
 
 const foam = /* glsl */ `
 uniform float seconds;
+#ifdef USE_SHORE
+uniform sampler2D shore;
+uniform vec4 region;
+#endif
 varying vec2 world;
 varying vec4 band;
 float hash(vec2 p) {
@@ -47,6 +53,10 @@ float noise(vec2 p) {
              mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
 }
 void main() {
+  #ifdef USE_SHORE
+    float coast = texture2D(shore, (world - region.xy) / region.zw).r;
+    if (coast <= 0.) discard;
+  #endif
   float age = band.z, jet = band.w;
   float t = seconds * (.32 + jet * 1.6);
   vec2 p = world * 2.4;
@@ -57,6 +67,9 @@ void main() {
   float veil = (1.-smoothstep(.06,.94,edge)) * (1.-smoothstep(.7,1.,abs(band.x)));
   float froth = smoothstep(.27,.64,.54*holes + .31*bubbles + .15*swirl - .17*age);
   float alpha = band.y * veil * (.15 + .85*froth);
+  #ifdef USE_SHORE
+    alpha *= smoothstep(0., .38, coast);
+  #endif
   gl_FragColor = vec4(mix(vec3(.36,.83,.81),vec3(.88,.99,.96),froth),alpha);
   #include <colorspace_fragment>
 }
@@ -98,16 +111,26 @@ export class Wake {
   private vertex = 0
   private index = 0
   private maxSpeed: number
+  private readonly spacing: number
   private height: Height = flat
 
-  readonly spray: BowSpray
+  readonly spray: WaterSpray
   private wash = 0
   private jet = new Vector3()
+  private jetDirection = new Vector3()
 
-  constructor(maxSpeed: number, low = false) {
-    this.spray = new BowSpray(low)
+  constructor(maxSpeed: number, low = false, shoreline?: Shoreline) {
+    this.spray = new WaterSpray(low, shoreline?.distance)
+    if (shoreline) {
+      const material = this.mesh.material
+      material.defines.USE_SHORE = 1
+      material.uniforms.shore = { value: shoreline.texture }
+      material.uniforms.region = { value: shoreline.region }
+    }
     if (low) this.mesh.material.uniforms.bias.value = .052
     this.maxSpeed = maxSpeed
+    // Retain a full fade even at maximum boost without growing the buffers.
+    this.spacing = Math.max(.24, maxSpeed * wakeLifetime / (capacity - 2))
     this.geometry.setAttribute('position', this.positions)
     this.geometry.setAttribute('ribbon', this.bands)
     this.geometry.setIndex(this.indices)
@@ -139,7 +162,7 @@ export class Wake {
   }
 
   private record(time: number) {
-    while (this.count && time - this.at(0).born >= lifetime) {
+    while (this.count && time - this.at(0).born >= wakeLifetime) {
       this.first = (this.first + 1) % capacity
       this.count--
     }
@@ -158,11 +181,11 @@ export class Wake {
     }
     // Resample long render frames. The live endpoint fills the fractional last segment.
     let distance = Math.hypot(now.x - prev.x, now.z - prev.z)
-    while (distance >= spacing) {
+    while (distance >= this.spacing) {
       const next = this.append()
-      next.between(prev, now, spacing / distance)
+      next.between(prev, now, this.spacing / distance)
       prev = next
-      distance -= spacing
+      distance -= this.spacing
     }
   }
 
@@ -189,7 +212,7 @@ export class Wake {
     const live = this.writing && this.current.born > last.born
     for (let i = 0; i < this.count + Number(live); i++) {
       const p = i === this.count ? this.current : this.at(i)
-      const age = (time - p.born) / lifetime
+      const age = (time - p.born) / wakeLifetime
       const strength = Math.min(1, Math.abs(p.speed) / this.maxSpeed)
       const outward = side / Math.hypot(p.dx, p.dz)
       const nx = p.dx * outward, nz = p.dz * outward
@@ -212,6 +235,7 @@ export class Wake {
     const axis = propeller.matrixWorld.elements
     const length = 1 / Math.hypot(axis[8], axis[10])
     const x = axis[8] * length, z = axis[10] * length
+    this.jetDirection.set(x, 0, z)
     for (let j = 0; j < washRows; j++) {
       const t = j / (washRows - 1)
       const along = t * (1.25 + this.wash * 2.6) - .27
@@ -229,7 +253,8 @@ export class Wake {
     const elapsed = time - this.lastTime
     // Six ticks at most. Allow for stern swing in addition to forward travel.
     const reach = .08 + Math.min(.1, elapsed) * (this.maxSpeed + 4)
-    if (this.lastTime >= 0 && (elapsed < 0 || Math.hypot(x - p.x, z - p.z) > reach)) this.reset()
+    if (this.lastTime >= 0 && (elapsed < 0 || elapsed >= wakeLifetime ||
+      Math.hypot(x - p.x, z - p.z) > reach)) this.reset()
     const dt = this.lastTime < 0 ? 0 : Math.min(.1, elapsed)
     this.lastTime = time
     p.x = x
@@ -244,7 +269,8 @@ export class Wake {
     this.strip(-1, time)
     this.strip(1, time)
     if (propeller) this.plume(propeller, drive, dt)
-    if (!reduced) this.spray.update(p, dt, turn, height, this.maxSpeed)
+    if (!reduced) this.spray.update(p, dt, turn, height, this.maxSpeed, this.jet, this.jetDirection,
+      propeller ? this.wash * MathUtils.smoothstep(Math.abs(drive.speed), .4, 9) : 0)
     else if (this.spray.mesh.visible) this.spray.reset()
     this.geometry.setDrawRange(0, this.index)
     this.mesh.visible = this.index > 0
@@ -256,16 +282,19 @@ export class Wake {
 }
 
 // Small camera-facing droplets. The instance matrix packs XY diameter and Z opacity.
-class BowSpray {
+class WaterSpray {
   readonly mesh: InstancedMesh
   private pool: { origin: Vector3; velocity: Vector3; size: number; age: number }[]
   private matrix = new Matrix4()
   private cursor = 0
-  private budget = 0
+  private bowBudget = 0
+  private motorBudget = 0
   private seed = 17
+  private readonly shoreDistance: (x: number, z: number) => number
 
-  constructor(low: boolean) {
+  constructor(low: boolean, shoreDistance: (x: number, z: number) => number = () => Infinity) {
     const limit = low ? 24 : 72
+    this.shoreDistance = shoreDistance
     this.pool = Array.from({ length: limit }, () => ({
       origin: new Vector3(), velocity: new Vector3(), size: 0, age: -1,
     }))
@@ -293,13 +322,13 @@ class BowSpray {
     }), limit)
     this.mesh.instanceMatrix.setUsage(DynamicDrawUsage)
     this.mesh.frustumCulled = false
-    this.mesh.name = 'Bow spray'
+    this.mesh.name = 'Boat spray'
     this.reset()
   }
 
   reset() {
     for (const drop of this.pool) drop.age = -1
-    this.budget = this.cursor = this.mesh.count = 0
+    this.bowBudget = this.motorBudget = this.cursor = this.mesh.count = 0
     this.mesh.visible = false
   }
 
@@ -308,32 +337,50 @@ class BowSpray {
     return this.seed / 4294967296
   }
 
-  update(p: Sample, dt: number, turn: number, height: Height, maxSpeed: number) {
+  private emit(x: number, z: number, vx: number, vy: number, vz: number, size: number, age: number, height: Height) {
+    if (this.shoreDistance(x, z) <= 0) return
+    const drop = this.pool[this.cursor]
+    this.cursor = (this.cursor + 1) % this.pool.length
+    drop.origin.set(x, height(x, z) + .025, z)
+    drop.velocity.set(vx, vy, vz)
+    drop.size = size
+    drop.age = age
+  }
+
+  update(p: Sample, dt: number, turn: number, height: Height, maxSpeed: number,
+      jet: Vector3, axis: Vector3, turbulence: number) {
     const intensity = MathUtils.smoothstep(p.speed, 1, maxSpeed)
-    if (!intensity && !this.mesh.count) return
+    if (!intensity && !turbulence && !this.mesh.count) return
     const scale = 1 / Math.hypot(p.dx, p.dz)
     const rx = p.dx * scale, rz = p.dz * scale
     const rate = this.pool.length * intensity * (.67 + .32 * Math.min(1, Math.abs(turn)))
-    this.budget += dt * rate
+    this.bowBudget += dt * rate
     // Stagger pairs within the render interval, even at the six-tick catch-up limit.
-    while (this.budget >= 1) {
-      this.budget--
-      const lag = this.budget / rate
+    while (this.bowBudget >= 1) {
+      this.bowBudget--
+      const lag = this.bowBudget / rate
       for (let side = -1; side <= 1; side += 2) {
-        const drop = this.pool[this.cursor]
-        this.cursor = (this.cursor + 1) % this.pool.length
         const along = 3.75 + this.random() * .45 - p.speed * lag
         const across = side * (.72 + .07 * this.random())
         const x = p.x + rz * along + rx * across
         const z = p.z - rx * along + rz * across
-        drop.origin.set(x, height(x, z) + .025, z)
         const outward = side * (.85 + this.random() * 1.8)
         const forward = p.speed * (.28 + this.random() * .26)
-        drop.velocity.set(rx * outward + rz * forward, .7 + this.random() * (1 + intensity),
-          rz * outward - rx * forward)
-        drop.size = .052 + .083 * this.random()
-        drop.age = lag - dt
+        this.emit(x, z, rx * outward + rz * forward, .7 + this.random() * (1 + intensity),
+          rz * outward - rx * forward, .052 + .083 * this.random(), lag - dt, height)
       }
+    }
+    const motorRate = this.pool.length * .42 * turbulence
+    this.motorBudget += motorRate * dt
+    while (this.motorBudget >= 1) {
+      this.motorBudget--
+      const lag = this.motorBudget / motorRate
+      const behind = .34 + this.random() * .68
+      const across = (this.random() - .5) * .7
+      const x = jet.x + axis.x * behind + axis.z * across - rz * p.speed * lag
+      const z = jet.z + axis.z * behind - axis.x * across + rx * p.speed * lag
+      this.emit(x, z, axis.x * 1.5 + axis.z * across, .72 + this.random() * .9,
+        axis.z * 1.5 - axis.x * across, .046 + .055 * this.random(), lag - dt, height)
     }
     let count = 0
     for (let i = 0; i < this.pool.length; i++) {
@@ -343,11 +390,12 @@ class BowSpray {
       const x = d.origin.x + d.velocity.x * t, z = d.origin.z + d.velocity.z * t
       const y = d.origin.y + d.velocity.y * t - 4.905 * t * t
       const above = y - height(x, z)
-      if (above <= 0 || t > .7) {
+      const wet = this.shoreDistance(x, z)
+      if (above <= 0 || t > .7 || wet <= 0) {
         d.age = -1
         continue
       }
-      const opacity = .84 * MathUtils.smoothstep(above, 0, .1)
+      const opacity = .84 * MathUtils.smoothstep(above, 0, .1) * MathUtils.smoothstep(wet, 0, .18)
       this.matrix.makeScale(d.size, d.size * 1.25, opacity).setPosition(x, y, z)
       this.mesh.setMatrixAt(count++, this.matrix)
     }

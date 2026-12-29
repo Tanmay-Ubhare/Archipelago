@@ -1,6 +1,6 @@
-import { CylinderGeometry, Mesh, MeshStandardMaterial } from 'three'
+import { ShaderMaterial, CylinderGeometry, Mesh, MeshStandardMaterial } from 'three'
 import { Geometry, randomSequence, type Point } from './geometry'
-import { lightCoast, world } from './world'
+import { lightCoast, lighthouseSource } from './world'
 import { makePalm } from './islands'
 import type { Boundaries } from './collisions'
 
@@ -60,6 +60,18 @@ function beacon(g:Geometry) {
   const ribs=new Geometry()
   for(let i=-4;i<=4;i++) ribs.ring([0,i*.153,0],[.61-i*i*.006,.61-i*i*.006,.73],0xffe8a1,[Math.PI/2,0,0])
   for(const k of [-1,1]) ribs.post([.35,-.78,k*.56],[.35,.78,k*.56],.073,brass)
+  const beam=new Mesh(new CylinderGeometry(4,.52,33,32,1,true).rotateZ(-Math.PI/2),
+    new ShaderMaterial({
+      transparent:true,depthWrite:false,
+      vertexShader:`varying float range; varying float distanceToEye;
+        void main(){range=uv.y;vec4 p=modelViewMatrix*vec4(position,1.);
+        distanceToEye=length(p.xyz);gl_Position=projectionMatrix*p;}`,
+      fragmentShader:`varying float range; varying float distanceToEye;
+        void main(){float a=.21*pow(1.-range,2.)*smoothstep(2.,9.,distanceToEye);
+        gl_FragColor=vec4(1.,.86,.49,a);}`
+    }))
+  beam.position.set(17,0,0)
+  lens.add(beam)
   lens.add(ribs.build('Rotating optic',false,.32))
   return {lens,glass}
 }
@@ -105,7 +117,7 @@ function keeper(g:Geometry) {
   for(let i=0;i<3;i++) g.box([-69.54+i*.36,4.5-i*.2,49],[.42,.23,1.68],0xc89c73)
 }
 
-export function lighthouse(bounds:Boundaries) {
+export function lighthouse(bounds:Pick<Boundaries, 'outline' | 'shore'>) {
   const g=new Geometry(bounds), random=randomSequence(2601)
   const {x,z,outline}=lightCoast
   const shore=outline.map(([u,v]):Point=>[u,.055,v])
@@ -171,7 +183,7 @@ export function lighthouse(bounds:Boundaries) {
       g.rock([-68.7+random(),4.63,v],[.12,.13,.13],i%2?0xf69840:0xffeddf)
     }
   }
-  for(const [a,b,c,d] of world.lighthouse.boundaries.piers){
+  for(const [a,b,c,d] of lighthouseSource.boundaries.piers){
     const n=Math.ceil((d-b)/.27)
     for(let j=0;j<n;j++)g.box([(a+c)/2,1.28,b+(d-b)*(j+.5)/n],[c-a,.18,(d-b)/n-.012],
       [0xac7243,0xb0794a,0x965c38][j%3])
@@ -206,15 +218,17 @@ export function lighthouse(bounds:Boundaries) {
   g.post([-65.52,5.43,42],[-65.32,5.48,42],.18,iron)
   for(const v of [43,44.4])g.box([-68,4.26,v],[.56,.52,.13],iron)
   for(let i=0;i<3;i++)g.box([-68.23+i*.23,4.55,43.7],[.21,.12,1.86],wood)
-  g.post([-60,1,43],[-60,7,43],.061,ivory)
+  // Keep the signal mast on the outer pier, clear of the radio sightline.
+  const mastZ=48.05
+  g.post([-57,1,mastZ],[-57,7,mastZ],.061,ivory)
   const flag=new Geometry()
   for(let i=0;i<3;i++)flag.face([clay,ivory,teal][i],[0,-i*.27,0],[0,-i*.27,1.34],[0,-(i+1)*.27,1.34],[0,-(i+1)*.27,0])
   const pennant=flag.build('Signal pennant',false)
-  pennant.position.set(-60,6.92,43)
+  pennant.position.set(-57,6.92,mastZ)
   const island=g.build('Light station',true)
   island.add(pennant,lens,glass)
   const station=new Geometry()
-  for(const u of [-2.52,2.52])for(const v of [-1,.55]){
+  for(const u of [-2.52,2.52])for(const v of [-1,.03]){
     station.post([u,1.28,v],[u,4.26,v],.116,wood)
     station.post([u,3.42,v],[u*.72,4.19,v],.085,wood)
     station.post([u,1.36,v],[u,1.64,v],.149,iron)
@@ -224,7 +238,7 @@ export function lighthouse(bounds:Boundaries) {
   for(let i=-13;i<=13;i++) for(const k of [-1,1])
     station.post([i*.214,4.92,-.23],[i*.214,4.26,-.23+k*1.37],.134,tile[Math.abs(i)%4])
   station.post([-3,4.95,-.23],[3,4.95,-.23],.155,clay)
-  station.beveledBox([0,1.91,.12],[4.87,.22,.98],wood)
+  station.beveledBox([0,1.91,.12],[6.1,.22,.98],wood)
   // Brass escutcheons, receiver coils and a tuning scale between the radios.
   station.beveledBox([0,2.19,.2],[1.47,.31,.51],brass)
   station.box([0,2.2,.46],[1.32,.21,.02],iron)
@@ -242,12 +256,29 @@ export function lighthouse(bounds:Boundaries) {
     station.box([k*1.57,2.19,.26],[1,.31,.49],iron)
     for(let i=0;i<5;i++)station.post([k*1.57-.34+i*.17,2.2,.51],[k*1.57-.34+i*.17,2.2,.55],.052,i%2?brass:ivory)
   }
+  // Receiver housing, decorative microphone and empty document tray.
+  station.beveledBox([0,3,-.099],[4.14,1.99,.18],teal)
+  for(const x of [-2.57,2.57])station.box([x,1.95,.27],[.5,.14,.7],wood)
+  station.post([-2.52,2,.26],[-2.52,2.59,.26],.049,brass)
+  station.beveledBox([-2.52,2.79,.26],[.38,.58,.29],brass)
+  for(let j=0;j<6;j++)station.box([-2.52,2.62+.067*j,.41],[.28,.026,.02],iron)
+  station.box([2.58,2.1,.27],[.76,.15,.68],wood)
+  for(const x of [2.23,2.93])station.box([x,2.22,.27],[.07,.21,.68],brass)
   const office=station.build('Coastal radio office',true)
   office.rotation.y=Math.PI/2
-  office.position.set(world.lighthouse.focus.x,0,world.lighthouse.focus.z)
+  office.scale.setScalar(.76)
+  office.position.set(lighthouseSource.focus.x,.37,lighthouseSource.focus.z)
+  const needle=new Mesh(new CylinderGeometry(.012,.014,.18,6),new MeshStandardMaterial({color:clay}))
+  needle.position.set(0,2.2,.506)
+  const lamp=new Mesh(new CylinderGeometry(.055,.055,.08,12).rotateX(Math.PI/2),new MeshStandardMaterial({color:brass,emissive:0xff9226}))
+  lamp.position.set(.69,2.2,.511)
+  office.add(needle,lamp)
   island.add(office)
   return {island,office,update(time:number){
     lens.rotation.y=time*.54
+    lens.material.emissiveIntensity=.91+.22*Math.cos(time*.54)
+    needle.position.x=.37*Math.sin(time*1.27)
+    lamp.material.emissiveIntensity=1.4+.48*Math.sin(time*2.2)
     pennant.rotation.y=.4+.13*Math.sin(time*2.2)+.035*Math.sin(time*5)
   }}
 }

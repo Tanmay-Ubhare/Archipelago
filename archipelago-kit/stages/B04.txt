@@ -1,0 +1,16 @@
+B04  |  Shipyard and contribution desk
+
+OPEN ONLY THESE IMAGES
+archipelago-kit/refs/03-shipyard.png
+
+IMPLEMENT
+1. Align inclined slipway and keel, six thick curved ribs and lower half-planking on timber cradles. Set the teal-shutter workshop alongside it and frame the race start from the pier.
+
+2. Build a clipped blueprint on a slanted drafting table. Bind previous/next to verified PR records. Show repository, number, short description and actual status. Start by checking existing records for mass-ai-atlas #62 and truecharts-domain-calc #41. Never infer a merge from the image.
+
+3. Animate one sheet swap, then stamp only verified merged records. Lever opens matching PR. Provide keyboard equivalent and disable unavailable links.
+
+ACCEPTANCE
+Read across the channel, then inspect both records. Match lever URL, title and stamp after fast changes. No decorative lumber blocks the berth.
+
+Apply AGENTS.md checks. If passed update checkpoint to B05. Otherwise keep B04 active and record exact remaining step. Stop here.

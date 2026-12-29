@@ -2,7 +2,7 @@
 
 **36 core stages · 5 optional stages · one task per chat**
 
-Build an original playable 3D coastal portfolio for Tanmay Ubhare. A visitor pilots a small motorboat from a Konkan fishing harbour to project exhibits, or reads the same work immediately in a vertically scrolling Quick Portfolio.
+Build an original playable 3D coastal portfolio for Tanmay Ubhare. A visitor pilots a small motorboat from a coastal fishing harbour to project exhibits, or reads the same work immediately in a vertically scrolling Quick Portfolio.
 
 ## Start here
 
@@ -113,7 +113,7 @@ awk -v id=12 '/^## / || /^### / {p=($0=="### Execution rules" || index($0,"### S
 
 ### Art direction
 
-Use an original, polished miniature of the Konkan coast. Think terracotta roofs, red laterite stone, coconut palms, sun-bleached timber and warm afternoon shadows. The ivory boat with orange trim is the brightest foreground object. The yellow project crane is the main destination. Place the jetty left and keep the water lane open. Use gentle bevels, contact shadows and restrained details. Avoid stock dashboard cards, neon glass, giant floating logos and anime avatars.
+Use an original, polished miniature of the coastline. Think terracotta roofs, red laterite stone, coconut palms, sun-bleached timber and warm afternoon shadows. The ivory boat with orange trim is the brightest foreground object. The yellow project crane is the main destination. Place the jetty left and keep the water lane open. Use gentle bevels, contact shadows and restrained details. Avoid stock dashboard cards, neon glass, giant floating logos and anime avatars.
 
 Use deep blue #075985, lagoon #0891B2, shallows #67E8D5, foam #F0FDFA, sand #F5D6A1 and orange #F97316. Set reading panels in dark ink #102D38 on warm paper #FFF9ED. Use readable sans-serif type. No separate education or achievement section.
 
@@ -286,7 +286,7 @@ Enable the home and project docks. Show one nearest prompt inside 9 m and hide o
 
 Use this harbour as the visual standard for all later islands.
 
-### Stage 16 — Build the Konkan shoreline
+### Stage 16 — Build the coastal shoreline
 
 **Scope** — home terrain, jetty and foam mask
 

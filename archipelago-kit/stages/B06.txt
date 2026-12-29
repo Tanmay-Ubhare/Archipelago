@@ -1,0 +1,16 @@
+B06  |  Observatory and skills
+
+OPEN ONLY THESE IMAGES
+archipelago-kit/refs/05-observatory.png
+
+IMPLEMENT
+1. Route steps up the hill. Separate circular base, rotating dome, sliding aperture and pivoted telescope. Set mechanical angle limits so barrel clears rim. Frame both instrument and telescope from inside.
+
+2. Transform approved skill-to-project relationships into selectable brass stars. Pointer and keys change active skill, rotate dial by shortest arc, update display and aim telescope together. Link View Project to B03 case study by stable ID. Avoid proficiency scores.
+
+3. Use a restrained star shader inside the dome only. Restore previous world lighting on exit. Show text alternative for motion-sensitive users.
+
+ACCEPTANCE
+Select two skills with distinct evidence, verify deep link and Back restore selection. Skip or disable examples lacking approved evidence. Test dome extremes.
+
+Apply AGENTS.md checks. If passed update checkpoint to B07. Otherwise keep B06 active and record exact remaining step. Stop here.

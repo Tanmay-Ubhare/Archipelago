@@ -70,6 +70,7 @@ function island(shape: Geometry, land: Coast, random: () => number, bounds: Boun
       const r = (0.55 + random() * 0.83) * Math.min(2, rx / 10)
       const h = r * (0.65 + random())
       const sx = x + u * (0.52 + j * 0.1), sz = z + v * (0.52 + j * 0.1)
+      if (land===coasts[5] && sx>49 && sx<57 && sz> -39)continue
       if (port && sx > -17 && sz > -91 && sx < 10) continue
       shape.rock([sx, height, sz], [r, h, r], shrub[(i + j) % shrub.length], [0, i, 0.25])
     }
@@ -122,6 +123,7 @@ export function addIslands(near: Geometry, far: Geometry, bounds: Boundaries) {
       const x = land.x + direction * land.rx * r * Math.cos(a) * 0.84
       const z = land.z + land.rz * r * Math.sin(a) * 0.84
       const size = 0.95 + random() * 2.75
+      if(land===coasts[5] && x>48 && x<58 && z> -38)continue
       far.rock([x, 0.7, z], [size, size * 1.2, size], stone[i % 5], [0.2, a, 0.18])
     }
   }
@@ -139,7 +141,7 @@ export function addIslands(near: Geometry, far: Geometry, bounds: Boundaries) {
     makePalm(tree, x, y, z, height, lean)
     const pivot = new Group()
     pivot.position.set(x, y, z)
-    const model = tree.build('Palm', zone === near)
+    const model = tree.build('Palm', true, zone === near ? .71 : .78)
     model.position.copy(pivot.position).negate()
     pivot.add(model)
     palms.push(pivot)
@@ -159,18 +161,11 @@ export function addIslands(near: Geometry, far: Geometry, bounds: Boundaries) {
   for (const land of coasts.slice(5)) {
     for (let i = 0; i < 10; i++) {
       const x = land.x + (random() - 0.5) * land.rx * 1.3
-      palm(far, x, land.height, land.z + random() * 5, 4 + random() * 5, random() * 3 - 1.5)
+      const z=land.z+random()*5, h=4+random()*5, lean=random()*3-1.5
+      if(land===coasts[5] && x>48 && x<66 && z> -48)continue
+      palm(far,x,land.height,z,h,lean)
     }
   }
 
-  // Overlapping forested headlands and the hazier, higher ridge beyond the harbour.
-  for (let i = 0; i < 38; i++) {
-    const x = (i % 19 - 9) * 19
-    const z = (i < 19 ? -110 : -146) + random() * 9
-    const valley = Math.min(1, Math.abs(x) / 65)
-    const h = (i < 19 ? 6 : 10) + (10 + random() * 11) * valley
-    far.rock([x, -3, z], [22 + random() * 11, h, 15], i < 19 ? 0x386d65 : 0x47646c,
-      [0.07, random() * 0.34, random() * 0.19])
-  }
   return palms
 }

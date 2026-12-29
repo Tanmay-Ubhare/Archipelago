@@ -1,6 +1,7 @@
 import { limits, safeSpawn, type Boundaries } from './collisions'
 import { coasts, destinations, radius, type Destination } from './world'
-import { buoyStations, passages } from './routes'
+import { buoyStations, geographicRoutes, passages, raceMark } from './routes'
+import { explorationSites } from './geography'
 import type { Pose } from './simulation'
 
 // One SVG unit per metre. Include the northern ridge beyond the sailing limit.
@@ -41,8 +42,12 @@ export function seascape() {
     ([x,z,r,b]) => `<rect x="${x}" y="${z}" width="${r-x}" height="${b-z}"/>`)).join('')
   const gates = buoyStations.filter(buoy=>available(buoy.id)).map(buoy =>
     `<circle cx="${buoy.x}" cy="${buoy.z}" r="1.25" fill="${buoy.port ? '#b43921' : '#087053'}" stroke="#fff9ed" stroke-width=".5"/>`).join('')
-  const tracks = passages.filter(p=>available(p.id)).map(p=>
-    `<polyline points="${p.points.map(({x,z})=>x+','+z).join(' ')}"/>`).join('')
+  const track = (points: readonly Pick<Pose,'x'|'z'>[]) =>
+    `<polyline points="${points.map(({x,z})=>x+','+z).join(' ')}"/>`
+  const tracks = passages.filter(p=>available(p.id)).map(p=>track(p.points)).join('')
+  const geographicTracks = geographicRoutes.map(p=>track(p.points)).join('')
+  const sites = Object.values(explorationSites).map(({name,anchor})=>
+    `<text x="${anchor.x}" y="${anchor.z}" text-anchor="middle">${name}</text>`).join('')
   return `<svg class="waters" viewBox="${frame.x} ${frame.z} ${frame.width} ${frame.height}" aria-hidden="true">
     <defs>
       <pattern id="lat" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M0 20V0H20" fill="none" stroke="#206a68" stroke-width=".32"/></pattern>
@@ -51,14 +56,17 @@ export function seascape() {
     </defs>
     <use href="#land" stroke="#92cfc6" stroke-width="14"/>
     <use href="#land" stroke="#b8e1cc" stroke-width="8"/>
-    <rect x="-120" y="-120" width="240" height="200" fill="url(#lat)"/>
+    <rect x="${frame.x}" y="${frame.z}" width="${frame.width}" height="${frame.height}" fill="url(#lat)"/>
     <rect x="${west}" y="${north}" width="${east-west}" height="${south-north}" stroke="#316e70" stroke-width=".32" stroke-dasharray="2 1" fill="none"/>
     <use href="#land" stroke="#914f3d" stroke-width=".62" fill="#efcf96"/>
     <use href="#land" fill="url(#hatch)"/>
     <g fill="#80513e">${piers}</g>
     <g stroke="#175d63" stroke-width=".7" stroke-dasharray="2 2" fill="none">${tracks}</g>
+    <g stroke="#397b75" stroke-width=".65" stroke-dasharray="1.2 1.8" fill="none">${geographicTracks}</g>
+    <g fill="#174955" stroke="#afd5ce" stroke-width=".65" paint-order="stroke" font-size="3.8">${sites}</g>
+    <path d="M${raceMark.x-6.3} ${raceMark.z}h12.6" stroke="#a4422d" stroke-width="1" stroke-dasharray="1.3 1.3"/>
     ${gates}
-    <g transform="translate(87 -95)" fill="#174955" text-anchor="middle">
+    <g transform="translate(-94 48)" fill="#174955" text-anchor="middle">
       <circle r="10" fill="none" stroke="currentColor" stroke-width=".3"/>
       <path d="M0 -14L2 -2L14 0L2 2L0 14L-2 2L-14 0L-2 -2Z"/>
       <path d="M0 0V-14L2 -2Z" fill="#bf4424"/>

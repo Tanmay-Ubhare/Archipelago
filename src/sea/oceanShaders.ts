@@ -1,5 +1,6 @@
 import { waveGLSL } from './waves'
 import { skyGradient } from './lighting'
+import { bedProfile } from './oceanFields'
 
 export const bedVertex = /* glsl */ `
 #include <fog_pars_vertex>
@@ -30,10 +31,11 @@ void main() {
   #ifndef LOW_WATER
     vec2 bend = texture2D(ripples, p * .056 + seconds * vec2(.008,-.005)).rg - .5;
     float cells = texture2D(ripples, p * .092 + bend * .026 + seconds * .003).a;
-    float rays = 1. - smoothstep(.01,.135,cells);
-    floorTint += vec3(.32,.46,.28) * rays * (.6 + bend.x);
+    float rays = 1. - smoothstep(.012,.110,cells);
+    float depth = max(-bed.y, 0.);
+    floorTint += vec3(.38,.47,.30) * rays * (.65 + bend.x) * exp(-depth * .57);
   #endif
-  gl_FragColor = vec4(mix(vec3(.015,.32,.34), floorTint, exp(bed.y * .78)), 1.);
+  gl_FragColor = vec4(mix(vec3(.034,.24,.23), floorTint, exp(bed.y * .30)), 1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
@@ -76,8 +78,9 @@ export const surfaceFragment = /* glsl */ `
 #include <shadowmask_pars_fragment>
 varying vec2 waveSlope;
 varying vec3 surface;
-uniform sampler2D shore, ripples;
-uniform vec4 region, hull, markers;
+uniform sampler2D shore, ripples, contacts;
+uniform vec4 region, hull;
+uniform vec3 oceanPalette[5];
 uniform mat4 worldToBoat;
 uniform float seconds;
 uniform vec3 sun, sunTint;
@@ -92,67 +95,77 @@ float hullDistance(vec2 p) {
   return length(max(edge,0.)) + min(max(edge.x,edge.y),0.) - .105;
 }
 
+float crestBand(float distance, float centre, float width, float aa) {
+  return 1. - smoothstep(width, width + aa, abs(distance - centre));
+}
+
 void main() {
   vec2 p = surface.xz;
   vec3 eye = normalize(cameraPosition - surface);
   float detail = 1. - smoothstep(24.,93.,length(cameraPosition - surface));
-  float d = texture2D(shore, (p - region.xy) / region.zw).r;
+  vec2 uv = (p - region.xy) / region.zw;
+  float d = texture2D(shore, uv).r;
+  // The texture has 16 primary noise cells per repeat. Both sample fields
+  // are anchored in world metres even as the water mesh follows the launch.
   mat2 turn = mat2(.8,.6,-.6,.8);
-  vec4 swell = texture2D(ripples, p * vec2(.015,.028) + seconds * vec2(.004,-.006));
-  vec4 chop = texture2D(ripples, turn * p * vec2(.044,.081) + seconds * vec2(-.008,.013) + swell.b * .035);
-  vec2 slopes = (swell.rg - .5) * vec2(.23,.36) + (chop.rg - .5) * turn * .28;
-  float lace = chop.b;
-  #ifndef LOW_WATER
-    vec4 fine = texture2D(ripples, p * turn * vec2(.12,.31) + seconds * vec2(.018,-.027) + chop.b * .024);
-    slopes += turn * (fine.rg - .5) * vec2(.09,.18) * detail;
-    lace = mix(chop.b, fine.b, .49);
-  #endif
-  // Attenuate the shortest highlights towards the horizon.
-  slopes *= .54 + .46 * detail;
-  vec3 n = normalize(vec3(slopes.x - waveSlope.x,1.,slopes.y - waveSlope.y));
+  vec4 swell = texture2D(ripples, (p - seconds * vec2(.17,.06)) / 48.);
+  vec4 chop = texture2D(ripples, turn * (p - seconds * vec2(-.05,.11)) / 12.8);
+  vec2 slopes = (swell.rg - .5) * .24 + (chop.rg - .5) * turn * (.17 * detail);
+  slopes *= .64 + .36 * detail;
+  float lace = swell.b * .36 + chop.b * .64;
+  vec2 gradient = slopes - waveSlope * mix(.94,.71,detail);
+  vec3 n = normalize(vec3(gradient.x,1.,gradient.y));
   float facing = clamp(dot(n,eye),0.,1.);
   float fresnel = pow(1. - facing,5.);
-  float depth = max(0., d + (swell.b - .5) * min(3., d * .55));
-  vec3 tint = mix(vec3(.10,.82,.68),vec3(.003,.30,.46),smoothstep(.5,6.,depth));
-  tint = mix(tint,vec3(.002,.087,.235),smoothstep(5.,18.,depth));
-  tint *= .84 + .31 * swell.b + .15 * chop.b - .4 * slopes.x - .72 * slopes.y;
+  float depth = ${bedProfile.toe} + max(0., d) * ${bedProfile.beachSlope} +
+    max(0., d - ${bedProfile.shelfEdge.toFixed(1)}) * ${bedProfile.offshoreSlope};
+  vec3 tint = mix(oceanPalette[0],oceanPalette[1],smoothstep(.17,1.2,depth));
+  tint = mix(tint,oceanPalette[2],smoothstep(.9,3.4,depth));
+  tint = mix(tint,oceanPalette[3],smoothstep(2.8,6.0,depth));
+  tint *= .84 + .25 * swell.b + .10 * chop.b - dot(slopes,vec2(.46,.58));
   vec3 reflection = reflect(-eye,n);
   vec3 sky = coastalSky(reflection, sun);
-  tint = mix(tint, sky, .018 + .40 * fresnel);
+  tint = mix(tint, sky, .015 + .55 * fresnel);
 
   float spec = max(dot(reflection,sun),0.);
-  float glint = .10 * pow(spec,16.) + .36 * pow(spec,145.);
+  float glint = .08 * pow(spec,21.) + .32 * pow(spec,122.);
   #ifndef LOW_WATER
-    glint += detail * smoothstep(.65,.76,lace) * pow(spec,8.) * .12;
-    // Broken reflections of the bright horizon on short ripples away from
-    // the sun. Keep these cool and weaker than the direct glint.
-    tint += sky * detail * smoothstep(.63,.76,lace) * smoothstep(.075,.19,length(slopes)) * .115;
+    glint += detail * smoothstep(.59,.76,lace) * pow(spec,11.) * .10;
   #endif
   tint += sunTint * glint / (1. + glint);
 
-  float wash = .15 + .66 * swell.b + .24 * (chop.b - .5);
-  float edge = abs(d - wash + .16 * (.5 - lace));
-  float foam = (1. - smoothstep(.015,.145,edge)) * smoothstep(.23,.57,lace);
-  foam += (1. - smoothstep(.0,wash,d)) * (.16 + .55 * lace);
-  vec2 buoy = vec2(abs(p.x) - markers.x, min(abs(p.y - markers.y),abs(p.y - markers.z)));
-  foam += .55 * (1. - smoothstep(.0,.13,abs(length(buoy) - .68))) * lace;
+  float aa = clamp(fwidth(d),.035,.18);
+  float wet = smoothstep(.015,.10 + aa,d);
+  float wash = .14 + .32 * swell.b + .09 * sin(seconds*1.38 + chop.b*7.);
+  float breakup = smoothstep(.29,.66,lace);
+  float foam = crestBand(d,wash,.042,aa) * (.21 + breakup*.72);
+  foam += .13 * (1. - smoothstep(.05,.62,d)) * breakup;
+  float contact = texture2D(contacts,uv).r - .5;
+  float poleAA = clamp(fwidth(contact),.034,.11);
+  float contactFoam = crestBand(contact,.065 + .047*chop.b,.038,poleAA) *
+    smoothstep(-.026,.047,contact) * (.12 + .64*breakup);
+  foam = max(foam,contactFoam) * wet;
 
   vec2 delta = p - hull.xy;
+  float side = 2.;
   // A crest can reach the recessed sole during a hard bank. Mask only the
   // interior above the floor, in the rocking hull's frame, not the sea plane.
-  if (dot(delta,delta) < 4.5) {
+  if (dot(delta,delta) < 10.5) {
     vec3 boat = (worldToBoat * vec4(surface,1.)).xyz;
     if (boat.y > .155 && abs(boat.x) < .775 && boat.z > -.91 && boat.z < 1.79) discard;
+    side = hullDistance(boat.xz);
   }
-  vec2 local = vec2(dot(delta,hull.zw),dot(delta,vec2(-hull.w,hull.z)));
-  float side = hullDistance(local);
-  tint *= .63 + .37 * smoothstep(-.06,.54,side);
-  float film = 1. - smoothstep(.015,.08 + .27 * lace,side);
-  foam += film * (.12 + .63 * smoothstep(.31,.68,lace) + .16 * (1. - smoothstep(.0,.14,chop.a)));
-  tint = mix(tint,vec3(.86,.99,.94),clamp(foam,0.,.88));
-  tint *= mix(vec3(.51,.65,.74),vec3(1.),getShadowMask());
-  float clearWater = (1. - smoothstep(.4,6.4,depth)) * smoothstep(.2,.72,eye.y);
-  gl_FragColor = vec4(tint,1. - .49 * clearWater * (1. - min(foam,1.)));
+  tint *= .72 + .28 * smoothstep(-.05,.39,side);
+  float hullAA = clamp(fwidth(side),.026,.074);
+  float film = crestBand(side,.055 + .10*chop.b,.038,hullAA) * smoothstep(-.04,.033,side);
+  foam = max(foam, film * (.15 + .60 * breakup) * wet);
+  tint = mix(tint,oceanPalette[4],clamp(foam,0.,.91));
+  // The direct component falls in shadow, while sky reflection and
+  // scattered light keep the shaded water bright.
+  tint *= mix(vec3(.71,.81,.88),vec3(1.),getShadowMask());
+  float clearWater = (1. - smoothstep(1.8,6.,depth)) * exp(-depth * .29) *
+    smoothstep(.24,.66,eye.y) * (1. - .92*fresnel);
+  gl_FragColor = vec4(tint,1. - .63 * clearWater * (1. - min(foam,1.)));
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>

@@ -1037,5 +1037,115 @@ html:not(:has(#sea[open])) .study {
   padding:.42rem .86rem; color:#fff9ed; background:#102d38ed;
   font-size:.82rem; pointer-events:none;
 }
-.touch #harbour-signal { bottom:calc(max(1rem,env(safe-area-inset-bottom)) + 55px) }
+.touch #harbour-signal { bottom:calc(max(1rem,env(safe-area-inset-bottom)) + 52px) }
+#sea:not(.touch):has(#harbour-signal:not([hidden])) #sailing-hint {
+  bottom:calc(max(1rem,env(safe-area-inset-bottom)) + 106px);
+}
+@media (max-width:650px) and (min-height:491px) {
+  .touch #harbour-signal { bottom:calc(env(safe-area-inset-bottom) + clamp(155px,42vmin,196px) + 50px) }
+}
 #sea[data-mode]:not([data-mode=exploring]) :is(#harbour-signal,#harbour-notice) { display:none }
+
+/* The record is typeset directly on the pitched drafting board. */
+#contribution-console {
+  width:calc(.86 * var(--skills-width)); background-color:#163d65; color:#fff6de;
+  background-image:linear-gradient(#b3dfff16 1px,transparent 1px),linear-gradient(90deg,#b3dfff16 1px,transparent 1px);
+  background-size:21px 21px; transform:translate(-50%,-51%) perspective(900px) rotateX(7deg);
+  box-shadow:0 0 0 3px #c19259,0 5px 0 5px #54311e;
+}
+#contribution-console .career-track { background:transparent; border:0; padding-bottom:0 }
+#contribution-console .skill-ledger { border-color:#92b4cf; font-size:clamp(.88rem,1.26vw,1.02rem) }
+#contribution-console a {color:#ffdf91}
+#contribution-console .link-sample {color:#173940}
+#contribution-console h3 {display:inline}
+#contribution-console [data-status] {display:inline-block; color:#ffdb9b; margin-left:1em}
+#contribution-console [data-status=merged] { color:#bbf199; transform:rotate(-4deg); border:2px solid; padding:.08em .46em; text-transform:uppercase }
+@media(max-width:600px){
+  #contribution-console {width:var(--skills-width);transform:translate(-50%,-50%);height:min(44vh,340px)}
+}
+
+#career-console {
+  background:linear-gradient(90deg,#f4e0b9,#fff4db 46%,#b79869 50%,#ffefca 54%,#f2dbb1);
+  box-shadow:0 3px #dcc59b,0 6px #967045,0 8px 0 7px #71381e;
+  width:calc(.87 * var(--skills-width)); border-radius:3% 3% 5% 5%;
+}
+#career-console .career-track {background:transparent;border:none}
+#career-console .career-track span {background:transparent}
+#career-console .skill-ledger {font-family:Georgia,serif; font-size:clamp(.9rem,1.4vw,1.08rem)}
+#career-console summary {cursor:pointer; color:#914321; font-weight:bold; padding:.48em 0}
+#career-console h4 {margin:.3em 0}
+#career-console.turning {opacity:.26}
+.desk-bell {position:absolute;right:-4%;top:103%;background:#633414;color:#ffe7b3;border:2px solid #e1a950;border-radius:.4rem;font-size:.84rem}
+@media(min-width:701px) and (min-height:510px){
+  #career-console article:not([hidden]) {display:grid;grid-template-columns:1fr 1fr;gap:0 10%}
+  #career-console section {grid-area:1/2/4/3}
+  #career-console h3 {font-size:clamp(1.22rem,2vw,1.9rem)}
+}
+@media(max-width:700px),(max-height:509px){
+  #career-console {background:#fff1cf;width:var(--skills-width);height:clamp(164px,46vh,360px)}
+  .desk-bell {top:auto;bottom:100%;right:0}
+}
+
+#skill-console {
+  width:calc(.475 * var(--skills-width)); margin-left:calc(.234 * var(--skills-width));
+  height:calc(.38 * var(--skills-width)); transform:translate(-50%,-43%); border:2px solid #cc9749
+}
+#skill-console .skill-ledger {font-size:clamp(.86rem,1.22vw,1.03rem)}
+#skill-console h3 {font-size:clamp(1rem,1.8vw,1.6rem)}
+.constellation {position:absolute; display:flex; left:-100%; top:105%; width:100%; justify-content:center}
+.constellation button {min-width:0; flex:1; padding:0; color:#ffc96b; background:#123344; border:1px solid #c79854}
+.constellation button[aria-pressed=true] {color:#fff; background:#a04423}
+@media(max-width:700px),(max-height:500px){
+  #skill-console {height:max(34vh,158px)}
+  .constellation {top:88%}
+}
+@media(max-width:560px) and (orientation:portrait){
+  #skill-console {width:92%; margin:0; transform:translate(-50%,0);top:66%;height:32%}
+  .constellation {left:0;top:auto;bottom:100%}
+}
+
+/* A single text prompt at the helm. Secondary signal stays a named touch key. */
+#sea #harbour-signal {
+  left:auto;right:max(1rem,env(safe-area-inset-right));bottom:auto;
+  top:calc(max(1rem,env(safe-area-inset-top)) + 56px);transform:none;
+  height:44px;width:44px;padding:0;font-size:0;
+}
+#sea #harbour-signal:not([hidden]) {display:grid;place-items:center}
+#sea #harbour-signal[hidden] {display:none}
+#sea #sailing-hint {bottom:calc(max(1rem,env(safe-area-inset-bottom)) + 60px);background:none;text-shadow:0 1px 3px #00252e}
+#sea.touch #sailing-hint {bottom:auto;top:calc(max(1rem,env(safe-area-inset-top)) + 60px)}
+#career-console section {display:block; padding:0; margin:0; border:none; min-height:0}
+#career-console article {align-content:start}
+#career-console .skill-ledger {font-size:clamp(1rem,1.4vw,1.24rem)}
+#contribution-console .skill-ledger {font-size:clamp(.94rem,1.5vw,1.24rem)}
+#contribution-console .career-track span {font-size:clamp(.84rem,1.4vw,1.2rem)}
+@media(min-width:701px) and (min-height:510px){
+  #career-console article:not([hidden]) {grid-template-rows:auto auto auto;align-items:start}
+  #career-console section p:first-of-type {font-size:1.32em}
+  #career-console .desk-bell {right:0;top:109%}
+}
+@media(max-width:560px) and (orientation:portrait){
+  #skill-console {top:64%;height:33%}
+  #skill-console .skill-dials button {min-height:44px}
+}
+
+@media(min-width:561px),(orientation:landscape){
+  .constellation:not(:focus-within) {clip-path:inset(50%);pointer-events:none}
+  .constellation:focus-within {top:90%;z-index:1}
+}
+#sea.touch #sailing-hint {
+  top:calc(max(1rem,env(safe-area-inset-top)) + 115px);
+  background:#102d38cc; font-size:.81rem
+}
+@media(orientation:landscape){
+  #sea.touch #sailing-hint {top:auto; bottom:calc(max(1rem,env(safe-area-inset-bottom)) + 50px)}
+}
+#sea[data-mode]:not([data-mode=exploring]) #arrival {display:none}
+
+/* Ship lines printed on the lower portion of the blueprint at full desk scale. */
+@media(min-width:980px) and (min-height:740px){
+  #contribution-console article:not([hidden]):not(:has(details[open]))::after {
+    content:""; display:block; height:clamp(70px,10vh,112px);margin-top:.5rem;
+    background:url("./sea/shipLines.svg") center/contain no-repeat;
+  }
+}

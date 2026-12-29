@@ -1,0 +1,16 @@
+B03  |  Project Island gallery
+
+OPEN ONLY THESE IMAGES
+archipelago-kit/refs/02-project-island.png
+
+IMPLEMENT
+1. Use one warehouse, dock and muted ochre crane. Thin crane braces, keep hook away from approach and animate a small pendulum swing. Center a large exhibition frame under the eaves with clear title and two outer orange project buttons.
+
+2. Use one approved dataset with stable ID, title, media with alt text, role, summary and links. Keep project index separate from per-project media index. Outer arrows change project, inner arrows change image. Derive indicator count dynamically. Disable irrelevant controls for one or zero images.
+
+3. Preload adjacent media only. Discard stale loads by request ID. Display a readable fallback on error. Open Project goes to the same case study as Quick Portfolio. Preserve deep links and Back, including selected image. Use actual project media.
+
+ACCEPTANCE
+Switch rapidly during a delayed request. Test long title, missing image, single image, direct URL and return. No old media under a new title. Exactly one gallery.
+
+Apply AGENTS.md checks. If passed update checkpoint to B04. Otherwise keep B03 active and record exact remaining step. Stop here.

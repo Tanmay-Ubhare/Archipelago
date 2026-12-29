@@ -114,7 +114,7 @@ function contributionDisplay(item: Portfolio['contributions'][number]) {
     new URL(link.url).pathname === '/' + item.repository + '/pull/' + item.pullRequest)
   return `<article data-contribution data-repository="${escapeHtml(item.repository)}" hidden>
     <h3>${escapeHtml(item.title)}</h3>
-    <p class="contribution-status">${item.pullRequest ? 'PR #' + item.pullRequest + ' · ' : ''}${escapeHtml(item.status)}</p>
+    <p class="contribution-status" data-status="${escapeHtml(item.status)}">${item.pullRequest ? 'PR #' + item.pullRequest + ' · ' : ''}${escapeHtml(item.status)}</p>
     <p>${escapeHtml(item.issue)}</p>
     <p>${escapeHtml(item.role)}</p>
     ${item.verifiedTools?.length ? `<p>${item.verifiedTools.map(escapeHtml).join(' · ')}</p>` : ''}
@@ -147,9 +147,12 @@ function experience(role: Portfolio['roles'][number], projects: readonly Project
   return `<article ${exhibit ? 'data-record hidden' : `id="${role.slug}"`}>
     <h3>${escapeHtml(role.title)} · ${escapeHtml(role.organization)}</h3>
     ${role.dates && !exhibit ? `<p>${escapeHtml(role.dates)}</p>` : ''}
+    ${exhibit?'<details><summary>View role</summary>':''}
     <ul>${role.responsibilities.map(text => text ? `<li>${escapeHtml(text)}</li>` : '').join('')}</ul>
+    ${exhibit?'</details><section><h4>Technology stack</h4>':''}
     ${role.verifiedTools?.length ? `<p>${role.verifiedTools.map(escapeHtml).join(', ')}</p>` : ''}
     ${role.outcome ? `<p>${escapeHtml(role.outcome)}</p>` : ''}
+    ${exhibit?'</section>':''}
     ${related.map(project => `<a data-study href="#/projects/${project.slug}">${escapeHtml(project.title)} <span aria-hidden="true">↗</span></a>`).join('')}
   </article>`
 }
@@ -182,7 +185,7 @@ export function renderPortfolio(template: string, data: Portfolio) {
     studies: data.projects.map(item => projectDetails(item, data.projects)).join(''),
     name: escapeHtml(data.profile.name),
     introduction: roleLine + (introduction ? `<p>${escapeHtml(introduction)}</p>` : ''),
-    dockAbout: roleLine + (bio || `<p>Welcome to my corner of the Konkan coast. I’m ${escapeHtml(data.profile.name)}.</p>`) + aboutDetails,
+    dockAbout: roleLine + (bio || `<p>Welcome to my coastal harbour. I’m ${escapeHtml(data.profile.name)}.</p>`) + aboutDetails,
     profiles: contacts.map(externalLink).join(''),
     careerRecords: roles.map(role=>experience(role,data.projects,true)).join(''),
     contributionRecords: data.contributions.map(contributionDisplay).join(''),
@@ -197,7 +200,7 @@ export function renderPortfolio(template: string, data: Portfolio) {
         ${examples.map(item => `<a ${item.type === 'project'
           ? `data-study href="#/projects/${item.slug}"`
           : `href="${escapeHtml(item.links?.[0]?.url ?? '#open-source')}"`}>
-          ${escapeHtml(item.title)} <span aria-hidden="true">↗</span></a>`).join('')}
+          ${item.type==='project'?'View project · ':''}${escapeHtml(item.title)} <span aria-hidden="true">↗</span></a>`).join('')}
         ${group.practice ? `<p class="skill-note">${escapeHtml(group.practice)}</p>` : ''}
       </article>`
     }).join(''),

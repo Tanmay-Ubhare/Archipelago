@@ -9,7 +9,7 @@ export const hull = [
   [.65, 0, .98], [1.18, 0, .89], [1.65, 0, .72], [2.02, 0, .45],
 ] as const
 const reach = Math.max(...hull.map(([f, s, r]) => Math.hypot(f, s) + r))
-export const limits = [-110, -84, 110, 64] as const
+export const limits = [-177, -195, 143, 73] as const
 type Edge = { x: number; z: number; dx: number; dz: number; length2: number; radius: number; beach: boolean }
 type Ring = readonly [number, number, number][]
 const cell = 6
@@ -55,6 +55,11 @@ export class Boundaries {
 
   circle(x: number, z: number, radius: number) {
     this.edge(x, z, 0, 0, radius)
+  }
+
+  // Allow 2 m for the mast, heave and pitch. Share exclusions with the route planner.
+  span(left:number,north:number,right:number,south:number,clearance:number) {
+    if(clearance<2)this.rectangle(left,north,right,south)
   }
 
   rectangle(left: number, north: number, right: number, south: number, solid = true) {

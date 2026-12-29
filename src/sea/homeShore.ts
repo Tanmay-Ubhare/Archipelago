@@ -1,13 +1,14 @@
 import type { Boundaries } from './collisions'
 import { Geometry, randomSequence, type Point } from './geometry'
 import { homeCoast, pocket } from './world'
+import { coastalPalette } from './coastalPalette'
 
 const segments = homeCoast.outline.length
 const angles = Array.from({ length: segments }, (_, i) => i * Math.PI * 2 / segments)
 
 const wet = [0xa48063, 0xad8968, 0xb18d6c]
-const sand = [0xe8c38c, 0xeac996, 0xeecb99, 0xe3bc86]
-const laterite = [0x8d5140, 0x9b5741, 0x99503a, 0xac6147, 0x844938]
+const sand = [coastalPalette.sand, 0xeac996, 0xeecb99, 0xe3bc86]
+const laterite = [0x8d5140, coastalPalette.laterite, 0x99503a, 0xac6147, 0x844938]
 const ledge = [0xb47454, 0xad6d50, 0xb87959]
 const grass = [0x7b944d, 0x7e954f, 0x82984f, 0x80974e]
 const path = [0xcaa878, 0xcead7f, 0xc7a478]

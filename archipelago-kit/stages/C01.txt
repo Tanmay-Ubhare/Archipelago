@@ -1,0 +1,17 @@
+C01  |  Fishing Village and working traffic
+
+OPEN ONLY THESE IMAGES
+archipelago-kit/refs/11-fishing-village.png
+archipelago-kit/refs/22-master-world.png
+
+IMPLEMENT
+1. Fit village between Observatory and Lighthouse. Make a working quay left and a visitor berth right under striped canopy. Keep central passage open. Instance tiled homes on a stepped bank and add nets, floats and fish racks.
+
+2. Animate one fishing skiff on a checked loop with speed reduction near player and docking. Add a net-mending loop and market scale that tips and settles on use. Stagger activity by distance. Keep workboat away from chart travel poses.
+
+3. Optional fishing substep after the market works. Borrow rod at stall, cast only in water, cue bite visually, reel by action, return catch to scale and store journal entries locally. No currency, workshop or required grind.
+
+ACCEPTANCE
+Chart shows village. Approach both ways, dock during skiff return, use scale and leave. No traffic deadlock. Journal survives reload if implemented.
+
+Apply AGENTS.md checks. If passed update checkpoint to C02. Otherwise keep C01 active and record exact remaining step. Stop here.
