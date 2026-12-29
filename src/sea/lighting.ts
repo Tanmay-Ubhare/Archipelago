@@ -1,9 +1,9 @@
-import { Color, DirectionalLight, Fog, HemisphereLight, Mesh, ShaderMaterial, SphereGeometry, BackSide, MathUtils, Vector3, type Scene } from 'three'
+import { AmbientLight, Color, DirectionalLight, Fog, HemisphereLight, Mesh, ShaderMaterial, SphereGeometry, BackSide, MathUtils, Vector3, type Scene } from 'three'
 import { coastalPalette } from './coastalPalette'
 import { coastalBackdrop } from './backdrop'
 
-// The southeast key lights the landing without flattening the south-facing wall.
-const elevation = MathUtils.degToRad(37), bearing = MathUtils.degToRad(23)
+// Low warm southeast sun casts long golden-hour shadows across the landing.
+const elevation = MathUtils.degToRad(21), bearing = MathUtils.degToRad(24)
 export const sunDirection = new Vector3(Math.cos(elevation)*Math.cos(bearing),
   Math.sin(elevation), Math.cos(elevation)*Math.sin(bearing))
 export const sunTint = new Color(coastalPalette.sun)
@@ -14,11 +14,11 @@ const haze = new Color(coastalPalette.horizon)
 export const skyGradient = /* glsl */ `
 vec3 coastalSky(vec3 ray, vec3 sun) {
   float altitude = max(ray.y, 0.);
-  float horizonBand = exp(-altitude * 8.);
+  float horizonBand = exp(-altitude * 6.2);
   float towardSun = max(dot(ray, sun), 0.);
-  vec3 blue = mix(vec3(.345,.615,.82), vec3(.16,.41,.67), smoothstep(.12,.88,altitude));
-  vec3 horizon = mix(vec3(.59,.728,.772), vec3(.90,.79,.61), .2 + .63 * pow(towardSun, 3.));
-  return mix(blue, horizon, horizonBand) + vec3(.45,.30,.16) * pow(towardSun, 34.);
+  vec3 blue = mix(vec3(.36,.58,.84), vec3(.18,.38,.70), smoothstep(.10,.86,altitude));
+  vec3 peach = mix(vec3(.88,.72,.63), vec3(.98,.68,.46), .25 + .65 * pow(towardSun, 2.2));
+  return mix(blue, peach, horizonBand) + vec3(.58,.31,.14) * pow(towardSun, 18.);
 }
 `
 
@@ -58,11 +58,11 @@ void main() {
     vec2 p = ray.xz / (ray.y + .16) * vec2(2.7,5.4) + vec2(4.4,21.7);
     float body = cloudNoise(p) * .71 + cloudNoise(p * 2.3) * .22 + cloudNoise(p * 5.7) * .07;
     float cloud = smoothstep(.61,.78,body) * smoothstep(.04,.30,ray.y);
-    vec3 cloudColor = mix(vec3(.68,.76,.82),vec3(1.,.925,.80),smoothstep(.68,.86,body));
-    sky = mix(sky,cloudColor,cloud * .8);
+    vec3 cloudColor = mix(vec3(.65,.69,.82),vec3(1.,.84,.69),smoothstep(.68,.86,body));
+    sky = mix(sky,cloudColor,cloud * .72);
   }
   float disc = smoothstep(.99978,.99993,dot(ray,sun));
-  gl_FragColor = vec4(sky + vec3(.78,.6,.37) * disc, 1.);
+  gl_FragColor = vec4(sky + vec3(.95,.62,.32) * disc, 1.);
   #include <tonemapping_fragment>
   // Fog uses the display color of the authored haze. Blend to that same
   // value in linear space after tone mapping, then encode the result once.
@@ -74,7 +74,7 @@ void main() {
 
 export function lightHarbour(scene: Scene, low: boolean) {
   scene.background = haze.clone()
-  scene.fog = new Fog(haze, 39, 177)
+  scene.fog = new Fog(haze, 52, 215)
   const sky = new Mesh(new SphereGeometry(8, 20, 12), new ShaderMaterial({
     vertexShader: skyVertex, fragmentShader: skyFragment, side: BackSide,
     depthWrite: false, uniforms: { sun: { value: sunDirection }, horizonHaze: { value: haze } },
@@ -83,28 +83,29 @@ export function lightHarbour(scene: Scene, low: boolean) {
   sky.frustumCulled = false
   sky.renderOrder = 900
 
-  const sun = new DirectionalLight(sunTint, 3.38)
+  const sun = new DirectionalLight(sunTint, 3.65)
   sun.castShadow = true
   const size = low ? 1024 : 2048
-  const width = 49, height = 44
+  const width = 54, height = 48
   sun.shadow.mapSize.set(size, size)
   Object.assign(sun.shadow.camera, {
-    left: -width / 2, right: width / 2, top: height / 2, bottom: -height / 2, near: 15, far: 79,
+    left: -width / 2, right: width / 2, top: height / 2, bottom: -height / 2, near: 12, far: 86,
   })
   sun.shadow.camera.updateProjectionMatrix()
-  sun.shadow.radius = low ? 1.15 : 1.65
+  sun.shadow.radius = low ? 1.25 : 1.85
   // The shore has double-sided, faceted bands. Prefer a small depth
   // offset so their back-facing vertex normals do not pull the bias
   // into the surface. Baked deck contacts cover the nearest joins.
   sun.shadow.bias = -.00032
   sun.shadow.normalBias = .012
-  sun.shadow.intensity = .97
+  sun.shadow.intensity = .96
   sun.shadow.autoUpdate = false
 
-  // Reflected light supports shade without a second unshadowed directional
-  // source lifting every surface that faces away from the sun.
+  // Cool blue-violet skylight and bounce tint shadowed areas toward #4A2FA8
+  // while the low #FFB066 sun dominates lit faces.
   scene.add(sky, coastalBackdrop(), sun, sun.target,
-    new HemisphereLight(coastalPalette.skylight,coastalPalette.bounce,1.03))
+    new HemisphereLight(coastalPalette.skylight, coastalPalette.bounce, 0.92),
+    new AmbientLight(coastalPalette.shadow, 0.30))
 
   const right = new Vector3(0, 1, 0).cross(sunDirection).normalize()
   const up = new Vector3().crossVectors(sunDirection, right)

@@ -209,54 +209,110 @@ html:has(#sea[open], .study[open]) {
   }
 }
 
-.sea-actions {
-  position: relative;
-  z-index: 1;
-  padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
-    0 max(1rem, env(safe-area-inset-left));
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 
-.sea-actions a, .sea-actions button {
+.sea-corner {
+  position: fixed;
+  top: max(.65rem, env(safe-area-inset-top));
+  right: max(.65rem, env(safe-area-inset-right));
+  z-index: 4;
+  display: grid;
+  justify-items: end;
+  gap: .4rem;
+}
+
+#sea-menu-btn {
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  min-height: 30px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: rgba(20, 40, 79, .26);
+  color: #fff6e8;
+  opacity: .38;
+  border: 1px solid rgba(255, 240, 207, .24);
+  backdrop-filter: blur(4px);
+}
+
+#sea-menu-btn:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  opacity: .92;
+  background: rgba(20, 40, 79, .78);
+}
+
+#sea-menu {
+  width: min(255px, calc(100vw - 1.5rem));
+  padding: .7rem;
+  border-radius: .75rem;
+  background: rgba(20, 40, 79, .9);
+  color: #fff4df;
+  border: 1px solid rgba(255, 212, 148, .3);
+  box-shadow: 0 10px 28px rgba(10, 18, 38, .38);
+  display: grid;
+  gap: .35rem;
+}
+
+#sea-menu[hidden] {
+  display: none;
+}
+
+#sea-menu :is(a, button) {
   box-sizing: border-box;
-  padding: 0.65rem 1rem;
-  gap: 0.5rem;
-  background: #fff9ed;
-  color: #102d38;
-  box-shadow: 0 2px 10px #102d3826;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 36px;
+  padding: .44rem .62rem;
+  border-radius: .45rem;
+  font-size: .86rem;
+  font-weight: 600;
+  color: #fff4df;
+  background: rgba(255, 255, 255, .07);
+  text-decoration: none;
 }
 
-.sea-actions button:hover {
-  background: #934027;
+#sea-menu :is(a, button):is(:hover, :focus-visible) {
+  background: #b95331;
   color: #fff9ed;
 }
 
-#recenter {
-  position: fixed;
-  right: max(1rem, env(safe-area-inset-right));
-  bottom: max(1rem, env(safe-area-inset-bottom));
+#sea-menu kbd {
+  font-size: .74rem;
+  padding: .08rem .35rem;
+  border: 1px solid rgba(255, 244, 223, .45);
+  border-radius: .28rem;
 }
 
-#recover {
-  position: fixed;
-  bottom: max(1rem, env(safe-area-inset-bottom));
-  left: max(1rem, env(safe-area-inset-left));
-}
-.touch #recover { display: none; }
-@media (max-width: 46rem) {
-  #sea:not(.touch) #sailing-hint { bottom: 5rem; }
-  #sea:not(.touch) #recenter span, #sea:not(.touch) #recenter kbd { display: none; }
-  #sea:not(.touch) #recenter svg { display: block; width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 2; }
+#sea-menu .menu-help {
+  margin-top: .25rem;
+  padding-top: .45rem;
+  border-top: 1px solid rgba(255, 244, 223, .16);
+  font-size: .76rem;
+  line-height: 1.4;
+  color: #f6dfc0;
 }
 
-#recenter kbd, #recover kbd {
-  border: 1px solid currentColor;
-  border-radius: .3rem;
-  padding: .1rem .32rem;
-  font-size: .85rem;
+#sea-menu .menu-help p {
+  margin: .2rem 0 0;
 }
 
-#recenter span { font-size: inherit; }
-#recenter svg, .touch-controls { display: none; }
+#sea[data-mode]:not([data-mode="exploring"]) .sea-corner,
+#sea[data-chart] .sea-corner {
+  display: none;
+}
 
 #sailing-hint {
   position: absolute;
@@ -1022,29 +1078,10 @@ html:not(:has(#sea[open])) .study {
   #contribution-console { height:max(calc(.42 * var(--skills-width)),264px); transform:translate(-50%,-40%) }
 }
 
-#harbour-signal, #harbour-notice:not(:empty) {
-  position:absolute; z-index:2; left:50%; transform:translateX(-50%);
-  border-radius:2rem; white-space:nowrap;
-}
-#harbour-signal {
-  bottom:calc(max(1rem,env(safe-area-inset-bottom)) + 58px);
-  padding:.45rem .85rem; color:#fff9ed; background:#164650;
-  border:1px solid #fff9ed9c; font-size:.81rem;
-}
-#harbour-signal:is(:hover,:active) { background:#934027 }
 #harbour-notice:not(:empty) {
-  top:calc(6.8rem + env(safe-area-inset-top));
-  padding:.42rem .86rem; color:#fff9ed; background:#102d38ed;
-  font-size:.82rem; pointer-events:none;
+  display: block;
 }
-.touch #harbour-signal { bottom:calc(max(1rem,env(safe-area-inset-bottom)) + 52px) }
-#sea:not(.touch):has(#harbour-signal:not([hidden])) #sailing-hint {
-  bottom:calc(max(1rem,env(safe-area-inset-bottom)) + 106px);
-}
-@media (max-width:650px) and (min-height:491px) {
-  .touch #harbour-signal { bottom:calc(env(safe-area-inset-bottom) + clamp(155px,42vmin,196px) + 50px) }
-}
-#sea[data-mode]:not([data-mode=exploring]) :is(#harbour-signal,#harbour-notice) { display:none }
+#sea[data-mode]:not([data-mode=exploring]) #harbour-notice { display:none }
 
 /* The record is typeset directly on the pitched drafting board. */
 #contribution-console {
@@ -1104,16 +1141,6 @@ html:not(:has(#sea[open])) .study {
   .constellation {left:0;top:auto;bottom:100%}
 }
 
-/* A single text prompt at the helm. Secondary signal stays a named touch key. */
-#sea #harbour-signal {
-  left:auto;right:max(1rem,env(safe-area-inset-right));bottom:auto;
-  top:calc(max(1rem,env(safe-area-inset-top)) + 56px);transform:none;
-  height:44px;width:44px;padding:0;font-size:0;
-}
-#sea #harbour-signal:not([hidden]) {display:grid;place-items:center}
-#sea #harbour-signal[hidden] {display:none}
-#sea #sailing-hint {bottom:calc(max(1rem,env(safe-area-inset-bottom)) + 60px);background:none;text-shadow:0 1px 3px #00252e}
-#sea.touch #sailing-hint {bottom:auto;top:calc(max(1rem,env(safe-area-inset-top)) + 60px)}
 #career-console section {display:block; padding:0; margin:0; border:none; min-height:0}
 #career-console article {align-content:start}
 #career-console .skill-ledger {font-size:clamp(1rem,1.4vw,1.24rem)}
@@ -1132,13 +1159,6 @@ html:not(:has(#sea[open])) .study {
 @media(min-width:561px),(orientation:landscape){
   .constellation:not(:focus-within) {clip-path:inset(50%);pointer-events:none}
   .constellation:focus-within {top:90%;z-index:1}
-}
-#sea.touch #sailing-hint {
-  top:calc(max(1rem,env(safe-area-inset-top)) + 115px);
-  background:#102d38cc; font-size:.81rem
-}
-@media(orientation:landscape){
-  #sea.touch #sailing-hint {top:auto; bottom:calc(max(1rem,env(safe-area-inset-bottom)) + 50px)}
 }
 #sea[data-mode]:not([data-mode=exploring]) #arrival {display:none}
 

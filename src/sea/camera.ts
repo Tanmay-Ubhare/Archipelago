@@ -99,6 +99,7 @@ export class FollowCamera {
   private framingDistance = 9
   private baseOffsetY = 0
   private dockBlend = 0
+  private manualTimer = 0
 
   constructor(camera: PerspectiveCamera, obstacles: Object3D[]) {
     this.camera = camera
@@ -119,6 +120,7 @@ export class FollowCamera {
 
   reset(pose?: Pose, reduced = false) {
     this.dockBlend = 0
+    this.manualTimer = 0
     this.snap = !!pose
     this.focus.set(pose?.x ?? 0, 0, pose?.z ?? 0)
     this.lead = this.lift = this.recovery = 0
@@ -138,6 +140,7 @@ export class FollowCamera {
 
   recenter() {
     this.manual = false
+    this.manualTimer = 0
     this.elevation = this.base.pitch
     this.zoomScale = 1
   }
@@ -149,6 +152,7 @@ export class FollowCamera {
       this.elevation = this.pitch
       this.manual = true
     }
+    this.manualTimer = 0
     this.bearing -= dx * 0.007
     this.elevation = MathUtils.clamp(this.elevation + dy * 0.005, minPitch, maxPitch)
   }
@@ -158,6 +162,7 @@ export class FollowCamera {
   }
 
   scaleZoom(ratio: number) {
+    this.manualTimer = 0
     this.zoomScale = MathUtils.clamp(this.zoomScale * ratio, 0.55, 1.85)
   }
 
@@ -252,6 +257,10 @@ export class FollowCamera {
     this.focus.x += (pose.x + lookX + ahead * Math.sin(pose.yaw) - this.focus.x) * follow
     this.focus.z += (pose.z + lookZ - ahead * Math.cos(pose.yaw) - this.focus.z) * follow
 
+    if (this.manual && !exhibit && !reduced) {
+      this.manualTimer += Math.abs(speed) > 1 ? seconds : seconds * .25
+      if (this.manualTimer >= 9) this.recenter()
+    }
     if (exhibit && !reduced) {
       const towardShore=Math.atan2(pose.x-exhibit.x,pose.z-exhibit.z)
       this.yaw += angleDelta(this.yaw, towardShore) * damping(4, seconds)

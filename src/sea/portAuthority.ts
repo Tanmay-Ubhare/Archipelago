@@ -1,6 +1,8 @@
 import { Group, Mesh, MeshStandardMaterial, BoxGeometry } from 'three'
 import { Geometry, randomSequence, type Point } from './geometry'
 import { makePalm } from './islands'
+import { LeafClusterBuilder, type WindUniform } from './foliage'
+import { GrassTuftBuilder } from './grass'
 import { authorityCoast, authoritySource } from './world'
 import type { Boundaries } from './collisions'
 
@@ -45,8 +47,10 @@ export function dialTime(local:Date){
   return (local.getHours()%12)*60+local.getMinutes()+local.getSeconds()/60
 }
 
-export function portAuthority(bounds: Pick<Boundaries, 'outline' | 'shore'>) {
+export function portAuthority(bounds: Pick<Boundaries, 'outline' | 'shore'>, wind: WindUniform = { value: 0 }) {
   const g=new Geometry(bounds)
+  const leaves=new LeafClusterBuilder()
+  const edgeGrass=new GrassTuftBuilder()
   const {x,z,outline,height}=authorityCoast
   const random=randomSequence(28135)
   const shore=outline.map(([u,v]):Point=>[u,.045,v])
@@ -57,14 +61,18 @@ export function portAuthority(bounds: Pick<Boundaries, 'outline' | 'shore'>) {
   ]))
   for(let i=0;i<shore.length;i++){
     const next=(i+1)%shore.length
-    const colours=[0xca965e,0xf3cb92,0xe3b484,rocks[i%4],rocks[(i+1)%4],0x7b944f]
+    const colours=[0xc9915d,0xf2c382,0xe3ac70,rocks[i%4],rocks[(i+1)%4],0x6c7d36]
     for(let j=0;j<profiles.length-1;j++)
       g.face(colours[j],rings[j][i],rings[j][next],rings[j+1][next],rings[j+1][i])
-    g.face(0x809752,rings[6][i],rings[6][next],[x,height,z])
+    g.face(0x72833a,rings[6][i],rings[6][next],[x,height,z])
     const [u,,v]=shore[i]
     if(i%3===0 && (u>87||Math.abs(v-z)>5.4)){
       const r=.36+random()*.7
       g.rock([u,.14,v],[r,r*.72,r*.8],rocks[i%4],[.2,i,.2])
+    }
+    if(i%2===0 && (u>83||Math.abs(v-z)>5.6)){
+      const [gx,gy,gz]=rings[6][i]
+      edgeGrass.add([gx,gy-.02,gz],.8+random()*.4,random()*Math.PI*2,random)
     }
   }
 
@@ -142,14 +150,10 @@ export function portAuthority(bounds: Pick<Boundaries, 'outline' | 'shore'>) {
   g.post([86.8,16.99,34.15],[86.8,17.75,34.15],.062,bronze)
   g.rock([86.8,17.35,34.15],[.16,.21,.16],bronze)
 
-  for(const [u,v,h,l] of [[82,29,5.8,-.91],[81.9,41,5.1,1.25],[90,29.5,5.6,.7],[90,40.5,6.8,-.4]])makePalm(g,u,2.46,v,h,l)
-  for(const [u,v] of [[80.66,32.34],[80.66,37.66],[83,29.04],[83,40.96],[90.5,38.4]]){
+  for(const [idx,[u,v,h,l]] of ([[82,29,5.4,-.91],[81.9,41,4.8,1.25],[90,29.5,5.3,.7],[90,40.5,6.2,-.4]] as const).entries())makePalm(g,u,2.46,v,h,l,leaves,idx)
+  for(const [idx,[u,v]] of ([[80.66,32.34],[80.66,37.66],[83,29.04],[83,40.96],[90.5,38.4]] as const).entries()){
     g.post([u,2.47,v],[u,2.94,v],.3,tile)
-    for(let i=0;i<7;i++){
-      const a=i*2.4
-      g.rock([u+.24*Math.cos(a),3.05+random()*.29,v+.24*Math.sin(a)],[.29,.25,.27],
-        i%2?0x59813d:0x36704a,[.15,a,.29])
-    }
+    leaves.bush([u,2.94,v],.46,idx,random)
   }
   for(const [a,b,c,d] of authoritySource.boundaries.piers) {
     const n=Math.ceil((d-b)/.27)
@@ -254,7 +258,8 @@ export function portAuthority(bounds: Pick<Boundaries, 'outline' | 'shore'>) {
   g.box([73.88,3.23,39.24],[.04,.91,1.2],cream)
   for(let i=0;i<5;i++)g.box([73.85,2.94+i*.125,39.28],[.025,.025,.65+(i%2)*.21],teal)
   const island=g.build('Port Authority Island',true)
-  island.add(spray,clocks,pavilion,flag)
+  island.add(spray,clocks,pavilion,flag,leaves.build('Port Authority leaf-card foliage',wind,true),
+    edgeGrass.build('Port Authority spiky olive grass',wind,true))
   const local=new Date()
   return {island,pavilion,update(time:number){
     spray.scale.y=1+.035*Math.sin(time*4)

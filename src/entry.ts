@@ -243,7 +243,7 @@ for (const button of entryButtons) {
     }
   })
 }
-find('return').addEventListener('click', () => goBack())
+document.getElementById('menu-return')?.addEventListener('click', () => goBack())
 sea.addEventListener('cancel', event => {
   event.preventDefault()
   goBack()

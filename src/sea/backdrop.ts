@@ -35,7 +35,7 @@ function elevation(ridge:Promontory,u:number,v:number) {
 export function coastalBackdrop() {
   const positions:number[]=[], colours:number[]=[], indices:number[]=[]
   const mist=new Color(coastalPalette.horizon), base=new Color(), shade=new Color()
-  const coloursByDepth=[0x5d898c,0x7099ac,0x90aec1]
+  const coloursByDepth=[0x7d7a74,0x968b8c,0xb6a19c]
   const along=62, across=23
   for (const ridge of promontories) {
     const first=positions.length/3

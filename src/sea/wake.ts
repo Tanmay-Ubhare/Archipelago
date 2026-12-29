@@ -70,7 +70,7 @@ void main() {
   #ifdef USE_SHORE
     alpha *= smoothstep(0., .38, coast);
   #endif
-  gl_FragColor = vec4(mix(vec3(.36,.83,.81),vec3(.88,.99,.96),froth),alpha);
+  gl_FragColor = vec4(mix(vec3(.24,.58,.60),vec3(.93,.96,.98),froth),alpha);
   #include <colorspace_fragment>
 }
 `
@@ -218,7 +218,7 @@ export class Wake {
       const nx = p.dx * outward, nz = p.dz * outward
       const spread = age * (.8 + 4.9 * strength)
       const half = .27 + .44 * strength + age * (.55 + strength)
-      const opacity = (.31 + strength * .68) * (p.speed < 0 ? .43 : 1)
+      const opacity = (.36 + strength * .64) * (p.speed < 0 ? .43 : 1)
       const detached = i < this.count && (i + 1 < this.count ? this.at(i + 1).start : !this.writing)
       const tail = p.start || detached ? 0 : 1 - MathUtils.smoothstep(age, .08, 1)
       this.row(p.x + side * p.dx + nx * spread, p.z + side * p.dz + nz * spread,
@@ -315,7 +315,7 @@ class WaterSpray {
         varying vec2 coord;
         varying float opacity;
         void main() {
-          gl_FragColor = vec4(.84,.98,.96,opacity*(1.-smoothstep(.28,1.,dot(coord,coord))));
+          gl_FragColor = vec4(.92,.96,.98,opacity*(1.-smoothstep(.28,1.,dot(coord,coord))));
           #include <colorspace_fragment>
         }
       `,

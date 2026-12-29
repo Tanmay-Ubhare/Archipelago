@@ -77,17 +77,22 @@ export function wakeStrength(boat:Pose,speed:number,x:number,z:number) {
   return Math.min(1,Math.abs(speed)*.095)*Math.max(0,1-side/4.4)*(1-stern/7)
 }
 
-type Entry = { body:FloatingBody; model:Group; ring?:Mesh<RingGeometry,MeshBasicMaterial> }
+type Entry = { body:FloatingBody; model:Group; ring?:Mesh<RingGeometry,MeshBasicMaterial>; collar:Mesh<RingGeometry,MeshBasicMaterial> }
 export function floatingProps(scene:Scene) {
   const entries:Entry[]=[]
   const rings=new RingGeometry(.77,1,28).rotateX(-Math.PI/2)
+  const collars=new RingGeometry(.86,1.08,24).rotateX(-Math.PI/2)
   function add(model:Group,x:number,z:number,radius:number,leash:number,foam=false){
     const body=new FloatingBody(x,z,radius,leash)
     model.position.set(x,0,z)
     scene.add(model)
-    const ring=foam?new Mesh(rings,new MeshBasicMaterial({color:0xf6fff4,transparent:true,depthWrite:false})):undefined
+    const ring=foam?new Mesh(rings,new MeshBasicMaterial({color:0xf6f1ea,transparent:true,depthWrite:false})):undefined
     if(ring){ring.visible=false;scene.add(ring)}
-    entries.push({body,model,ring})
+    const collar=new Mesh(collars,new MeshBasicMaterial({color:0xf6f1ea,transparent:true,opacity:.32,depthWrite:false}))
+    collar.position.set(x,.03,z)
+    collar.scale.setScalar(Math.max(.35,radius*1.35))
+    scene.add(collar)
+    entries.push({body,model,ring,collar})
   }
   const staves=[0x995e35,0xb27843,0x8e5835,0xa66b3e]
   for(const [kind,x,z] of [['barrel',3.7,-7.8],['crate',30,28],['float',-44,24],['barrel',-67,9]] as const){
@@ -121,7 +126,7 @@ export function floatingProps(scene:Scene) {
       for(const {body} of entries)body.ripple=0
     },
     update(height:Height,time:number,reduced:boolean,pose:Pose) {
-      for(const {model,body,ring} of entries) {
+      for(const {model,body,ring,collar} of entries) {
         if(Math.abs(body.x-pose.x)>92||Math.abs(body.z-pose.z)>92)continue
         const {x,z}=body
         const water=height(x,z)
@@ -129,6 +134,10 @@ export function floatingProps(scene:Scene) {
         model.rotation.y=body.yaw
         model.rotation.x=reduced?0:.55*Math.atan(height(x,z-.5)-height(x,z+.5))+body.tip*Math.cos(time*6.4+x)
         model.rotation.z=reduced?0:.55*Math.atan(height(x+.5,z)-height(x-.5,z))+body.tip*Math.sin(time*6.4+z)
+        const pulse=reduced?0:.5+.5*Math.sin(time*2.2+x*.7+z*.5)
+        collar.position.set(x,water+.025,z)
+        collar.scale.setScalar(Math.max(.35,body.radius*(1.28+.18*pulse)))
+        collar.material.opacity=.26+.16*pulse
         if(ring){
           ring.visible=body.ripple>.02&&!reduced
           if(ring.visible){

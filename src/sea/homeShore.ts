@@ -6,14 +6,13 @@ import { coastalPalette } from './coastalPalette'
 const segments = homeCoast.outline.length
 const angles = Array.from({ length: segments }, (_, i) => i * Math.PI * 2 / segments)
 
-const wet = [0xa48063, 0xad8968, 0xb18d6c]
-const sand = [coastalPalette.sand, 0xeac996, 0xeecb99, 0xe3bc86]
+const wet = [0xba8757, 0xc3905f, 0xc89563]
+const sand = [coastalPalette.sand, 0xf2c685, 0xf5cb8c, 0xe8b572]
 const laterite = [0x8d5140, coastalPalette.laterite, 0x99503a, 0xac6147, 0x844938]
 const ledge = [0xb47454, 0xad6d50, 0xb87959]
-const grass = [0x7b944d, 0x7e954f, 0x82984f, 0x80974e]
-const path = [0xcaa878, 0xcead7f, 0xc7a478]
+const grass = [0x6b7b34, 0x74853a, 0x62722f, 0x7d8f3f]
+const path = [0xd6ac76, 0xdab27e, 0xd1a570]
 const wetRock = [0x575453, 0x64554c, 0x6c5149, 0x504c46]
-const shrubs = [0x345f43, 0x457749, 0x62884b, 0x758f4f]
 
 export function addHomeShore(terrain: Geometry, bounds: Boundaries) {
   const random = randomSequence(1616)
@@ -107,15 +106,6 @@ export function addHomeShore(terrain: Geometry, bounds: Boundaries) {
         [size * 1.48, size * .24, size], wetRock[k % wetRock.length], [.05, random() * 6, .07])
     }
   }
-  // Reuse the existing faceted vegetation along the rim, with gaps at the
-  // landing and on the exposed headlands.
-  for (const start of [15, 25, 38, 52, 62, 76, 94, 104, 113]) {
-    for (let k = 0; k < 5; k++) {
-      const [px, y, pz] = rings[(start + k) % segments][11]
-      if (px > -13 && pz > -7.8 && pz < 3) continue
-      const s = .38 + .72 * random()
-      terrain.rock([px, y - .13, pz], [s * 1.4, s * .88, s], shrubs[k % shrubs.length], [.22, k, .27])
-    }
-  }
+  // Faceted rim shrubs are now placed as instanced leaf-card bushes in homeLife.ts.
 }
 

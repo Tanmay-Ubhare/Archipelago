@@ -25,7 +25,8 @@ export function addHarbour(scene: Scene) {
   const bounds = new Boundaries()
   const near = new Geometry(bounds)
   const far = new Geometry(bounds)
-  const palms = addIslands(near, far, bounds)
+  const foliageWind = { value: 0 }
+  const islands = addIslands(near, far, bounds, foliageWind)
   const coastalBanks = shapeCoastalBanks(bounds)
   const villagePier = new Geometry()
   const [pierWest,pierNorth,pierEast,pierSouth] = explorationSites.fishing.pier
@@ -39,10 +40,10 @@ export function addHarbour(scene: Scene) {
   addHomeJetty(jetty)
   const port = projectPort()
   const tender = fishingSkiff(bounds,-11.5,-66,1.7)
-  const light = lighthouse(lighthouseFrame.collision(bounds))
+  const light = lighthouse(lighthouseFrame.collision(bounds), foliageWind)
   lighthouseFrame.mount(light.island)
   const lab = observatory()
-  const authority = portAuthority(authorityFrame.collision(bounds))
+  const authority = portAuthority(authorityFrame.collision(bounds), foliageWind)
   authorityFrame.mount(authority.island)
   const yard = shipyard()
   const service = authorityFrame.point(67.9,42.3)
@@ -109,7 +110,7 @@ export function addHarbour(scene: Scene) {
     ...life.obstacles,
   ]
   const water = createWater(coasts, undefined, obstacles)
-  scene.add(water.mesh, ...obstacles, coastalBanks.planting, ...palms, ...life.objects, ...port.details, tender.boat, tender.lines)
+  scene.add(water.mesh, ...obstacles, coastalBanks.planting, ...islands.trunks, islands.canopies, ...life.objects, ...port.details, tender.boat, tender.lines)
   scene.add(dinghy.boat,dinghy.lines)
   scene.add(serviceBoat.boat,serviceBoat.lines)
   scene.add(yardBoat.boat,yardBoat.lines)
@@ -148,12 +149,13 @@ export function addHarbour(scene: Scene) {
       if (!asset || asset.parent !== scene || !asset.visible) throw Error('Missing harbour')
       for(const spot of nearDetails)if(Math.hypot(spot.x-dock.spawn.x,spot.z-dock.spawn.z)<40)detail(spot,true)
     },
-    bounds, obstacles: [...obstacles, ...palms], sample: water.sample, heightAt: water.heightAt, shoreline: water.shoreline,
+    bounds, obstacles: [...obstacles, ...islands.trunks], sample: water.sample, heightAt: water.heightAt, shoreline: water.shoreline,
     update(time: number, launch: Group, reduced = false, visual?: Group, pose?:Pose,speed=0,dt=0) {
       water.update(time, launch, reduced, visual)
       if(!pose){fallback.x=launch.position.x;fallback.z=launch.position.z;pose=fallback}
       const near=(x:number,z:number)=>Math.hypot(x-pose.x,z-pose.z)<59
       const seconds=reduced?0:time
+      foliageWind.value=seconds
       coastalBanks.update(pose.x,pose.z,seconds)
       if(near(0,-64))port.update(seconds)
       const beacon = world.lighthouse.boundaries.land
@@ -169,10 +171,6 @@ export function addHarbour(scene: Scene) {
       for(const spot of nearDetails)detail(spot,Math.hypot(spot.x-pose.x,spot.z-pose.z)<42)
       life.update(time, water.heightAt, reduced)
       floating.update(water.heightAt,time,reduced,pose)
-      palms.forEach((palm, i) => {
-        palm.rotation.z = 0.019 * Math.sin(time * 1.12 + i * 0.73)
-        palm.rotation.x = 0.009 * Math.sin(time * 1.65 + i)
-      })
     },
   }
 }

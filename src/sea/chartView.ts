@@ -21,12 +21,6 @@ export function bindChart(canvas: HTMLCanvasElement, signal: AbortSignal, naviga
     pose: Pose, travel: (id: string) => Promise<Destination>, reset: (pose: Pose) => void,
     reduced: MediaQueryList, onMode: () => void, bounds: Boundaries) {
   const host = canvas.parentElement!
-  const button = document.createElement('button')
-  button.id = 'map'
-  button.setAttribute('aria-keyshortcuts','M')
-  button.setAttribute('aria-haspopup','dialog')
-  button.innerHTML = 'Map <kbd>M</kbd>'
-  host.querySelector('.sea-actions')!.prepend(button)
   const dialog = document.createElement('dialog')
   dialog.id = 'chart'
   dialog.setAttribute('aria-labelledby','chart-name')
@@ -61,6 +55,7 @@ export function bindChart(canvas: HTMLCanvasElement, signal: AbortSignal, naviga
   guide.innerHTML = '<span aria-hidden="true">↑</span><b></b> ×'
   const arrival = document.createElement('div')
   arrival.id = 'arrival'
+  arrival.className = 'sr-only'
   arrival.setAttribute('role','status')
   host.append(dialog, guide, arrival)
   const find = (id: string) => dialog.querySelector<HTMLElement>('#'+id)!
@@ -177,7 +172,6 @@ export function bindChart(canvas: HTMLCanvasElement, signal: AbortSignal, naviga
     close()
   }
   guide.onclick = () => { cancelGuide(); canvas.focus() }
-  button.onclick = () => navigation.chart(true)
   dialog.oncancel = e => { e.preventDefault(); e.stopPropagation(); close() }
   window.addEventListener('keydown', e => {
     if (e.code !== 'KeyM' || e.ctrlKey || e.altKey || e.metaKey || e.repeat) return
@@ -188,9 +182,12 @@ export function bindChart(canvas: HTMLCanvasElement, signal: AbortSignal, naviga
     generation++
     clearTimeout(timer)
     delete host.dataset.chart
-    for (const node of [button,dialog,guide,arrival]) node.remove()
+    for (const node of [dialog,guide,arrival]) node.remove()
   }, {once:true})
   return {
+    open() {
+      if (document.body.dataset.appMode === 'exploration') navigation.chart(true)
+    },
     render(renderer:WebGLRenderer){
       if(!dirty)return
       dirty=false
@@ -206,7 +203,8 @@ export function bindChart(canvas: HTMLCanvasElement, signal: AbortSignal, naviga
       if (open) {
         if (dialog.open) return
         arrival.textContent = ''
-        restore = document.activeElement === button ? button : canvas
+        restore = document.activeElement instanceof HTMLElement && document.activeElement !== document.body
+          ? document.activeElement : canvas
         pose = current
         const deg = pose.yaw * 180 / Math.PI
         magnify(1)

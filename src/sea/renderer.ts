@@ -16,6 +16,7 @@ import { bindChart } from './chartView'
 import { Docking } from './docking'
 import { bindDockUI } from './dockUI'
 import { lightHarbour } from './lighting'
+import { createDriftingLeaves, createTiltShift } from './atmosphere'
 import { createShowcase } from './showcase'
 import { createContact } from './contact'
 import { createConsole } from './skillsConsole'
@@ -25,7 +26,7 @@ import type { DockNavigation } from '../navigation'
 export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () => void,
     onFirstFrame: () => void, navigation: DockNavigation, onMode: () => void) {
   const canvas = document.createElement('canvas')
-  canvas.setAttribute('aria-label', 'Motorboat in the Archipelago. Use WASD or arrows to steer, Space to brake, Shift to boost and R to reset. Drag to orbit, scroll to zoom and press C to recenter the camera.')
+  canvas.setAttribute('aria-label', 'Motorboat in the Archipelago. Use WASD or arrows to sail, Space to brake, Shift to boost, E to dock, F for harbour bell, M for chart, R to reset and C to recenter.')
   const context = canvas.getContext('webgl2', { antialias: true })
   if (!context) throw new Error('WebGL2 unavailable')
 
@@ -64,6 +65,7 @@ export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () =
       }
     })
     renderer?.dispose()
+    tiltShift.dispose()
     if (!context.isContextLost()) context.getExtension('WEBGL_lose_context')?.loseContext()
   }, { once: true })
 
@@ -74,14 +76,16 @@ export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () =
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = PCFShadowMap
   const low = navigator.hardwareConcurrency <= 4
+  const tiltShift = createTiltShift(renderer, low)
   const lighting = lightHarbour(scene, low)
+  const leaves = createDriftingLeaves(low)
+  scene.add(leaves.mesh)
   const launch = createLaunch()
   scene.add(launch.root)
   const harbour = addHarbour(scene)
   const wake = new Wake(propulsion.boostSpeed, low, harbour.shoreline)
   signal.addEventListener('abort', () => wake.reset(), { once: true })
   scene.add(wake.mesh, wake.spray.mesh)
-  const signals = harbourSignals(scene,host,signal,camera,canvas)
   let debugFrame: ((pose: Pose) => void) | undefined
   let surveyView: Camera | undefined
   let resizeSurvey: ((width: number, height: number) => void) | undefined
@@ -141,6 +145,35 @@ export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () =
   }
   const chart = bindChart(canvas, signal, navigation, voyage.pose,
     id => prepareTravel(id, harbour.prepare, harbour.bounds), relocate, reducedMotion, onMode, harbour.bounds)
+  const menuBtn = host.querySelector<HTMLButtonElement>('#sea-menu-btn')!
+  const menu = host.querySelector<HTMLElement>('#sea-menu')!
+  const menuPortfolio = menu.querySelector<HTMLAnchorElement>('a[href="#portfolio"]')!
+  function setMenu(open: boolean) {
+    menu.hidden = !open
+    menuBtn.setAttribute('aria-expanded', String(open))
+  }
+  setMenu(false)
+  menuBtn.addEventListener('click', () => setMenu(menu.hidden), { signal })
+  menu.querySelector('#menu-map')!.addEventListener('click', () => { setMenu(false); chart.open() }, { signal })
+  menu.querySelector('#menu-reset')!.addEventListener('click', () => { setMenu(false); controls.respawn(); canvas.focus({ preventScroll: true }) }, { signal })
+  menu.querySelector('#menu-recenter')!.addEventListener('click', () => { setMenu(false); controls.centerView() }, { signal })
+  host.addEventListener('pointerdown', e => {
+    if (!menu.hidden && !menu.contains(e.target as Node) && e.target !== menuBtn) setMenu(false)
+  }, { signal })
+  window.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !menu.hidden) {
+      e.preventDefault()
+      e.stopPropagation()
+      setMenu(false)
+      canvas.focus({ preventScroll: true })
+    }
+  }, { signal, capture: true })
+  const signals = harbourSignals(scene, host, signal, camera, canvas, {
+    zones,
+    onExplore: target => dock.interact(target),
+    onMap: () => { setMenu(false); chart.open() },
+    onQuickPortfolio: () => { setMenu(false); menuPortfolio.click() },
+  })
   canvas.addEventListener('webglcontextlost', onFailure, { signal })
 
   function resize() {
@@ -150,8 +183,10 @@ export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () =
     lastHeight = height
     follow.resize(width, height, host.classList.contains('touch'))
     resizeSurvey?.(width, height)
-    renderer!.setPixelRatio(Math.min(devicePixelRatio, low ? 1.5 : 2))
+    const pixelRatio = Math.min(devicePixelRatio, low ? 1.5 : 2)
+    renderer!.setPixelRatio(pixelRatio)
     renderer!.setSize(width, height, false)
+    tiltShift.resize(width, height, pixelRatio)
   }
 
   function draw(now: number) {
@@ -196,9 +231,11 @@ export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () =
       chart.update(pose, follow.heading)
       signals(pose,time,dt,reducedMotion.matches,docking.mode==='exploring')
       debugFrame?.(pose)
+      leaves.update(pose.x, pose.z, time, dt, reducedMotion.matches)
       lighting.update(view.position, pose.x, pose.z, drive.speed, now, relocated || firstFrame)
       relocated = false
-      renderer!.render(scene, surveyView ?? view)
+      if (surveyView) renderer!.render(scene, surveyView)
+      else tiltShift.render(scene, view)
       if (firstFrame) {
         firstFrame = false
         onFirstFrame()

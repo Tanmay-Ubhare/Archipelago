@@ -1,15 +1,18 @@
 import {
-  BufferGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group,
-  Mesh, MeshDepthMaterial, MeshStandardMaterial, Vector3,
+  BufferGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group,
+  Mesh, MeshStandardMaterial, Vector3,
 } from 'three'
 import { Geometry, randomSequence, type Point } from './geometry'
 import type { Boundaries } from './collisions'
 import type { Ground } from './homeVillage'
 import { coastalPalette } from './coastalPalette'
 import { coastWind } from './coastWind'
+import { LeafClusterBuilder } from './foliage'
+import { GrassTuftBuilder, oliveGrassPalette } from './grass'
+import { homeCoast } from './world'
 
 type Height = (x: number, z: number) => number
-const greens = [0x386f4c, coastalPalette.leafShade, 0x60934d, coastalPalette.leafLight, 0x4d875a, 0x689b59]
+const greens = [...oliveGrassPalette, 0x7d8f3d]
 const rope = 0xc39e69
 export const harbourPlants = [
   [-12.95, 5.9, 1.21, 1], [-12.78,-6.9,.84,0], [-17.62, 3.88, .92, 1],
@@ -19,97 +22,45 @@ export const harbourPlants = [
 
 function vegetation(ground: Ground) {
   const trunk = new Geometry()
-  const fronds: number[] = [], colors: number[] = [], weights: number[] = []
+  const leaves = new LeafClusterBuilder()
   const wind = { value: 0 }
-  const tint = new Color()
   const random = randomSequence(17026)
-  function leaflet(color: number, origin: Point, ridge: Point, edge: Point, tip: Point, weight: number) {
-    tint.setHex(color)
-    for (const [point, flex] of [[origin, 0], [edge, .46], [ridge, .38],
-      [edge, .46], [tip, 1], [ridge, .38]] as const) {
-      fronds.push(...point)
-      const raised = .89 + .11 * flex
-      colors.push(tint.r * raised, tint.g * raised, tint.b * raised)
-      weights.push(weight + flex * .55)
-    }
+
+  for (const [x, z, h, phase, palette] of [
+    [-14.3, 11.1, 6.2, 1.1, 0],
+    [-19.8, 3.3, 5.8, -.4, 1],
+    [-15.2, -8.1, 7.1, .9, 0],
+    [-17.2, -9.8, 5.3, -.7, 2],
+    [-26.5, 9.6, 5.8, 1.8, 1],
+    [-30.2, -4.1, 6.1, 2.7, 3],
+    [-21.2, -4.2, 5.1, .4, 0],
+    [-23.8, 12.1, 4.6, 2.1, 2],
+  ] as const) {
+    const y = ground(x, z)
+    if (y > 0) leaves.tree(trunk, [x, y, z], h, phase, palette, random)
   }
 
-  for (const [x, z, h, leanX, leanZ] of [
-    [-14.1, 11.01, 6.03, 1.19, .78], [-19.88, 3.32, 5.75, -.48, -.58],
-    [-15.0, -8.12, 7.36, 1.86, -.22], [-16.82, -9.45, 5.26, -.58, -.73],
-    [-26.7, 9.52, 5.68, -.84, .41], [-30.3, -4.1, 6.2, -.27, -.89],
-  ]) {
+  for (const [x, z, scale, palette] of [
+    [-13.0, 3.55, .78, 1],
+    [-13.1, 8.8, .95, 3],
+    [-13.2, -5.6, .88, 0],
+    [-14.6, -2.0, .82, 1],
+    [-18.6, 4.5, .92, 2],
+    [-19.3, -6.2, .90, 1],
+    [-23.6, 9.9, 1.05, 0],
+    [-27.2, 4.0, 1.12, 3],
+    [-32.5, 2.4, 1.02, 1],
+    [-33.6, -3.5, 1.15, 0],
+    [-28.2, -9.6, .95, 2],
+    [-18.0, 12.2, .88, 1],
+    [-14.4, -10.8, .85, 3],
+    [-24.2, -12.4, 1.02, 0],
+  ] as const) {
     const y = ground(x, z)
-    const pieces = 15
-    const joint = (t: number): Point => [x + leanX * t * t, y - .2 + h * t, z + leanZ * t * t]
-    for (let i = 0; i < pieces; i++) {
-      const a = joint(i / pieces), b = joint((i + 1) / pieces)
-      const r = h * (.040 - .022 * i / pieces)
-      trunk.post(a, b, r, i % 3 ? 0x927054 : 0x886446)
-      const ring: Point = [b[0], b[1] - .025, b[2]]
-      trunk.post(ring, b, r * 1.04, 0xa7825e)
-    }
-    const c = joint(1)
-    trunk.rock([c[0], c[1] - .06, c[2]], [.27, .36, .26], 0x496443)
-    for (let i = 0; i < 12; i++) {
-      const a = i * 2.399 + .34 * random(), dx = Math.cos(a), dz = Math.sin(a)
-      const length = h * (.33 + random() * .145)
-      const arch = .53 + random() * .63
-      const droop = .52 + random() * .66
-      const rachis = (t: number): Point => [
-        c[0] + dx * length * t + dz * t * t * .22,
-        c[1] + length * (arch * Math.sin(t * 2.15) * .53 - droop * t ** 2.38),
-        c[2] + dz * length * t - dx * t * t * .22,
-      ]
-      trunk.post(c, rachis(.1), .033, 0x738741)
-      for (let j = 0; j < 12; j++) {
-        const t = .09 + .072 * j
-        const p = rachis(t), q = rachis(t + .049)
-        const width = length * (.024 + .107 * Math.sin(Math.PI * t) ** .86)
-        const root = rachis(t - .067)
-        const joint: Point = [p[0] - dz * .024, p[1], p[2] + dx * .024]
-        const edge: Point = [p[0] + dz * .024, p[1], p[2] - dx * .024]
-        leaflet(greens[i % greens.length], root, joint, edge, q, t * .85)
-        for (const side of [-1, 1]) {
-          const spread = width * (1 + .24 * (random() - .5))
-          const tip: Point = [p[0] - dz * side * spread + dx * .9 * spread,
-            p[1] - spread * .38, p[2] + dx * side * spread + dz * .9 * spread]
-          const ridge: Point = [p[0] + .55 * (tip[0] - p[0]) - dx * .068, p[1] + .014,
-            p[2] + .55 * (tip[2] - p[2]) - dz * .068]
-          leaflet(greens[(i + Number(side > 0) + (j % 5 === 0 ? 1 : 0)) % greens.length],
-            p, ridge, q, tip, t)
-        }
-      }
-    }
+    if (y > 1.2) leaves.bush([x, y - .04, z], scale, palette, random)
   }
-  const foliage = new BufferGeometry()
-  foliage.setAttribute('position', new Float32BufferAttribute(fronds, 3))
-  foliage.setAttribute('color', new Float32BufferAttribute(colors, 3))
-  foliage.setAttribute('flex', new Float32BufferAttribute(weights, 1))
-  foliage.computeVertexNormals()
-  const material = new MeshStandardMaterial({
-    vertexColors: true, side: DoubleSide, roughness: .73, flatShading: true,
-  })
-  const bendFronds: MeshStandardMaterial['onBeforeCompile'] = shader => {
-    shader.uniforms.harbourWind = wind
-    shader.vertexShader = shader.vertexShader.replace('#include <common>',
-      '#include <common>\nattribute float flex;\nuniform float harbourWind;')
-    shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', `
-      #include <begin_vertex>
-      float gust = sin(harbourWind * 1.18 + position.x * .53 + position.z * .29);
-      float flutter = sin(harbourWind * 2.1 + position.z * 2.4);
-      transformed.x += flex * flex * gust * .076 * ${coastWind.x};
-      transformed.y += flex * (.057 * gust + .027 * flutter);
-      transformed.z += flex * .076 * gust * ${coastWind.z};
-    `)
-  }
-  material.onBeforeCompile = bendFronds
-  const crowns = new Mesh(foliage, material)
-  crowns.customDepthMaterial = new MeshDepthMaterial({ side: DoubleSide })
-  crowns.customDepthMaterial.onBeforeCompile = bendFronds
-  crowns.name = 'Wind in the coconut crowns'
-  crowns.castShadow = true
-  crowns.receiveShadow = true
+
+  const crowns = leaves.build('Autumn leaf-card trees and bushes', wind, true)
 
   const scrub = new Geometry()
   for (const [x, z, spread, flowers] of harbourPlants) {
@@ -151,8 +102,35 @@ function vegetation(ground: Ground) {
     }
   }
 
-  const stems = trunk.build('Coconut trunks', true, .9)
-  const plants = scrub.build('Coastal undergrowth and pottery', true, .89)
+  const stems = trunk.build('Harbour tree trunks', true, .9)
+  const grass = new GrassTuftBuilder()
+  const { x: hx, z: hz, outline } = homeCoast
+  for (let i = 0; i < outline.length; i++) {
+    const [ox, oz] = outline[i]
+    for (const r of [.84, .87]) {
+      if ((i + (r > .85 ? 1 : 0)) % 2) continue
+      const gx = hx + (ox - hx) * r + (random() - .5) * .45
+      const gz = hz + (oz - hz) * r + (random() - .5) * .45
+      if (gx > -12.8 && Math.abs(gz) < 2.3) continue
+      if (Math.abs(gx + 16.2) < 3.2 && Math.abs(gz - 5.86) < 3.8) continue
+      const gy = ground(gx, gz)
+      if (gy > 1.72) grass.add([gx, gy - .02, gz], .75 + random() * .55, random() * Math.PI * 2, random)
+    }
+  }
+  // Spiky olive grass along the stair shoulders, porch border and cottage edges.
+  for (const [gx, gz, s] of [
+    [-12.2, 2.25, .95], [-12.3, -2.2, .9], [-12.6, 3.1, .85], [-12.5, -3.5, .85],
+    [-12.9, 9.6, 1.0], [-13.4, -5.0, .95], [-17.8, 1.8, .9], [-19.8, 8.9, .9],
+    [-20.4, 5.2, .95], [-23.4, 4.9, .85], [-24.5, -4.8, .9], [-27.8, 2.6, 1.0],
+  ]) {
+    for (let k = 0; k < 3; k++) {
+      const px = gx + (random() - .5) * .7, pz = gz + (random() - .5) * .7
+      const gy = ground(px, pz)
+      if (gy > 1.4) grass.add([px, gy - .02, pz], s * (.75 + random() * .4), random() * Math.PI * 2, random)
+    }
+  }
+  const plants = new Group()
+  plants.add(scrub.build('Coastal undergrowth and pottery', true, .89), grass.build('Home spiky olive grass', wind, true))
   return { stems, plants, crowns, wind }
 }
 

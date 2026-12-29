@@ -43,40 +43,25 @@
         <source media="(orientation: portrait)" srcset="/harbour-portrait.webp" />
         <img src="/harbour-wide.webp" alt="" loading="lazy" />
       </picture>
-      <div class="sea-actions">
-        <button id="return" autofocus><span aria-hidden="true">←</span> Return</button>
-        <button id="recover" type="button" aria-keyshortcuts="R" title="Recover at the last clear water position" hidden>Reset boat <kbd>R</kbd></button>
-        <button id="recenter" type="button" aria-label="Recenter camera" aria-keyshortcuts="C" hidden>
-          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/><circle cx="12" cy="12" r="1"/></svg>
-          <span>Recenter camera</span> <kbd>C</kbd>
+      <div class="sea-corner">
+        <button id="sea-menu-btn" type="button" aria-label="Accessibility, help and Quick Portfolio" aria-expanded="false" aria-controls="sea-menu">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <path d="M4 7h16M4 12h16M4 17h16" />
+          </svg>
         </button>
-        <a href="#portfolio">Quick Portfolio</a>
-      </div>
-      <p id="sailing-hint" hidden></p>
-      <button type="button" id="dock-action" aria-haspopup="dialog" aria-keyshortcuts="E Enter" hidden>
-        <kbd>E</kbd><span></span>
-      </button>
-      <button type="button" id="dock-cancel" hidden>Cancel docking <kbd>Esc</kbd></button>
-      <p id="dock-status" aria-live="polite"></p>
-      <div class="touch-controls">
-        <div id="helm" aria-hidden="true">
-          <div id="ring">
-            <svg viewBox="0 0 100 100"><path d="M45 12l5-5 5 5M45 88l5 5 5-5M12 45l-5 5 5 5M88 45l5 5-5 5"/></svg>
-            <div id="knob"></div>
+        <div id="sea-menu" role="region" aria-label="Harbour menu" hidden>
+          <a href="#portfolio">Quick Portfolio</a>
+          <button id="menu-map" type="button">Archipelago Chart <kbd>M</kbd></button>
+          <button id="menu-reset" type="button">Reset Boat <kbd>R</kbd></button>
+          <button id="menu-recenter" type="button">Recenter Camera <kbd>C</kbd></button>
+          <button id="menu-return" type="button">Return to Intro <kbd>Esc</kbd></button>
+          <div class="menu-help">
+            <strong>Controls</strong>
+            <p>WASD/Arrows sail · Space brake · Shift boost · E dock · F bell · M map · R reset · C camera · Esc exit. Touch: drag to steer, pinch to zoom.</p>
           </div>
         </div>
-        <div class="engine">
-          <button id="respawn" aria-label="Reset boat" aria-keyshortcuts="R">
-            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg>
-          </button>
-          <button id="brake" aria-keyshortcuts="Space">
-            <svg aria-hidden="true" viewBox="0 0 24 24"><path stroke-width="5" d="M7 5v14M17 5v14"/></svg>Brake
-          </button>
-          <button id="boost" aria-keyshortcuts="Shift">
-            <svg aria-hidden="true" viewBox="0 0 24 24"><path stroke-width="3" d="M4 12l8-7 8 7M4 20l8-7 8 7"/></svg>Boost
-          </button>
-        </div>
       </div>
+      <p id="dock-status" class="sr-only" aria-live="polite"></p>
       <div class="sea-message">
         <p role="status"></p>
         <button id="retry" hidden>Retry</button>
@@ -99,9 +84,9 @@
             {{dockAbout}}
             <div class="dock-links">{{profiles}}</div>
             <h3>First crossing</h3>
-            <p>Steer between the red and green buoys toward the yellow crane. At Project Island, choose <strong>View Projects</strong> to come alongside.</p>
+            <p>Steer between the red and green buoys toward the yellow crane. At Project Island, tap the glowing signboard or press <strong>E</strong> to come alongside.</p>
             <p class="sail-keys">Use WASD or the arrow keys to sail. Hold Space to brake.</p>
-            <p class="sail-touch">Drag the joystick to sail. Hold Brake to stop.</p>
+            <p class="sail-touch">Drag to steer. Pinch to zoom.</p>
           </div>
           <div data-page="contact" data-title="Contact {{name}}" hidden>{{profiles}}</div>
           <div data-page="open-source" data-title="Open source contributions" hidden>

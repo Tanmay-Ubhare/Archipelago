@@ -5,13 +5,16 @@ import { explorationSites, geographyCoasts } from './geography'
 import { Geometry, randomSequence, type Point } from './geometry'
 import type { Boundaries } from './collisions'
 import { coastWind } from './coastWind'
+import { autumnFoliage, LeafClusterBuilder } from './foliage'
+import { GrassTuftBuilder, oliveGrassPalette } from './grass'
 
 export const shoreSeed = 481307
 type Bank = typeof geographyCoasts[number]
 type Triangle = readonly [number, number, number]
 const rockTints = [coastalPalette.laterite, 0xa4674f, 0x8c5949, 0xb47b56]
-const canopyTints = [0x376d43, coastalPalette.leafShade, 0x709a4b, 0x73994a, coastalPalette.leafLight]
-const bark = 0x805b43
+const canopyTints = [...oliveGrassPalette]
+const autumnCanopy = [autumnFoliage.crimson, autumnFoliage.mustard, autumnFoliage.coral, autumnFoliage.orange]
+const bark = 0x765038
 
 function distanceToBank(x: number, z: number, outline: Bank['outline']) {
   let best = Infinity
@@ -53,8 +56,8 @@ function defineBank(bank: Bank, bounds: Boundaries) {
     pending.push([a,m,c],[m,b,c])
   }
   const positions:number[]=[], colors:number[]=[]
-  const drySand=new Color(coastalPalette.sand), wetSand=new Color(0xb69a77)
-  const raised=new Color(0x78964c), cliff=new Color(coastalPalette.laterite), tint=new Color()
+  const drySand=new Color(coastalPalette.sand), wetSand=new Color(0xc48f5c)
+  const raised=new Color(0x6c7c35), cliff=new Color(coastalPalette.laterite), tint=new Color()
   const narrow=Math.min(bank.rx,bank.rz)
   for(const {x,y:z} of plan){
     const d=distanceToBank(x,z,ring)
@@ -214,9 +217,12 @@ export function shapeCoastalBanks(bounds:Boundaries) {
     }
     for(let x0=Math.floor(bank.x-bank.rx);x0<bank.x+bank.rx;x0+=sectorSize){
       for(let z0=Math.floor(bank.z-bank.rz);z0<bank.z+bank.rz;z0+=sectorSize){
-        const wood=new Geometry(), crown=new Geometry(), rocks=new Geometry(), low=new Geometry()
+        const wood=new Geometry(), rocks=new Geometry(), low=new Geometry()
         const silhouette=new Geometry()
+        const leaves=new LeafClusterBuilder()
+        const edgeGrass=new GrassTuftBuilder()
         const fronds:Fronds={position:[],color:[],flex:[],phase:[]}
+        let paletteCounter=0
         for(let u=0;u<sectorSize;u+=cell) for(let v=0;v<sectorSize;v+=cell){
           const x=x0+u+random()*cell*.95, z=z0+v+random()*cell*.95
           const hit=sample(x,z)
@@ -236,20 +242,26 @@ export function shapeCoastalBanks(bounds:Boundaries) {
               hit.y<.28?0x79665a:rockTints[Math.floor(random()*rockTints.length)],
               [random()*.40,random()*6.28,random()*.38])
           }
+          const phase=random()*Math.PI*2
+          if(d>1.35&&d<3.4&&hit.y>.48&&hit.slope>.70){
+            edgeGrass.add([x,hit.y-.02,z],.85+random()*.5,phase,random)
+          }
           if(hit.y<.40||hit.slope<.76||d<1.95)continue
-          const phase=random()*Math.PI*2, root:Point=[x,hit.y,z]
+          const root:Point=[x,hit.y,z]
           const grove=.5+.5*Math.sin(x*.23+Math.cos(z*.34)*1.8)
           if(!sandbar && seed<.36+grove*.51){
+            const palette=paletteCounter++
+            const farHue=autumnCanopy[palette%autumnCanopy.length]
             if(!mangrove&&seed>.51&&d>3.2){
-              const h=2.3+random()*2.85
-              const top:Point=[x+Math.cos(phase)*h*.25,hit.y+h-.25,z+Math.sin(phase)*h*.25]
-              bentPalm(wood,fronds,root,h,phase)
-              silhouette.post([x,hit.y-.2,z],top,h*.036,bark)
-              silhouette.rock(top,[h*.39,h*.11,h*.34],canopyTints[2],[.18,phase,.1])
+              const h=2.8+random()*2.6
+              const top:Point=[x+Math.cos(phase)*h*.14,hit.y+h*.86,z+Math.sin(phase)*h*.14]
+              leaves.tree(wood,root,h,phase,palette,random,bark)
+              silhouette.post([x,hit.y-.2,z],top,h*.04,bark)
+              silhouette.rock(top,[h*.36,h*.30,h*.36],farHue,[.18,phase,.1])
             } else {
-              const h=(mangrove?1.18:1.38)+random()*.87
-              broadCrown(wood,crown,root,h,phase,mangrove,sample)
-              silhouette.rock([x,hit.y+h*.68,z],[h*.92,h*.77,h*.9],canopyTints[1],[.14,phase,.15])
+              const h=(mangrove?1.8:2.1)+random()*1.2
+              leaves.bush([x,hit.y-.04,z],h*.42,palette,random)
+              silhouette.rock([x,hit.y+h*.42,z],[h*.56,h*.44,h*.55],farHue,[.14,phase,.15])
             }
           } else {
             fan(fronds,[x,hit.y-.04,z],.33+random()*.39,phase,false)
@@ -263,13 +275,15 @@ export function shapeCoastalBanks(bounds:Boundaries) {
         const landmark=rocks.build('Shore outcrops',true,.93)
         const trees=new Group(),detail=new Group()
         const far=silhouette.build('Distant canopy silhouettes',false,.90)
-        trees.add(wood.build('Rooted trunks',true,.82),crown.build('Faceted crowns',true,.79))
+        trees.add(wood.build('Rooted trunks',true,.82))
+        if(leaves.count)trees.add(leaves.build('Leaf-card canopies',time,true))
+        if(edgeGrass.count)trees.add(edgeGrass.build('Coastal spiky olive grass',time,true))
         detail.add(low.build('Coastal flowers',false))
         if(fronds.position.length)trees.add(makeFronds(fronds,time))
         // Keep the permanent relief, then add tree forms and finally small
         // flowers as the boat closes in on each 32 m sector.
         if(landmark.children.length)planting.add(landmark)
-        if(far.children.length||fronds.position.length){
+        if(far.children.length||fronds.position.length||leaves.count||edgeGrass.count){
           planting.add(far,trees,detail)
           sectors.push({x:x0+16,z:z0+16,silhouette:far,trees,detail})
         }

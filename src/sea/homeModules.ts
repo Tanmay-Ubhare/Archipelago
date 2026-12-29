@@ -17,7 +17,7 @@ const finishes = {
   wall: { wood: 0x805538, stone: 0xf2d6ab },
   pillarWood: { wood: 0x896041, stoneDark: 0xa05e49 },
   planks: { wood: 0xa77b54 },
-  hedge: { stone: 0x9a5b45, foliage: 0x648f40 },
+  hedge: { stone: 0x9a5b45, foliage: 0xc2892b },
   plasterBay: { plaster: 0xf7deb2, stone: 0xd8b490, warmStone: 0xe3c4a0,
     teal: 0x28635d, tealShade: 0x234c47, brass: 0xc39558 },
   shutterBay: { wood: coastalPalette.timber, teal: 0x317f77, tealShade: 0x26625c,
