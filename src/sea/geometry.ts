@@ -5,6 +5,7 @@ import {
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import type { Boundaries } from './collisions'
+import { getRockKitGeometries } from './rockKit'
 
 export type Point = [number, number, number]
 type Instance = { matrix: Matrix4; color: number }
@@ -44,6 +45,7 @@ function rockFootprint(shape: BufferGeometry, matrix: Matrix4): Point[] {
 export class Geometry {
   private boxes: Instance[] = []
   private stones: Instance[] = []
+  private rockVariants: Instance[][] = Array.from({ length: 6 }, () => [])
   private posts: Instance[] = []
   private bevels: Instance[] = []
   private rings: Instance[] = []
@@ -73,8 +75,15 @@ export class Geometry {
     this.instance(this.rings, at, scale, color, rotation)
   }
 
-  rock(at: Point, radii: Point, color: number, rotation: Point = [0, 0, 0]) {
-    this.instance(this.stones, at, radii, color, rotation)
+  rock(at: Point, radii: Point, color: number, rotation: Point = [0, 0, 0], variant?: number) {
+    if (variant === undefined && Math.max(...radii) < .24) {
+      this.instance(this.stones, at, radii, color, rotation)
+      return
+    }
+    const pick = variant !== undefined
+      ? ((variant % 6) + 6) % 6
+      : Math.abs(Math.round(at[0] * 17 + at[2] * 31 + at[1] * 7)) % 6
+    this.instance(this.rockVariants[pick], at, radii, color, rotation)
   }
 
   post(start: Point, end: Point, radius: number, color: number) {
@@ -118,6 +127,23 @@ export class Geometry {
         if (y >= 0 && y < 1) this.bounds.outline(rockFootprint(shape, stone.matrix))
       }
     }
+    const kit = getRockKitGeometries()
+    this.rockVariants.forEach((items, idx) => {
+      if (!items.length) return
+      const shape = kit[idx]
+      const mesh = new InstancedMesh(shape, material, items.length)
+      items.forEach(({ matrix, color }, i) => {
+        mesh.setMatrixAt(i, matrix)
+        mesh.setColorAt(i, new Color(color))
+      })
+      mesh.castShadow = mesh.receiveShadow = shadows
+      mesh.userData.isRock = true
+      group.add(mesh)
+      if (this.bounds) for (const stone of items) {
+        const y = stone.matrix.elements[13]
+        if (y > -.5 && y < 1) this.bounds.outline(rockFootprint(shape, stone.matrix))
+      }
+    })
     if (this.posts.length) batch(this.posts, new CylinderGeometry(1, 1, 1, 10))
     if (this.positions.length) {
       const shape = new BufferGeometry()

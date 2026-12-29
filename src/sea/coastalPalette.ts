@@ -1,7 +1,7 @@
 // Authored sRGB swatches. Three converts these hex inputs to its linear
 // working space. Vertex attributes store linear RGB, never raw hex channels.
 export const coastalPalette = {
-  sand: 0xefc07c,
+  sand: 0xff9a4d,
   laterite: 0x9a5b45,
   leafShade: 0x5c6d2c,
   leafLight: 0x869740,

@@ -21,13 +21,13 @@ import type { Pose } from './simulation'
 
 const paper = 0xfff2cf
 
-export function addHarbour(scene: Scene) {
+export function addHarbour(scene: Scene, low = false) {
   const bounds = new Boundaries()
   const near = new Geometry(bounds)
   const far = new Geometry(bounds)
   const foliageWind = { value: 0 }
-  const islands = addIslands(near, far, bounds, foliageWind)
-  const coastalBanks = shapeCoastalBanks(bounds)
+  const islands = addIslands(near, far, bounds, foliageWind, low)
+  const coastalBanks = shapeCoastalBanks(bounds, low)
   const villagePier = new Geometry()
   const [pierWest,pierNorth,pierEast,pierSouth] = explorationSites.fishing.pier
   bounds.rectangle(pierWest,pierNorth,pierEast,pierSouth)
@@ -40,10 +40,10 @@ export function addHarbour(scene: Scene) {
   addHomeJetty(jetty)
   const port = projectPort()
   const tender = fishingSkiff(bounds,-11.5,-66,1.7)
-  const light = lighthouse(lighthouseFrame.collision(bounds), foliageWind)
+  const light = lighthouse(lighthouseFrame.collision(bounds), foliageWind, low)
   lighthouseFrame.mount(light.island)
   const lab = observatory()
-  const authority = portAuthority(authorityFrame.collision(bounds), foliageWind)
+  const authority = portAuthority(authorityFrame.collision(bounds), foliageWind, low)
   authorityFrame.mount(authority.island)
   const yard = shipyard()
   const service = authorityFrame.point(67.9,42.3)
@@ -90,7 +90,7 @@ export function addHarbour(scene: Scene) {
   bounds.span(raceMark.x-6.3,raceMark.z-.04,raceMark.x+6.3,raceMark.z+.04,3.76)
   const shore = near.build('Home shore', true, .94)
   const village = addHomeVillage(shore)
-  const life = addHomeLife(village.ground, bounds)
+  const life = addHomeLife(village.ground, bounds, low)
   const homeJetty = jetty.build('Fishing jetty', true, .63)
   homeJetty.add(homeDockCorner())
   shadeHomeDetail(homeJetty)
@@ -109,7 +109,7 @@ export function addHarbour(scene: Scene) {
     ...village.buildings,
     ...life.obstacles,
   ]
-  const water = createWater(coasts, undefined, obstacles)
+  const water = createWater(coasts, low, obstacles)
   scene.add(water.mesh, ...obstacles, coastalBanks.planting, ...islands.trunks, islands.canopies, ...life.objects, ...port.details, tender.boat, tender.lines)
   scene.add(dinghy.boat,dinghy.lines)
   scene.add(serviceBoat.boat,serviceBoat.lines)

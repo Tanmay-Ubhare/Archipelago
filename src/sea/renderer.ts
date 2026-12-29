@@ -21,6 +21,7 @@ import { createShowcase } from './showcase'
 import { createContact } from './contact'
 import { createConsole } from './skillsConsole'
 import { harbourSignals } from './harbourSignals'
+import { updateTreeFadeFocus } from './treeKit'
 import type { DockNavigation } from '../navigation'
 
 export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () => void,
@@ -75,14 +76,16 @@ export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () =
   renderer.toneMappingExposure = 1
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = PCFShadowMap
-  const low = navigator.hardwareConcurrency <= 4
+  const inspect = new URLSearchParams(location.search).get('inspect')
+  const lowParam = new URLSearchParams(location.search).get('low')
+  const low = navigator.hardwareConcurrency <= 4 || lowParam === '1'
   const tiltShift = createTiltShift(renderer, low)
   const lighting = lightHarbour(scene, low)
   const leaves = createDriftingLeaves(low)
   scene.add(leaves.mesh)
   const launch = createLaunch()
   scene.add(launch.root)
-  const harbour = addHarbour(scene)
+  const harbour = addHarbour(scene, low)
   const wake = new Wake(propulsion.boostSpeed, low, harbour.shoreline)
   signal.addEventListener('abort', () => wake.reset(), { once: true })
   scene.add(wake.mesh, wake.spray.mesh)
@@ -183,12 +186,15 @@ export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () =
     lastHeight = height
     follow.resize(width, height, host.classList.contains('touch'))
     resizeSurvey?.(width, height)
-    const pixelRatio = Math.min(devicePixelRatio, low ? 1.5 : 2)
+    const pixelRatio = Math.min(devicePixelRatio, low ? 1.25 : 1.75)
     renderer!.setPixelRatio(pixelRatio)
     renderer!.setSize(width, height, false)
     tiltShift.resize(width, height, pixelRatio)
   }
 
+  let frameSamples = 0
+  let frameWindowStart = 0
+  let measuredFps = 0
   function draw(now: number) {
     if (!running || document.hidden || signal.aborted) return
     try {
@@ -199,6 +205,14 @@ export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () =
       }
       const dt = previousTime === undefined ? 0 : Math.min(0.1, Math.max(0, (now - previousTime) / 1000))
       previousTime = now
+      frameSamples++
+      if (!frameWindowStart) frameWindowStart = now
+      const spanMs = now - frameWindowStart
+      if (spanMs >= 500) {
+        measuredFps = Math.round(frameSamples * 1000 / spanMs)
+        frameSamples = 0
+        frameWindowStart = now
+      }
       if (lastWaterFrame !== undefined && now - lastWaterFrame >= wakeLifetime * 1000) wake.reset()
       lastWaterFrame = now
       const reset = controls.takeReset()
@@ -224,6 +238,49 @@ export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () =
         docking.mode !== 'undocking' && docking.destination?.id==='home' ? docking.destination.focus : undefined)
       const exhibit = skills(contact(showcase.update(camera,dt,reducedMotion.matches),dt,reducedMotion.matches),dt,reducedMotion.matches)
       const view = contributions(career(exhibit,dt,reducedMotion.matches),dt,reducedMotion.matches)
+      if (inspect === 'tree' && view instanceof PerspectiveCamera) {
+        view.clearViewOffset()
+        view.fov = 48
+        view.updateProjectionMatrix()
+        view.position.set(19.2, 5.2, 9.8)
+        view.lookAt(13.6, 4.4, 3.6)
+      } else if (inspect === 'island' && view instanceof PerspectiveCamera) {
+        view.clearViewOffset()
+        view.fov = 48
+        view.updateProjectionMatrix()
+        view.position.set(4.5, 9.5, -10.5)
+        view.lookAt(17.5, 2.2, -23.5)
+      } else if (inspect === 'island-back' && view instanceof PerspectiveCamera) {
+        view.clearViewOffset()
+        view.fov = 48
+        view.updateProjectionMatrix()
+        view.position.set(31.5, 10.5, -35.5)
+        view.lookAt(17.5, 2.2, -23.5)
+      } else if (inspect === 'island-cove' && view instanceof PerspectiveCamera) {
+        view.clearViewOffset()
+        view.fov = 46
+        view.updateProjectionMatrix()
+        view.position.set(8.2, 4.4, -14.2)
+        view.lookAt(16.8, 1.8, -22.6)
+      } else if (inspect === 'palm' && view instanceof PerspectiveCamera) {
+        view.clearViewOffset()
+        view.fov = 46
+        view.updateProjectionMatrix()
+        view.position.set(9.2, 5.4, -11.8)
+        view.lookAt(18.0, 2.9, -23.2)
+      } else if (inspect === 'nw' && view instanceof PerspectiveCamera) {
+        view.clearViewOffset()
+        view.fov = 48
+        view.updateProjectionMatrix()
+        view.position.set(-3, 12.5, -24)
+        view.lookAt(-23, 2.5, -36)
+      } else if (inspect === 'overview' && view instanceof PerspectiveCamera) {
+        view.clearViewOffset()
+        view.fov = 52
+        view.updateProjectionMatrix()
+        view.position.set(12, 32, 36)
+        view.lookAt(2, 2, -32)
+      }
       // Cut across walls under a short dip to teal. Keep both endpoints live.
       const transition=host.dataset.passage
       if (transition) canvas.style.opacity=transition
@@ -234,8 +291,18 @@ export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () =
       leaves.update(pose.x, pose.z, time, dt, reducedMotion.matches)
       lighting.update(view.position, pose.x, pose.z, drive.speed, now, relocated || firstFrame)
       relocated = false
-      if (surveyView) renderer!.render(scene, surveyView)
-      else tiltShift.render(scene, view)
+      updateTreeFadeFocus(view.position, pose.x, pose.z)
+      if (surveyView) {
+        renderer!.render(scene, surveyView)
+      } else {
+        const stats = tiltShift.render(scene, view)
+        ;(globalThis as Record<string, unknown>).__harbourMetrics = {
+          calls: stats.calls,
+          triangles: stats.triangles,
+          fps: measuredFps,
+          low,
+        }
+      }
       if (firstFrame) {
         firstFrame = false
         onFirstFrame()

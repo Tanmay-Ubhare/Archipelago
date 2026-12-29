@@ -71,13 +71,13 @@ const distance=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z)
 const lanes=markedRoutes.flatMap(points=>points.slice(1).map((b,i)=>[points[i],b] as const))
 
 // Sample in the direction of travel using the real hull and immutable shoreline.
-export function clearLeg(a:Point,b:Point,bounds:Boundaries) {
+export function clearLeg(a:Point,b:Point,bounds:Boundaries,margin=.24) {
   const length=distance(a,b), steps=Math.max(1,Math.ceil(length/.75))
   const pose={x:a.x,z:a.z,yaw:Math.atan2(b.x-a.x,a.z-b.z)}
   for(let i=0;i<=steps;i++){
     pose.x=a.x+(b.x-a.x)*i/steps
     pose.z=a.z+(b.z-a.z)*i/steps
-    if(!bounds.clear(pose,.24))return false
+    if(!bounds.clear(pose,margin))return false
   }
   return true
 }
@@ -120,10 +120,10 @@ export function planPassage(start:Point,id:DestinationId,bounds:Boundaries):read
   // Leave an obstructed passage unarmed. The chart can remain open for another choice.
   const route:Point[]=[]
   for(let node=join;node;node=next.get(node))route.push(node)
-  // A shortcut is eligible only after the same hull sweep as a graph edge.
+  // A shortcut needs extra turning clearance so the bow never clips buoys or jetty corners.
   for(let i=0;i<route.length-2;i++){
     for(let j=route.length-1;j>i+1;j--){
-      if(clearLeg(route[i],route[j],bounds)){route.splice(i+1,j-i-1);break}
+      if(clearLeg(route[i],route[j],bounds,1.5)){route.splice(i+1,j-i-1);break}
     }
   }
   return route

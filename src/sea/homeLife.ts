@@ -7,8 +7,9 @@ import type { Boundaries } from './collisions'
 import type { Ground } from './homeVillage'
 import { coastalPalette } from './coastalPalette'
 import { coastWind } from './coastWind'
-import { LeafClusterBuilder } from './foliage'
-import { GrassTuftBuilder, oliveGrassPalette } from './grass'
+import { TreeGroveBuilder, type TreeType } from './treeKit'
+import { GroundCoverBuilder, patchDensity } from './groundCover'
+import { oliveGrassPalette } from './grass'
 import { homeCoast } from './world'
 
 type Height = (x: number, z: number) => number
@@ -20,24 +21,26 @@ export const harbourPlants = [
   [-27.4, 4.0, 1.48, 0], [-31.6, 2.87, 1.4, 0], [-34.05,-3.95,1.8,0],
 ] as const
 
-function vegetation(ground: Ground) {
-  const trunk = new Geometry()
-  const leaves = new LeafClusterBuilder()
+function vegetation(ground: Ground, low: boolean) {
+  const grove = new TreeGroveBuilder(low)
+  const cover = new GroundCoverBuilder(low)
   const wind = { value: 0 }
   const random = randomSequence(17026)
 
-  for (const [x, z, h, phase, palette] of [
-    [-14.3, 11.1, 6.2, 1.1, 0],
-    [-19.8, 3.3, 5.8, -.4, 1],
-    [-15.2, -8.1, 7.1, .9, 0],
-    [-17.2, -9.8, 5.3, -.7, 2],
-    [-26.5, 9.6, 5.8, 1.8, 1],
-    [-30.2, -4.1, 6.1, 2.7, 3],
-    [-21.2, -4.2, 5.1, .4, 0],
-    [-23.8, 12.1, 4.6, 2.1, 2],
-  ] as const) {
+  const homeTrees: readonly [number, number, number, TreeType, number][] = [
+    [-14.3, 11.1, 6.2, 'tall', 0],
+    [-19.8, 3.3, 5.8, 'wide', 1],
+    [-15.2, -8.1, 7.1, 'tall', 0],
+    [-17.2, -9.8, 5.3, 'young', 2],
+    [-26.5, 9.6, 5.8, 'wide', 1],
+    [-30.2, -4.1, 6.1, 'tall', 3],
+    [-21.2, -4.2, 5.1, 'young', 0],
+    [-23.8, 12.1, 4.6, 'wide', 2],
+  ]
+  for (let i = 0; i < homeTrees.length; i++) {
+    const [x, z, h, type, hueOffset] = homeTrees[i]
     const y = ground(x, z)
-    if (y > 0) leaves.tree(trunk, [x, y, z], h, phase, palette, random)
+    if (y > 0) grove.add(x, y - .06, z, h, type, 1700 + i * 73, hueOffset)
   }
 
   for (const [x, z, scale, palette] of [
@@ -57,10 +60,11 @@ function vegetation(ground: Ground) {
     [-24.2, -12.4, 1.02, 0],
   ] as const) {
     const y = ground(x, z)
-    if (y > 1.2) leaves.bush([x, y - .04, z], scale, palette, random)
+    if (y > 1.2) cover.bush([x, y - .04, z], scale, palette, random)
   }
 
-  const crowns = leaves.build('Autumn leaf-card trees and bushes', wind, true)
+  const builtGrove = grove.build('Home harbour trees', wind, true)
+  const crowns = builtGrove.group
 
   const scrub = new Geometry()
   for (const [x, z, spread, flowers] of harbourPlants) {
@@ -102,35 +106,47 @@ function vegetation(ground: Ground) {
     }
   }
 
-  const stems = trunk.build('Harbour tree trunks', true, .9)
-  const grass = new GrassTuftBuilder()
+  const stems = builtGrove.trunks
   const { x: hx, z: hz, outline } = homeCoast
+  // Clear of docks, steps, boathouse, cottages and earth paths.
+  const clearZone = (px: number, pz: number) => {
+    if (px > -12.7 && Math.abs(pz) < 2.6) return true
+    if (Math.abs(px + 16.2) < 3.4 && Math.abs(pz - 5.86) < 4.1) return true
+    if (Math.abs(px + 15.05) < 2.8 && Math.abs(pz + 5.1) < 2.8) return true
+    if (px > -19 && px < -11.8 && Math.abs(pz - 3.55 - .17 * (px + 14)) < 1.1) return true
+    if (Math.hypot(px + 22.3, pz - 4.9) < 1.2 || Math.hypot(px + 16.6, pz) < 1.3) return true
+    return false
+  }
   for (let i = 0; i < outline.length; i++) {
     const [ox, oz] = outline[i]
-    for (const r of [.84, .87]) {
-      if ((i + (r > .85 ? 1 : 0)) % 2) continue
-      const gx = hx + (ox - hx) * r + (random() - .5) * .45
-      const gz = hz + (oz - hz) * r + (random() - .5) * .45
-      if (gx > -12.8 && Math.abs(gz) < 2.3) continue
-      if (Math.abs(gx + 16.2) < 3.2 && Math.abs(gz - 5.86) < 3.8) continue
+    for (const r of [.83, .87]) {
+      const gx = hx + (ox - hx) * r + (random() - .5) * .35
+      const gz = hz + (oz - hz) * r + (random() - .5) * .35
+      if (clearZone(gx, gz)) continue
       const gy = ground(gx, gz)
-      if (gy > 1.72) grass.add([gx, gy - .02, gz], .75 + random() * .55, random() * Math.PI * 2, random)
+      if (gy > 1.68) {
+        cover.grass.clump([gx, gy - .02, gz], .82 + random() * .5, random, low ? 1 : 2)
+        if (i % 4 === 0 && random() < .55) cover.fern([gx + .2, gy - .02, gz - .2], .75 + random() * .35, random)
+      }
     }
   }
-  // Spiky olive grass along the stair shoulders, porch border and cottage edges.
-  for (const [gx, gz, s] of [
-    [-12.2, 2.25, .95], [-12.3, -2.2, .9], [-12.6, 3.1, .85], [-12.5, -3.5, .85],
-    [-12.9, 9.6, 1.0], [-13.4, -5.0, .95], [-17.8, 1.8, .9], [-19.8, 8.9, .9],
-    [-20.4, 5.2, .95], [-23.4, 4.9, .85], [-24.5, -4.8, .9], [-27.8, 2.6, 1.0],
-  ]) {
-    for (let k = 0; k < 3; k++) {
-      const px = gx + (random() - .5) * .7, pz = gz + (random() - .5) * .7
+  // Patchy ferns, spiky grass, and small flowers across the village slopes.
+  for (let gx = -34; gx <= -12; gx += 1.6) {
+    for (let gz = -13; gz <= 13; gz += 1.6) {
+      const px = gx + (random() - .5) * 1.1
+      const pz = gz + (random() - .5) * 1.1
+      if (clearZone(px, pz)) continue
       const gy = ground(px, pz)
-      if (gy > 1.4) grass.add([px, gy - .02, pz], s * (.75 + random() * .4), random() * Math.PI * 2, random)
+      if (gy < 1.5) continue
+      const p = patchDensity(px, pz)
+      if (p < .38) continue
+      if (random() < (low ? .25 : .42) * p) cover.grass.clump([px, gy - .02, pz], .76 + random() * .42, random, low ? 1 : 2)
+      if (random() < (low ? .14 : .28) * p) cover.fern([px + .25, gy - .02, pz - .15], .72 + random() * .42, random)
+      if (random() < (low ? .12 : .25) * p) cover.flower([px - .2, gy - .01, pz + .2], .85 + random() * .4, random)
     }
   }
   const plants = new Group()
-  plants.add(scrub.build('Coastal undergrowth and pottery', true, .89), grass.build('Home spiky olive grass', wind, true))
+  plants.add(scrub.build('Coastal undergrowth and pottery', true, .89), cover.build('Home ground cover', wind, true))
   return { stems, plants, crowns, wind }
 }
 
@@ -268,8 +284,8 @@ export function fishingSkiff(bounds: Boundaries, x = -7.53, z = 3.32, cleatHeigh
   return { boat, lines, update }
 }
 
-export function addHomeLife(ground: Ground, bounds: Boundaries) {
-  const { stems, plants, crowns, wind } = vegetation(ground)
+export function addHomeLife(ground: Ground, bounds: Boundaries, low = false) {
+  const { stems, plants, crowns, wind } = vegetation(ground, low)
   const pennant = mooringFlag(ground)
   const net = hangingNet()
   const skiff = fishingSkiff(bounds)

@@ -1,9 +1,10 @@
 import { ShaderMaterial, CylinderGeometry, Mesh, MeshStandardMaterial } from 'three'
 import { Geometry, randomSequence, type Point } from './geometry'
+import { addRockCluster, coastalRockPalette } from './rockKit'
 import { lightCoast, lighthouseSource } from './world'
-import { makePalm } from './islands'
-import { LeafClusterBuilder, type WindUniform } from './foliage'
-import { GrassTuftBuilder } from './grass'
+import { TreeGroveBuilder } from './treeKit'
+import type { WindUniform } from './foliage'
+import { GroundCoverBuilder } from './groundCover'
 import type { Boundaries } from './collisions'
 
 const clay=0xb7442c, ivory=0xffedcb, wood=0x774229, iron=0x233c41, brass=0xd99b4c, teal=0x196466
@@ -119,14 +120,14 @@ function keeper(g:Geometry) {
   for(let i=0;i<3;i++) g.box([-69.54+i*.36,4.5-i*.2,49],[.42,.23,1.68],0xc89c73)
 }
 
-export function lighthouse(bounds:Pick<Boundaries, 'outline' | 'shore'>, wind: WindUniform = { value: 0 }) {
+export function lighthouse(bounds:Pick<Boundaries, 'outline' | 'shore'>, wind: WindUniform = { value: 0 }, low = false) {
   const g=new Geometry(bounds), random=randomSequence(2601)
-  const leaves=new LeafClusterBuilder()
-  const edgeGrass=new GrassTuftBuilder()
+  const grove=new TreeGroveBuilder(low)
+  const cover=new GroundCoverBuilder(low)
   const {x,z,outline}=lightCoast
   const shore=outline.map(([u,v]):Point=>[u,.055,v])
   bounds.shore(shore)
-  const rings=[[1.09,-.72],[1,.055],[.964,.32],[.895,.75],[.876,2.48],[.84,2.72],[.824,3.84],[.79,4]]
+  const rings=[[1.09,-.88],[1,.055],[.964,.32],[.895,.75],[.876,2.48],[.84,2.72],[.824,3.84],[.79,4]]
   const rows=rings.map(([s,y],j)=>shore.map(([u,,v],i):Point=>{
     const cove=Math.max(0,Math.cos(i*Math.PI/40*3-.4))**8
     const scale=s-(j>1&&j<6?.067*cove:0)
@@ -138,24 +139,27 @@ export function lighthouse(bounds:Pick<Boundaries, 'outline' | 'shore'>, wind: W
   const grass=0x718139
   for(let i=0;i<shore.length;i++){
     const k=(i+1)%shore.length
-    const palette=[0xc9915d,0xf2c382,0xe4ad70,stone[i%4],0xc87649,stone[(i+2)%4],grass]
+    const palette=[0xd4763e,0xff8c42,0xf2964b,stone[i%4],0xc87649,stone[(i+2)%4],grass]
     for(let j=0;j<7;j++) g.face(palette[j],rows[j][i],rows[j][k],rows[j+1][k],rows[j+1][i])
     g.face(grass,rows[7][i],rows[7][k],[x,4,z])
     const [u,,v]=shore[i]
-    if(Math.abs(v-46)>4.5 || u<x){
-      const r=.35+random()*1.29
-      g.rock([u,.15,v],[r,r*(.5+random()),r*.77],stone[i%4],[.4,i,.2])
+    if(i%3===0 && (Math.abs(v-46)>4.5 || u<x)){
+      const r=.42+random()*.95
+      addRockCluster(g,u+(x-u)*.06,.22,v+(z-v)*.06,r,random,coastalRockPalette)
     }
     if(i%2===0 && (u<x || Math.abs(v-46)>5.5)){
       const [a,,b]=rows[6][i]
-      edgeGrass.add([a+(x-a)*.06,3.88,b+(z-b)*.06],.8+random()*.45,random()*Math.PI*2,random)
+      cover.grass.clump([a+(x-a)*.06,3.88,b+(z-b)*.06],.84+random()*.45,random,low?1:2)
+      if(random()<.35)cover.fern([a+(x-a)*.1,3.92,b+(z-b)*.1],.72+random()*.3,random)
     }
     if(i%3===0 && (u<x || Math.abs(v-46)>6)){
       const [a,,b]=rows[7][i]
-      leaves.bush([a+(x-a)*.07+random()*.54,4.05,b+(z-b)*.07+random()*.54],.75+random()*.35,i,random)
+      cover.bush([a+(x-a)*.07+random()*.54,4.05,b+(z-b)*.07+random()*.54],.72+random()*.35,i,random)
     }
   }
-  for(const [idx,[u,v,h,l]] of ([[-80,44,6.4,-2],[-78,50,5.2,-1],[-69,40,5.2,1.4],[-71,53,4.8,-1.6],[-76,39,4,1]] as const).entries()) makePalm(g,u,4,v,h,l,leaves,idx)
+  const treeTypes = ['tall', 'wide', 'young', 'wide', 'young'] as const
+  for(const [idx,[u,v,h]] of ([[-80,44,6.4],[-78,50,5.2],[-69,40,5.2],[-71,53,4.8],[-76,39,4]] as const).entries())
+    grove.add(u, 3.94, v, h, treeTypes[idx % treeTypes.length], 2600 + idx * 53, idx)
   const {lens,glass}=beacon(g)
   keeper(g)
   // Stone switchback from the timber landing to the two doors.
@@ -186,8 +190,9 @@ export function lighthouse(bounds:Pick<Boundaries, 'outline' | 'shore'>, wind: W
     }
     for(let i=0;i<9;i++) {
       const v=49+k*1.95+random()*.71
-      edgeGrass.add([-69+random(),4.0,v],.78+random()*.35,random()*Math.PI*2,random)
-      g.rock([-68.7+random(),4.42,v],[.11,.11,.11],i%2?0xf69840:0xffeddf)
+      cover.grass.clump([-69+random(),4.0,v],.78+random()*.35,random,1)
+      if(i%2===0)cover.fern([-68.8+random(),4.02,v],.7+random()*.3,random)
+      cover.flower([-68.7+random(),4.02,v],.9,random)
     }
   }
   for(const [a,b,c,d] of lighthouseSource.boundaries.piers){
@@ -233,8 +238,8 @@ export function lighthouse(bounds:Pick<Boundaries, 'outline' | 'shore'>, wind: W
   const pennant=flag.build('Signal pennant',false)
   pennant.position.set(-57,6.92,mastZ)
   const island=g.build('Light station',true)
-  island.add(pennant,lens,glass,leaves.build('Lighthouse leaf-card foliage',wind,true),
-    edgeGrass.build('Lighthouse spiky olive grass',wind,true))
+  island.add(pennant,lens,glass,grove.build('Lighthouse trees',wind,true).group,
+    cover.build('Lighthouse ground cover',wind,true))
   const station=new Geometry()
   for(const u of [-2.52,2.52])for(const v of [-1,.03]){
     station.post([u,1.28,v],[u,4.26,v],.116,wood)

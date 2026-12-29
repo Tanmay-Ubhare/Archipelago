@@ -1,13 +1,14 @@
 import type { Boundaries } from './collisions'
 import { Geometry, randomSequence, type Point } from './geometry'
+import { addRockCluster, coastalRockPalette } from './rockKit'
 import { homeCoast, pocket } from './world'
 import { coastalPalette } from './coastalPalette'
 
 const segments = homeCoast.outline.length
 const angles = Array.from({ length: segments }, (_, i) => i * Math.PI * 2 / segments)
 
-const wet = [0xba8757, 0xc3905f, 0xc89563]
-const sand = [coastalPalette.sand, 0xf2c685, 0xf5cb8c, 0xe8b572]
+const wet = [0xc9703c, 0xd47842, 0xdc8048]
+const sand = [0xff8c42, 0xf7994e, 0xff9e54, 0xee8d45]
 const laterite = [0x8d5140, coastalPalette.laterite, 0x99503a, 0xac6147, 0x844938]
 const ledge = [0xb47454, 0xad6d50, 0xb87959]
 const grass = [0x6b7b34, 0x74853a, 0x62722f, 0x7d8f3f]
@@ -40,7 +41,7 @@ export function addHomeShore(terrain: Geometry, bounds: Boundaries) {
       const ridge = .69 * Math.exp(-(((xx + 28) / 5) ** 2 + ((zz - 4) / 8) ** 2))
       vertex(r, 2.29 + ridge + .06 * Math.sin(xx * .42 + zz * .18))
     }
-    vertex(1.043 + .012 * beach, -.49)
+    vertex(1.043 + .012 * beach, -.85)
     vertex(1, 0)
     vertex(1 - .026 * beach - .009, .13 + seam * .38)
     vertex(toe, .39 + .11 * beach + seam)
@@ -82,16 +83,15 @@ export function addHomeShore(terrain: Geometry, bounds: Boundaries) {
     terrain.face(grass[1], a[15], b[15], [x, 2.41, z])
   }
 
-  // Wave-cut rocks sit across the toe. Larger pieces form the two shoulders
-  // of the sand pocket, leaving the timber landing and channel clear.
-  for (const [start, count] of [[6, 4], [20, 8], [34, 5], [49, 8], [71, 6], [91, 8], [109, 5]]) {
+  // Clustered large/medium/small chamfered boulders along the rocky shoulders,
+  // leaving the timber landing and sand coves open.
+  for (const [start, count] of [[6, 3], [20, 5], [34, 3], [49, 5], [71, 4], [91, 5], [109, 3]]) {
     for (let k = 0; k < count; k++) {
-      const i = (start + k) % segments
+      const i = (start + k * 2) % segments
       const [px, py, pz] = rings[i][3]
-      const scale = .35 + random() ** 2 * 1.24
-      terrain.rock([px + (random() - .45) * .6, py * .46, pz + (random() - .5) * .7],
-        [scale * (1.1 + random() * .55), scale * (.54 + random() * .48), scale],
-        laterite[(i + k) % laterite.length], [random() * .58, random() * 6, random() * .52])
+      const size = .45 + random() ** 1.6 * .95
+      addRockCluster(terrain, px + (random() - .45) * .5, py * .55, pz + (random() - .5) * .5,
+        size, random, coastalRockPalette)
     }
   }
   // Submerged outcrops remain below the hull's draft and show through the

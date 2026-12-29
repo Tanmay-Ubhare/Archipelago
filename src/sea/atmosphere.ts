@@ -136,7 +136,7 @@ export function createTiltShift(renderer: WebGLRenderer, low: boolean) {
     colorSpace: NoColorSpace,
     minFilter: LinearFilter,
     magFilter: LinearFilter,
-    samples: low ? 0 : Math.min(4, renderer.capabilities.maxSamples),
+    samples: 0,
   })
   const texelSize = new Vector2(1, 1)
   const material = new ShaderMaterial({
@@ -164,8 +164,10 @@ export function createTiltShift(renderer: WebGLRenderer, low: boolean) {
     render(scene: Scene, camera: Camera) {
       renderer.setRenderTarget(target)
       renderer.render(scene, camera)
+      const { calls, triangles } = renderer.info.render
       renderer.setRenderTarget(null)
       renderer.render(postScene, postCamera)
+      return { calls, triangles }
     },
     dispose() {
       target.dispose()

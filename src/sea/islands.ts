@@ -1,168 +1,118 @@
-import { Group } from 'three'
+import { Group, LOD, Object3D } from 'three'
 import type { Boundaries } from './collisions'
 import { Geometry, randomSequence, type Point } from './geometry'
-import { radius, type Coast } from './water'
-import { originalCoasts as coasts } from './world'
+import { radius } from './water'
+import { originalCoasts as coasts, sampleIslandCoast } from './world'
 import { addHomeShore } from './homeShore'
-import { LeafClusterBuilder, type WindUniform } from './foliage'
-import { GrassTuftBuilder } from './grass'
+import { type WindUniform } from './foliage'
+import { TreeGroveBuilder, type TreeType } from './treeKit'
+import { createSampleIsland } from './sampleIsland'
+import { buildLookout, buildSculptedIsland, buildSeaStack, islandProfileFor } from './islandTerrain'
+import { GroundCoverBuilder } from './groundCover'
 export { coasts } from './world'
 
-const stone = [0x76483c, 0x914f3d, 0x805549, 0x5c4b47, 0xa5694a]
-
-function island(shape: Geometry, land: Coast, random: () => number, bounds: Boundaries,
-    bushes: LeafClusterBuilder, grass: GrassTuftBuilder) {
-  const { x, z, rx, rz, height } = land
-  const port = land === coasts[4]
-  const count = 48
-  const ring = (scale: number, y: number, scatter: number) =>
-    Array.from({ length: count }, (_, i): Point => {
-      const a = i * Math.PI * 2 / count
-      const r = radius(a, x) * scale
-      return [x + rx * r * Math.cos(a), y + random() * scatter, z + rz * r * Math.sin(a)]
-    })
-  const rings = [
-    ring(1.06, -0.65, 0), ring(1, 0.04, 0.06), ring(0.96, 0.24, 0.08),
-    ring(0.84, 0.55, 0.2), ring(0.78, height * 0.91, 0.1),
-    ring(0.74, height, 0.06), ring(0.5, height, 0.1),
-  ]
-  const bands = [0xc99460, 0xdfa76c, 0xf2c382, 0x914f3d, 0x76853c, 0x6b7b35]
-  // Cut the inland terrace under the apron, leaving the shared waterline intact.
-  if (port) for (const row of rings.slice(4)) {
-    for (const point of row) {
-      if (point[0] > -15 && point[0] < 11 && point[2] > -83) point[1] = 1.32
-    }
-  }
-  bounds.shore(rings[1])
-  for (let i = 0; i < count; i++) {
-    const j = (i + 1) % count
-    bands.forEach((color, k) => {
-      const a = rings[k]
-      const b = rings[k + 1]
-      if (port && k === 3) {
-        const seam = (n: number): Point => [
-          a[n][0] * .63 + b[n][0] * .37, 1.03 + .13 * Math.sin(n * 1.7),
-          a[n][2] * .63 + b[n][2] * .37,
-        ]
-        shape.face(stone[i % 3], a[i], a[j], seam(j), seam(i))
-        shape.face(stone[1 + i % 2], seam(i), seam(j), b[j], b[i])
-      } else shape.face(k === 3 ? stone[i % 3] : color, a[i], a[j], b[j], b[i])
-    })
-    shape.face(0x6e7e37, rings[6][i], rings[6][j], [x, height, z])
-    if (i % 2 === 0) {
-      const [gx, gy, gz] = rings[5][i]
-      if (!(port && gx > -17 && gz > -91 && gx < 10) && !(land === coasts[5] && gx > 47 && gx < 59 && gz > -40)) {
-        grass.add([gx, gy - .03, gz], .82 + random() * .5, random() * Math.PI * 2, random)
-      }
-    }
-  }
-
-  for (let i = 0; i < 24; i++) {
-    const a = i * 2.4
-    const u = rx * radius(a, x) * Math.cos(a)
-    const v = rz * radius(a, x) * Math.sin(a)
-    if (i % 3 !== 0) {
-      const bx = x + u * (0.92 + random() * 0.16)
-      const bz = z + v * (0.92 + random() * 0.16)
-      const size = 0.45 + random() * Math.min(height, 1.7)
-      for (let j = 0; j < 4; j++) {
-        const r = size / (1 + j * 0.65)
-        const h = r * (0.65 + random() * 0.52)
-        const rotation: Point = [0.18, random() * 3, random() * 0.67]
-        if (port && bx > -16 && bz > -83) continue
-        shape.rock([bx + Math.cos(j) * j * r, 0.09, bz + Math.sin(j) * j * r],
-          [r * 1.2, h, r], stone[(i + j) % 5], rotation)
-      }
-    }
-    for (let j = 0; j < 3; j++) {
-      const r = (0.55 + random() * 0.83) * Math.min(2, rx / 10)
-      const h = r * (0.65 + random())
-      const sx = x + u * (0.52 + j * 0.1), sz = z + v * (0.52 + j * 0.1)
-      if (land===coasts[5] && sx>49 && sx<57 && sz> -39)continue
-      if (port && sx > -17 && sz > -91 && sx < 10) continue
-      if (j === 0 || random() < .55) {
-        bushes.bush([sx, height - .06, sz], Math.max(.55, (r + h) * .45), i + j, random)
-      }
-    }
-  }
-}
-
-export function makePalm(shape: Geometry, x: number, y: number, z: number, height: number, lean: number,
-    leaves?: LeafClusterBuilder, paletteIndex?: number) {
-  const random = randomSequence(Math.round((x + z) * 100))
-  const phase = Math.atan2(.65, lean || .01)
-  if (leaves) {
-    leaves.tree(shape, [x, y, z], height, phase, paletteIndex ?? Math.abs(Math.round(x + z)), random)
-    return
-  }
-  const fallback = new LeafClusterBuilder()
-  fallback.tree(shape, [x, y, z], height, phase, paletteIndex ?? Math.abs(Math.round(x + z)), random)
-}
-
 export type IslandFoliage = {
-  trunks: Group[]
+  trunks: Object3D[]
   canopies: Group
 }
 
-export function addIslands(near: Geometry, far: Geometry, bounds: Boundaries, wind: WindUniform = { value: 0 }): IslandFoliage {
+export function addIslands(near: Geometry, far: Geometry, bounds: Boundaries,
+    wind: WindUniform = { value: 0 }, low = false): IslandFoliage {
   addHomeShore(near, bounds)
-  const leaves = new LeafClusterBuilder()
-  const grass = new GrassTuftBuilder()
-  // Resume the original seed immediately after the old Home mesh so the
-  // other islands, outcrops and backdrop retain their exact placements.
+  const cover = new GroundCoverBuilder(low)
+  const nearGrove = new TreeGroveBuilder(low)
   const random = randomSequence(3603463767)
-  coasts.slice(1).forEach((land, i) => island(i === 0 ? near : far, land, random, bounds, leaves, grass))
-  // Small outcrops break the continuous laterite banks on the outer shores.
-  for (const land of coasts.slice(5)) {
-    const direction = land.x < 0 ? 1 : -1
-    for (let i = 0; i < 32; i++) {
-      const a = i * 0.083
-      const r = radius(direction === 1 ? a : Math.PI - a, land.x)
-      const x = land.x + direction * land.rx * r * Math.cos(a) * 0.84
-      const z = land.z + land.rz * r * Math.sin(a) * 0.84
-      const size = 0.95 + random() * 2.75
-      if(land===coasts[5] && x>48 && x<58 && z> -38)continue
-      far.rock([x, 0.7, z], [size, size * 1.2, size], stone[i % 5], [0.2, a, 0.18])
-    }
-  }
+  const trunks: Object3D[] = []
+
+  const sculpted = new Map<typeof coasts[number], ReturnType<typeof buildSculptedIsland>>()
+  coasts.slice(1).forEach((land, i) => {
+    if (land === sampleIslandCoast) return
+    const profile = islandProfileFor(land)
+    const maxEdge = i === 0 ? 4.4 : i <= 2 ? 5.6 : 7.4
+    const built = buildSculptedIsland(land, profile, bounds, i === 0 ? near : far, cover, low, 1001 + i * 997, maxEdge)
+    sculpted.set(land, built)
+    trunks.push(built.mesh)
+  })
+
+  const sampleIsland = createSampleIsland(bounds, wind, low)
+  trunks.push(sampleIsland.obstacle)
+
+  // Distinct island focal points: timber Lookout overlooking the near cove & Sea Stack off NW channel.
+  const island1 = sculpted.get(coasts[1])!
+  buildLookout(near, 16.8, island1.sampleAt(16.8, 4.8).y - .04, 4.8, .45)
+
+  const island3 = sculpted.get(coasts[3])!
+  buildSeaStack(far, -17.5, island3.sampleAt(-17.5, -34.0).y - .15, -34.0, random)
+
+  // Low foreground bushes along Home & near-right rocky headlands.
   for (const [idx, [x, z]] of ([[-12.6, 4.75], [-13, -6.8], [-14.3, 2.3], [13.4, 3.75]] as const).entries()) {
-    const ground = x < 0 ? 2.22 : 1.74
-    leaves.bush([x, ground - .04, z], .75 + random() * .35, idx, random)
+    const gy = x > 0 ? island1.sampleAt(x, z).y : 2.22
+    cover.bush([x, gy - .04, z], .75 + random() * .35, idx, random)
   }
-  const trunks: Group[] = []
-  let treeSeed = 0
-  function tree(zone: Geometry, x: number, y: number, z: number, height: number, lean: number) {
-    const treeGeo = new Geometry()
-    const treeRandom = randomSequence(Math.round((x + z) * 100) + treeSeed)
-    const phase = Math.atan2(.65, lean || .01)
-    leaves.tree(treeGeo, [x, y, z], height, phase, treeSeed++, treeRandom)
-    const model = treeGeo.build('Island tree trunk', true, zone === near ? .78 : .84)
-    trunks.push(model)
-  }
-  tree(near, 13.6, 1.75, 3.6, 5.8, -2.4)
-  tree(near, 15.5, 1.75, 2.2, 4.6, -1.1)
-  tree(near, 13, 1.75, 6.5, 3.9, -1.8)
-  tree(far, 13.3, 1.4, -22.5, 5.8, -2.4)
-  tree(far, 15, 1.4, -23, 4.0, 0.5)
-  tree(far, 17, 1.4, -26, 4.8, 1.4)
-  tree(far, -17, 3.2, -33, 5.9, 1.9)
-  tree(far, -20, 3.2, -35, 4.7, -0.4)
-  // Keep the gantry silhouette clear of tall trees on the project island.
-  tree(far, -21, 2.1, -89, 4.8, -1.7)
-  tree(far, 12, 2.1, -87, 6.1, 1.6)
-  tree(far, 14.5, 2.1, -88, 4.3, 0.65)
-  for (const land of coasts.slice(5)) {
-    for (let i = 0; i < 10; i++) {
-      const x = land.x + (random() - 0.5) * land.rx * 1.3
-      const z=land.z+random()*5, h=4+random()*4.2, lean=random()*3-1.5
-      if(land===coasts[5] && x>48 && x<66 && z> -48)continue
-      tree(far,x,land.height,z,h,lean)
-    }
-  }
+
+  // Near & mid-channel trees batched into one TreeGroveBuilder (3 draw calls total).
+  const nearIslandTrees: readonly [typeof coasts[number], number, number, number, TreeType, number][] = [
+    [coasts[1], 14.6, 5.6, 5.4, 'wide', 0],
+    [coasts[1], 20.6, 5.2, 6.2, 'tall', 1],
+    [coasts[1], 18.6, 8.0, 4.1, 'young', 2],
+    [coasts[3], -22.8, -35.8, 6.0, 'tall', 3],
+    [coasts[3], -26.4, -37.2, 5.0, 'wide', 0],
+    [coasts[3], -21.6, -39.2, 4.0, 'young', 2],
+    // Keep the gantry silhouette clear on Project Island.
+    [coasts[4], -21.0, -89.0, 4.8, 'wide', 1],
+    [coasts[4], 12.0, -87.0, 6.1, 'tall', 0],
+    [coasts[4], 14.5, -88.0, 4.3, 'young', 3],
+    [coasts[4], -25.0, -94.0, 5.4, 'tall', 2],
+    [coasts[4], 18.0, -93.0, 4.9, 'wide', 1],
+  ]
+  nearIslandTrees.forEach(([land, x, z, h, type, hue], idx) => {
+    const built = sculpted.get(land)
+    const y = built ? built.sampleAt(x, z).y : land.height
+    if (y > .55) nearGrove.add(x, y - .06, z, h, type, 4201 + idx * 89, hue)
+  })
+  const builtNearGrove = nearGrove.build('Near & channel island trees', wind, true)
+  trunks.push(builtNearGrove.trunks)
 
   const canopies = new Group()
   canopies.name = 'Island foliage and edge grass'
-  canopies.add(leaves.build('Island leaf-card canopies', wind, true), grass.build('Island spiky olive grass', wind, true))
+  canopies.add(sampleIsland.group, builtNearGrove.group, cover.build('Island ground cover', wind, true))
+
+  // Outer harbour islands (Observatory & Shipyard) swap from full groves to coarse silhouettes past 105 m.
+  const silColors = [0x7a0c28, 0xd9a525, 0xf47a78, 0xe87b35] as const
+  const types: readonly TreeType[] = ['tall', 'wide', 'young']
+  for (const land of coasts.slice(5)) {
+    const built = sculpted.get(land)!
+    const profile = islandProfileFor(land)
+    const islandGrove = new TreeGroveBuilder(low)
+    const silGeo = new Geometry()
+    let placed = 0
+    for (let attempt = 0; attempt < 28 && placed < 9; attempt++) {
+      const a = random() * Math.PI * 2
+      const r = radius(a, land.x) * (.25 + random() * .52)
+      const x = land.x + land.rx * r * Math.cos(a)
+      const z = land.z + land.rz * r * Math.sin(a)
+      if (profile.clearZone?.(x, z)) continue
+      const sample = built.sampleAt(x, z)
+      if (sample.y < .95 || sample.d < 2.2) continue
+      const h = 4.0 + random() * 3.8
+      const type = types[placed % types.length]
+      const lx = x - land.x, lz = z - land.z
+      const ly = sample.y - .06
+      islandGrove.add(lx, ly, lz, h, type, 5100 + placed * 97 + Math.round(Math.abs(land.x)), placed)
+      TreeGroveBuilder.addSilhouette(silGeo, lx, ly, lz, h, type, random() * Math.PI * 2, silColors[placed % silColors.length])
+      placed++
+    }
+    if (placed > 0) {
+      const builtGrove = islandGrove.build(`Outer island grove (${land.x})`, wind, true)
+      const lod = new LOD()
+      lod.name = `Island tree LOD (${land.x}, ${land.z})`
+      lod.position.set(land.x, 0, land.z)
+      lod.addLevel(builtGrove.group, 0)
+      lod.addLevel(silGeo.build('Distant island tree silhouettes', false, .90), 150)
+      canopies.add(lod)
+    }
+  }
+
   return {
     trunks,
     canopies,

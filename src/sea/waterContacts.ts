@@ -49,7 +49,7 @@ export function bakeWaterContacts(objects:readonly Object3D[], low:boolean){
     object.traverse(mesh=>{
       if(!(mesh instanceof InstancedMesh))return
       const type=mesh.geometry.type
-      if(type!=='CylinderGeometry'&&type!=='DodecahedronGeometry')return
+      if(type!=='CylinderGeometry'&&type!=='DodecahedronGeometry'&&!mesh.userData.isRock)return
       for(let i=0;i<mesh.count;i++){
         mesh.getMatrixAt(i,matrix)
         matrix.premultiply(mesh.matrixWorld)

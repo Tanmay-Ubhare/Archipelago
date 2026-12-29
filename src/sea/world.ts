@@ -69,12 +69,46 @@ export const lightCoast = {
   }),
 } satisfies Coast
 
+export const sampleIslandCoast = {
+  x: 18, z: -24, rx: 8.6, rz: 7.4, height: 4.4,
+  outline: Array.from({ length: 64 }, (_, i) => {
+    const a = i * Math.PI * 2 / 64
+    // Two distinct coves (SW cove near a=2.35 and NE cove near a=-0.75) plus asymmetric spurs.
+    const r = .92
+      + .10 * Math.cos(2 * a - .6)
+      + .07 * Math.sin(3 * a + .9)
+      + .05 * Math.cos(5 * a - 1.1)
+      - .24 * pocket(a, 2.38, .30)
+      - .20 * pocket(a, -.75, .28)
+      + .09 * pocket(a, 1.35, .22)
+    return [18 + 8.6 * r * Math.cos(a), -24 + 7.4 * r * Math.sin(a)]
+  }),
+} satisfies Coast
+
+export const nearRightCoast = {
+  x: 19, z: 5, rx: 9.1, rz: 7.8, height: 3.4,
+  outline: Array.from({ length: 48 }, (_, i) => {
+    const a = i * Math.PI * 2 / 48
+    const r = .92 + .07 * Math.cos(2 * a + .4) + .05 * Math.sin(3 * a - .7) - .18 * pocket(a, -2.55, .28)
+    return [19 + 9.1 * r * Math.cos(a), 5 + 7.8 * r * Math.sin(a)]
+  }),
+} satisfies Coast
+
+export const nwChannelCoast = {
+  x: -24, z: -36, rx: 13, rz: 9.5, height: 5.2,
+  outline: Array.from({ length: 56 }, (_, i) => {
+    const a = i * Math.PI * 2 / 56
+    const r = .92 + .08 * Math.sin(2 * a - .5) + .06 * Math.cos(3 * a + .8) - .19 * pocket(a, .62, .26) - .14 * pocket(a, -2.1, .25)
+    return [-24 + 13 * r * Math.cos(a), -36 + 9.5 * r * Math.sin(a)]
+  }),
+} satisfies Coast
+
 // Keep the construction order fixed for the seeded shoreline and rock meshes.
 export const originalCoasts: Coast[] = [
   homeCoast,
-  { x: 19, z: 5, rx: 9.1, rz: 7.8, height: 1.75 },
-  { x: 18, z: -24, rx: 8, rz: 7, height: 1.4 },
-  { x: -24, z: -36, rx: 13, rz: 9.5, height: 3.2 },
+  nearRightCoast,
+  sampleIslandCoast,
+  nwChannelCoast,
   { x: -3, z: -90, rx: 26, rz: 17, height: 2.1 },
   { x: 56, z: -52, rx: 27, rz: 27, height: 6 },
   { x: -68, z: -47, rx: 26, rz: 32, height: 8 },

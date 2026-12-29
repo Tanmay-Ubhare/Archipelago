@@ -3,10 +3,13 @@ import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, Mesh,
 import { coastalPalette } from './coastalPalette'
 import { explorationSites, geographyCoasts } from './geography'
 import { Geometry, randomSequence, type Point } from './geometry'
+import { addRockCluster, coastalRockPalette } from './rockKit'
 import type { Boundaries } from './collisions'
 import { coastWind } from './coastWind'
-import { autumnFoliage, LeafClusterBuilder } from './foliage'
-import { GrassTuftBuilder, oliveGrassPalette } from './grass'
+import { autumnFoliage } from './foliage'
+import { TreeGroveBuilder, type TreeType } from './treeKit'
+import { GroundCoverBuilder, patchDensity } from './groundCover'
+import { oliveGrassPalette } from './grass'
 
 export const shoreSeed = 481307
 type Bank = typeof geographyCoasts[number]
@@ -56,7 +59,7 @@ function defineBank(bank: Bank, bounds: Boundaries) {
     pending.push([a,m,c],[m,b,c])
   }
   const positions:number[]=[], colors:number[]=[]
-  const drySand=new Color(coastalPalette.sand), wetSand=new Color(0xc48f5c)
+  const drySand=new Color(0xff8c42), wetSand=new Color(0xd1733b)
   const raised=new Color(0x6c7c35), cliff=new Color(coastalPalette.laterite), tint=new Color()
   const narrow=Math.min(bank.rx,bank.rz)
   for(const {x,y:z} of plan){
@@ -79,6 +82,37 @@ function defineBank(bank: Bank, bounds: Boundaries) {
     const bedding=.040*Math.cos(height*4.6+x*.076+z*.066)*exposed*(1-inland)
     tint.multiplyScalar(.94+.11*relief+bedding)
     colors.push(tint.r,tint.g,tint.b)
+  }
+  // Collect subdivided boundary ring in order and extrude an underwater sand skirt (-0.88 m)
+  // so coastal banks never show a hard seam in wave troughs.
+  const boundaryIndices: number[] = []
+  const collectEdge = (a: number, b: number) => {
+    const m = midpoints.get(Math.min(a, b) * 65536 + Math.max(a, b))
+    if (m === undefined) { boundaryIndices.push(a); return }
+    collectEdge(a, m)
+    collectEdge(m, b)
+  }
+  for (let i = 0; i < ring.length; i++) collectEdge(i, (i + 1) % ring.length)
+  const skirtStart = positions.length / 3
+  for (let i = 0; i < boundaryIndices.length; i++) {
+    const idx = boundaryIndices[i]
+    const bx = positions[idx * 3], bz = positions[idx * 3 + 2]
+    const prev = boundaryIndices[(i - 1 + boundaryIndices.length) % boundaryIndices.length]
+    const next = boundaryIndices[(i + 1) % boundaryIndices.length]
+    const tx = positions[next * 3] - positions[prev * 3]
+    const tz = positions[next * 3 + 2] - positions[prev * 3 + 2]
+    let nx = -tz, nz = tx
+    const nLen = Math.hypot(nx, nz) || 1
+    nx /= nLen; nz /= nLen
+    if (nx * (bx - bank.x) + nz * (bz - bank.z) < 0) { nx = -nx; nz = -nz }
+    positions.push(bx + nx * 1.85, -.88, bz + nz * 1.85)
+    colors.push(wetSand.r * .9, wetSand.g * .9, wetSand.b * .9)
+  }
+  for (let i = 0; i < boundaryIndices.length; i++) {
+    const j = (i + 1) % boundaryIndices.length
+    const a = boundaryIndices[i], b = boundaryIndices[j]
+    const sa = skirtStart + i, sb = skirtStart + j
+    faces.push([a, sa, sb], [a, sb, b])
   }
   const mesh=new Mesh(new BufferGeometry(), new MeshStandardMaterial({
     vertexColors:true, flatShading:true, roughness:.92, side:DoubleSide,
@@ -174,7 +208,7 @@ function makeFronds(fronds:Fronds,time:{value:number}){
 }
 
 type Sector = { x:number; z:number; silhouette:Group; trees:Group; detail:Group }
-export function shapeCoastalBanks(bounds:Boundaries) {
+export function shapeCoastalBanks(bounds:Boundaries, low = false) {
   const terrain=new Group(), planting=new Group()
   terrain.name='Shaped archipelago shores'
   planting.name='Seeded coastal plants'
@@ -190,7 +224,7 @@ export function shapeCoastalBanks(bounds:Boundaries) {
     const offsite=/peninsula|Observatory|Gallery/.test(bank.name)
     const mangrove=/mangrove/i.test(bank.name)
     const sandbar=/sandbar/i.test(bank.name)
-    const cell=mangrove?2.85:3.6, sectorSize=32
+    const cell=mangrove?2.85:3.6, sectorSize=64
     const sample=(x:number,z:number)=>{
       ray.ray.origin.set(x,16,z)
       const hit=ray.intersectObject(mesh,false)[0]
@@ -217,11 +251,13 @@ export function shapeCoastalBanks(bounds:Boundaries) {
     }
     for(let x0=Math.floor(bank.x-bank.rx);x0<bank.x+bank.rx;x0+=sectorSize){
       for(let z0=Math.floor(bank.z-bank.rz);z0<bank.z+bank.rz;z0+=sectorSize){
-        const wood=new Geometry(), rocks=new Geometry(), low=new Geometry()
+        const rocks=new Geometry()
         const silhouette=new Geometry()
-        const leaves=new LeafClusterBuilder()
-        const edgeGrass=new GrassTuftBuilder()
+        const grove=new TreeGroveBuilder(true)
+        const edgeCover=new GroundCoverBuilder(true)
+        const detailCover=new GroundCoverBuilder(true)
         const fronds:Fronds={position:[],color:[],flex:[],phase:[]}
+        const treeTypes: readonly TreeType[]=['tall','wide','young']
         let paletteCounter=0
         for(let u=0;u<sectorSize;u+=cell) for(let v=0;v<sectorSize;v+=cell){
           const x=x0+u+random()*cell*.95, z=z0+v+random()*cell*.95
@@ -235,57 +271,51 @@ export function shapeCoastalBanks(bounds:Boundaries) {
           if(bank.name===explorationSites.fishing.name && x<108 && Math.abs(z-5.5)<3.6)continue
           if(/waterfall/i.test(bank.name)&&Math.abs(x-44)<4&&z>11)continue
           if(/shipwreck/i.test(bank.name)&&x>-81&&z>34&&z<47)continue
-          if(d>.9&&seed<.36&&hit.y>.06){
-            const r=Math.min(d*.49,.53+random()*.89)
-            const embed=.14+.67*r*(1-hit.slope)
-            rocks.rock([x,hit.y-embed,z],[r*(.82+random()*.36),r*(.45+random()*.47),r],
-              hit.y<.28?0x79665a:rockTints[Math.floor(random()*rockTints.length)],
-              [random()*.40,random()*6.28,random()*.38])
+          if(d>1.25&&seed<.20&&hit.y>.08){
+            const r=Math.min(d*.45,.55+random()*.85)
+            addRockCluster(rocks,x,hit.y-.10,z,r,random,hit.y<.28?[0x79665a,0x6b564c,0x856f5f]:coastalRockPalette,low)
           }
           const phase=random()*Math.PI*2
-          if(d>1.35&&d<3.4&&hit.y>.48&&hit.slope>.70){
-            edgeGrass.add([x,hit.y-.02,z],.85+random()*.5,phase,random)
+          if(d>1.3&&d<3.5&&hit.y>.48&&hit.slope>.70){
+            edgeCover.grass.clump([x,hit.y-.02,z],.85+random()*.5,random,low?1:2)
           }
           if(hit.y<.40||hit.slope<.76||d<1.95)continue
-          const root:Point=[x,hit.y,z]
-          const grove=.5+.5*Math.sin(x*.23+Math.cos(z*.34)*1.8)
-          if(!sandbar && seed<.36+grove*.51){
+          const groveBias=.5+.5*Math.sin(x*.23+Math.cos(z*.34)*1.8)
+          if(!sandbar && seed<.36+groveBias*.51){
             const palette=paletteCounter++
             const farHue=autumnCanopy[palette%autumnCanopy.length]
             if(!mangrove&&seed>.51&&d>3.2){
-              const h=2.8+random()*2.6
-              const top:Point=[x+Math.cos(phase)*h*.14,hit.y+h*.86,z+Math.sin(phase)*h*.14]
-              leaves.tree(wood,root,h,phase,palette,random,bark)
-              silhouette.post([x,hit.y-.2,z],top,h*.04,bark)
-              silhouette.rock(top,[h*.36,h*.30,h*.36],farHue,[.18,phase,.1])
+              const h=3.1+random()*2.8
+              const type=treeTypes[palette%treeTypes.length]
+              grove.add(x,hit.y-.06,z,h,type,shoreSeed+palette*131+Math.round(Math.abs(x+z)),palette)
+              TreeGroveBuilder.addSilhouette(silhouette,x,hit.y-.06,z,h,type,phase,farHue)
             } else {
               const h=(mangrove?1.8:2.1)+random()*1.2
-              leaves.bush([x,hit.y-.04,z],h*.42,palette,random)
+              edgeCover.bush([x,hit.y-.04,z],h*.40,palette,random)
               silhouette.rock([x,hit.y+h*.42,z],[h*.56,h*.44,h*.55],farHue,[.14,phase,.15])
             }
           } else {
-            fan(fronds,[x,hit.y-.04,z],.33+random()*.39,phase,false)
-            if(seed>.8) for(let i=0;i<3;i++){
-              const u=x+Math.cos(phase+i*2.4)*.32, v=z+Math.sin(phase+i*2.4)*.32
-              const plug=sample(u,v)
-              if(plug&&plug.y>.37)low.rock([u,plug.y+.13,v],[.12,.11,.13],i===1?0xeaaa68:0xb86858)
+            const patch=patchDensity(x,z)
+            if(patch>.36) fan(fronds,[x,hit.y-.04,z],.33+random()*.39,phase,false)
+            if(patch>.46){
+              if(random()<(low?.28:.55)) detailCover.fern([x,hit.y-.02,z],.72+random()*.38,random)
+              if(random()<(low?.22:.48)) detailCover.flower([x+.2,hit.y-.01,z-.2],.85+random()*.35,random)
             }
           }
         }
         const landmark=rocks.build('Shore outcrops',true,.93)
         const trees=new Group(),detail=new Group()
         const far=silhouette.build('Distant canopy silhouettes',false,.90)
-        trees.add(wood.build('Rooted trunks',true,.82))
-        if(leaves.count)trees.add(leaves.build('Leaf-card canopies',time,true))
-        if(edgeGrass.count)trees.add(edgeGrass.build('Coastal spiky olive grass',time,true))
-        detail.add(low.build('Coastal flowers',false))
+        if(grove.count)trees.add(grove.build('Sector trees',time,false).group)
+        if(edgeCover.count)trees.add(edgeCover.build('Coastal edge ground cover',time,false))
+        if(detailCover.count)detail.add(detailCover.build('Coastal ferns and flowers',time,false))
         if(fronds.position.length)trees.add(makeFronds(fronds,time))
         // Keep the permanent relief, then add tree forms and finally small
-        // flowers as the boat closes in on each 32 m sector.
+        // flowers as the boat closes in on each 64 m sector.
         if(landmark.children.length)planting.add(landmark)
-        if(far.children.length||fronds.position.length||leaves.count||edgeGrass.count){
+        if(far.children.length||fronds.position.length||grove.count||edgeCover.count){
           planting.add(far,trees,detail)
-          sectors.push({x:x0+16,z:z0+16,silhouette:far,trees,detail})
+          sectors.push({x:x0+32,z:z0+32,silhouette:far,trees,detail})
         }
       }
     }
@@ -296,9 +326,9 @@ export function shapeCoastalBanks(bounds:Boundaries) {
       time.value=seconds
       for(const entry of sectors){
         const distance=(entry.x-x)**2+(entry.z-z)**2
-        entry.trees.visible=distance<(entry.trees.visible?106:100)**2
+        entry.trees.visible=distance<(entry.trees.visible?152:145)**2
         entry.silhouette.visible=!entry.trees.visible
-        entry.detail.visible=distance<(entry.detail.visible?46:42)**2
+        entry.detail.visible=distance<(entry.detail.visible?54:48)**2
       }
     },
   }
