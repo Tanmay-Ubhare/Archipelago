@@ -1,5 +1,5 @@
 import { ShaderMaterial, CylinderGeometry, Mesh, MeshStandardMaterial } from 'three'
-import { Geometry, randomSequence, type Point } from './geometry'
+import { scaleAt, Geometry, randomSequence, type Point } from './geometry'
 import { addRockCluster, coastalRockPalette } from './rockKit'
 import { lightCoast, lighthouseSource } from './world'
 import { TreeGroveBuilder } from './treeKit'
@@ -163,7 +163,9 @@ export function lighthouse(bounds:Pick<Boundaries, 'outline' | 'shore'>, wind: W
   const treeTypes = ['tall', 'wide', 'young', 'wide', 'young'] as const
   for(const [idx,[u,v,h]] of ([[-80,44,6.4],[-78,50,5.2],[-69,40,5.2],[-71,53,4.8],[-76,39,4]] as const).entries())
     grove.add(u, 3.94, v, h, treeTypes[idx % treeTypes.length], 2600 + idx * 53, idx)
-  const {lens,glass}=beacon(g)
+  const tower=new Geometry()
+  const {lens,glass}=beacon(tower)
+  const signal=scaleAt([-73,4,41],1.58,1.47,tower.build('Striped beacon',true),lens,glass)
   keeper(g)
   // Stone switchback from the timber landing to the two doors.
   for(const side of [-1,1]) for(let j=0;j<12;j++){
@@ -241,7 +243,7 @@ export function lighthouse(bounds:Pick<Boundaries, 'outline' | 'shore'>, wind: W
   const pennant=flag.build('Signal pennant',false)
   pennant.position.set(-57,6.92,mastZ)
   const island=g.build('Light station',true)
-  island.add(pennant,lens,glass,grove.build('Lighthouse trees',wind,true).group,
+  island.add(pennant,signal,grove.build('Lighthouse trees',wind,true).group,
     cover.build('Lighthouse ground cover',wind,true))
   const station=new Geometry()
   for(const u of [-2.52,2.52])for(const v of [-1,.03]){

@@ -1,6 +1,7 @@
 import { Group, Mesh, MeshStandardMaterial } from 'three'
 import type { Boundaries } from './collisions'
 import { Geometry, type Point } from './geometry'
+import { mooredVessels } from './mooredVessels'
 import { landmarks } from './geography'
 
 const beam=0x76432b, plank=0xc58a4e, ivory=0xffedc3, glass=0x234951, tile=0xca5537
@@ -81,11 +82,11 @@ function farms(g:Geometry,group:Group,animate:((t:number)=>void)[]){
     group.add(wheel)
     animate.push(t=>{wheel.rotation.z=x*.21-t*.37})
   }
-  for(const [x,z,y] of [[-4,1,3.88],[2,-2,3.87],[10,1.7,3.65]]){
+  for(const [x,z,y] of [[-4,1,3.88],[2,-2,3.87],[10,2.6,3.65],[-1.1,4.7,3.72],[4.1,4.7,3.74],[9.3,6.4,3.54],[14.5,5.6,3.43],[15.2,1.6,3.54],[16,-2.4,3.56]]){
     g.box([x,y/2,z],[5,y,3.6],0xa1724e)
     for(let j=0;j<3;j++)for(let k=0;k<5;k++)
       g.beveledBox([x+k-2,y-.27-j*.52,z+1.82],[.985,.5,.24],(k+j)%3?0xc59e78:0xd7af7e)
-    for(let i=-4;i<=4;i++)g.beveledBox([x+.52*i,y+.18,z],[.39,.51,3.42],x===2?0x98bf37:i%2?0xf5bc3d:0xffd853)
+    for(let i=-4;i<=4;i++)g.beveledBox([x+.52*i,y+.18,z],[.39,.51,3.42],x===2||x===4.1||x===15.2?0x83b33a:i%2?0xf5bc3d:0xffd853)
     for(const s of [-1,1]){
       g.box([x,y+.45,z+1.8*s],[5,.13,.14],plank)
       for(let j=-1;j<=1;j++)g.box([x+j*2.38,y+.37,z+1.8*s],[.14,.85,.14],beam)
@@ -94,31 +95,43 @@ function farms(g:Geometry,group:Group,animate:((t:number)=>void)[]){
 }
 
 function quarry(g:Geometry,light:Geometry){
-  for(let i=0;i<19;i++){
-    const a=i*tau/19
-    if(Math.sin(a)>.64)continue
-    g.rock([6.4*Math.cos(a),4,4*Math.sin(a)],[2.4,2.4+Math.cos(4*a),2.2],i%2?0xa57155:0x895543)
+  // The benches are open to the sky, stepping down from the ridge to the pit.
+  const rim=(i:number,r:number,h:number):Point=>{
+    const a=i*tau/24
+    const d=r*(1+.046*Math.cos(a*5)+.04*Math.sin(a*3))
+    return [d*Math.cos(a),h,.76*d*Math.sin(a)]
   }
-  for(const [x,z,h,r] of [[0,0,11,5],[-4,-2,9,3.6],[5,-1,8,3.6],[-2,4,5.8,3.5],[6,2,5,2]]){
-    taper(g,x,0,z,r*1.25,r*.84,h,0x88584b,8)
-    taper(g,x,h-.41,z,r*.89,r*.84,.48,0xe2a566,8)
-  }
-  g.beveledBox([-2,3,7.21],[3.2,4,1],ink)
-  for(let i=0;i<9;i++){
-    g.box([-4+i*.89,8.34,4.32],[.87,.2,1.54],plank)
-    g.post([-4+i*.89,8.34,5],[-4+i*.89,9.18,5],.065,beam)
-    if(i%2===0)g.post([-4+i*.89,8.34,5],[-4+i*.89,6.12,3],.12,beam)
-  }
-  g.post([-4,9.14,5],[3.13,9.14,5],.06,beam)
-  for(const s of [-1,1])g.post([-2+s*1.7,1,7.6],[-2+s*1.5,5.1,7.6],.23,beam)
-  g.box([-2,5,7.65],[4.3,.46,.54],plank)
-  for(const [x,y,z,c] of [[-2,2.1,7.94,0x16dae5],[-4,8.9,-1,0xf051ce],[.4,11,1,0x9069ff],[4,8,0,0x4cf9ec],[1,5.5,4,0xffad24],[-5.2,3,5,0xb05cff]]){
-    for(let i=-1;i<=1;i++){
-      const u=x+i*.64,h=i?1.43:2.58
-      taper(light,u,y-.3,z,.43,.56,h,c,5)
-      taper(light,u,y-.3+h,z,.56,0,.89,c,5)
-      light.face(ivory,[u-.22,y+h-.31,z+.53],[u-.08,y+h-.31,z+.56],[u,y+h+.39,z+.12])
+  taper(g,0,.1,0,6,6,.51,0x675044,16)
+  for(let level=0;level<4;level++){
+    const r=4+level*3,h=.6+level*1.55
+    for(let j=0;j<24;j++){
+      g.face(level%2?0x99644c:0x885e4a,rim(j,r,h),rim(j+1,r,h),rim(j+1,r+.52,h+1.55),rim(j,r+.52,h+1.55))
+      g.face(level%2?0xdda369:0xeeb67a,rim(j,r+.52,h+1.55),rim(j+1,r+.52,h+1.55),rim(j+1,r+3,h+1.55),rim(j,r+3,h+1.55))
+      if(level===3){
+        g.face(0x8d6049,rim(j,r+3,h+1.55),rim(j+1,r+3,h+1.55),rim(j+1,r+3,1),rim(j,r+3,1))
+        for(const d of [14.2,15.1])g.post(rim(j,d,6.86),rim(j+1,d,6.86),.074,slate)
+        g.post(rim(j,13.96,6.82),rim(j,15.34,6.82),.12,beam)
+      }
     }
+  }
+  // Break up the exposed cut with scree, leaving the three bridgeheads clear.
+  for(let i=0;i<52;i++){
+    const a=i*24/52
+    if([0,3,8,24].some(j=>Math.abs(a-j)<1.1))continue
+    const point=rim(a,16.17,2.4)
+    g.rock(point,[1.55,2.28+.94*Math.sin(i*4),1.53],i%2?0x95654d:0x735345,[.18,a,.22])
+  }
+  for(const [x,y,z,c] of [[0,.5,0,0x16dae5],[-5,2,-1,0xf051ce],[-8,3.5,2,0x9069ff],[8,3.5,-1,0x4cf9ec],[1,5,-8,0xffad24],[-10,5,-4,0xb05cff]]){
+    for(let i=-1;i<=1;i++){
+      const u=x+i*.73,h=i?1.88:3.48
+      taper(light,u,y-.3,z,.49,.62,h,c,5)
+      taper(light,u,y-.3+h,z,.62,0,1.04,c,5)
+    }
+  }
+  for(const j of [1,2,11,12]){
+    const [x,y,z]=rim(j,14.65,7.49)
+    g.beveledBox([x,y,z],[1.3,1,2.25],slate,[0,-j*tau/24,0])
+    g.rock([x,y+.52,z],[.61,.38,.77],ink)
   }
   deck(g,4,5.45,4,5,2.4)
   g.post([5,5,4],[5,10,4],.25,beam)
@@ -155,6 +168,8 @@ function volcano(g:Geometry,light:Geometry,group:Group,animate:((t:number)=>void
     g.rock([r*Math.cos(a),1.52,r*.77*Math.sin(a)],[2,2.6+Math.cos(i*5),1.8],
       i%2?0x604846:0x493840,[.12,a,.3])
   }
+  deck(g,-10,1.21,10.5,2.46,6.3)
+  for(let j=0;j<5;j++)g.box([-10,2.34-j*.26,8.37+j*.41],[2.44,.29,.45],stone)
   deck(g,-12,2.45,7.25,7,2.4)
   for(let i=0;i<11;i++){
     g.box([-12,2.33+i*.265,6.5-i*.36],[2.44,.32,.42],slate)
@@ -196,6 +211,16 @@ function volcano(g:Geometry,light:Geometry,group:Group,animate:((t:number)=>void
 }
 
 function submarine(g:Geometry){
+  for(const x of [-8,8]){
+    for(const side of [-1,1]){
+      g.post([x+side*1.52,4,-4],[x+side*.64,14,-4],.17,slate)
+      for(let i=0;i<4;i++)g.post([x+side*(1.52-i*.22),4+i*2.5,-4],[x-side*(1.3-i*.22),6.5+i*2.5,-4],.095,stone)
+    }
+    taper(g,x,13.9,-4,1.2,1.2,.55,slate)
+    taper(g,x,14.45,-4,.45,2,1,ivory)
+    g.post([x,14.7,-4],[x,16.7,-4],.095,ink)
+    g.rock([x,16.7,-4],[.24,.24,.24],tile)
+  }
   for(const x of [-5.2,5.2])for(let i=0;i<5;i++){
     const z=7+i*2.27
     g.post([x,.85,z],[x,1.52,z],.22,slate)
@@ -231,6 +256,12 @@ function submarine(g:Geometry){
 function lagoon(g:Geometry,group:Group,animate:((t:number)=>void)[]){
   deck(g,0,1,-2.4,17,1.56)
   deck(g,0,1,-6,1.8,5.6)
+  deck(g,0,1,3.9,1.72,11)
+  deck(g,0,1.02,9,10,1.52)
+  for(const x of [-5,5]){
+    deck(g,x,1.06,11.9,4.9,4.8)
+    hut(g,x,1.06,11.9,0xe1b358)
+  }
   for(const s of [-1,1]){
     deck(g,7*s,1,.3,1.68,4)
     for(const z of [-5,4.8]){
@@ -252,7 +283,7 @@ function lagoon(g:Geometry,group:Group,animate:((t:number)=>void)[]){
     group.add(animal)
     animate.push(t=>{
       const a=t*.28+i*tau/3
-      animal.position.set(3*Math.cos(a),-.08+.09*Math.sin(3*a),3.8+2.7*Math.sin(a))
+      animal.position.set((i===1?-1:1)*2.92+1.19*Math.cos(a),-.08+.09*Math.sin(3*a),3.8+2.7*Math.sin(a))
       animal.rotation.y=-a
     })
   }
@@ -289,8 +320,10 @@ function temple(g:Geometry){
   }
 }
 
-// A skull carved above a dark cave mouth, looking east toward the channel.
-function hideout(g:Geometry){
+// Angle the carved crown toward the southern approach. The landing stays
+// aligned with the narrow eastern inlet.
+function hideout(landing:Geometry,site:Group){
+  const g=new Geometry()
   const bone=0xd5c5a3
   for(const s of [-1,1]){
     g.rock([-2,5,s*4.9],[4,5,3.6],0x736459)
@@ -301,6 +334,19 @@ function hideout(g:Geometry){
   g.rock([0,12,0],[4.36,2.95,5.1],bone)
   g.rock([4,8.93,0],[.42,.83,.58],ink)
   g.rock([2.3,4.2,0],[1.44,3.9,3.2],0x30252a)
+  const crown=g.build('Skull cliff',true)
+  crown.rotation.y=-.83
+  crown.position.set(-1,0,-1)
+  site.add(crown)
+  caveLanding(landing)
+}
+
+function caveLanding(g:Geometry){
+  for(const [x,z] of [[-13,3],[-7,6]]){
+    deck(g,x,3.46,z,5.7,5.9)
+    hut(g,x,3.46,z,0xc98333)
+  }
+  deck(g,-1,3.44,6,7.1,1.8)
   deck(g,4,1.52,0,2.9,6)
   g.box([4.51,2.02,0],[1,.94,1.52],beam)
   for(const z of [-.51,.51])g.box([4.51,2.02,z],[1.04,.98,.14],brass)
@@ -347,7 +393,7 @@ function falls(g:Geometry,group:Group,animate:((t:number)=>void)[]){
 }
 
 function sanctuary(g:Geometry){
-  for(const [x,z] of [[-8,1],[-6,4],[1,-2],[6,1],[8,5],[-4,-1]]){
+  for(const [x,z] of [[-8,1],[-6,4],[1,-2],[6,1],[8,5],[-4,-1],[-11,-3],[10,-3],[12,3],[-5,-6],[5,-6]]){
     g.post([x,1,z],[x+.4,5,z],.36,beam)
     for(let i=0;i<7;i++){
       const a=i*tau/7,u=Math.sin(a),v=Math.cos(a)
@@ -375,6 +421,9 @@ function market(g:Geometry){
     for(let i=0;i<6;i++)g.box([x+i*.08,y-.18-i*.32,z+5.3+i*.38],[2.48,.37,.46],plank)
   }
   for(let i=0;i<21;i++)g.box([-13.8+i*.42,1.11,1.5],[.402,.07,3.91],plank)
+  deck(g,11,2.2,5,6,8)
+  hut(g,11,2.2,4,0xc38a43,0x168ba0)
+  deck(g,6,2.2,5,4.2,2)
   deck(g,2,1.25,8,4.2,8)
   deck(g,6,1.25,11,3.8,2)
   for(let i=0;i<5;i++)g.post([.64+i*.68,1.24,10],[.64+i*.68,2,10],.32,beam)
@@ -402,25 +451,114 @@ function grandstand(g:Geometry){
   g.box([0,8.51,8],[4.4,.34,4.35],tile)
 }
 
+function waterfront(g:Geometry){
+  // Continue the old village around the back of the inlet, leaving the
+  // opening camera and the route to the exhibition quay clear.
+  for(const [x,z,h] of [[-22,14,2.35],[-17,14.8,3.3],[-12,14,2.35],[-7,13.4,2.62],[8,14,2.4],
+    [-28,18,2.25],[-21,19.6,2.44],[-16,20,2.36],[13,18.6,2.24],[18,19.2,3.3],[23,18.8,2.45]]){
+    const facade=[0xffdd9c,0xffefd1,0xe79569,0xe7c08c][Math.abs(x)%4]
+    g.box([x,h/2,z],[4.4,h,4],0xc2a17e)
+    g.box([x,h+1.34,z],[4.18,2.68,3.76],facade)
+    for(const side of [-1,1]){
+      g.box([x,h+2.55,z+side*1.9],[4.45,.24,.33],beam)
+      for(const dx of [-1.23,0,1.23])
+        g.box([x+dx,h+1.05,z+side*1.9],[.86,2.12,.14],dx?glass:beam)
+    }
+    const extra=x%3===0?2.52:0
+    if(extra){
+      g.box([x,h+3.94,z],[4.18,extra,3.76],facade)
+      for(const u of [-1.24,0,1.24]){
+        g.box([x+u,h+4,z+1.9],[.79,1.39,.14],glass)
+        g.box([x+u,h+3.28,z+2],[1,.14,.39],ivory)
+      }
+    }
+    hut(g,x,h+2.68+extra,z,tile)
+    for(const s of [-1,1]){
+      g.box([x+s*1.25,h+4.1+extra,z-1.82],[.86,1.29,.12],glass)
+      for(const t of [-1,1])g.box([x+s*1.25+t*.52,h+4.1+extra,z-1.91],[.21,1.43,.15],0x2d7769)
+      g.box([x+s*1.25,h+3.33+extra,z-1.98],[1.26,.18,.38],plank)
+    }
+  }
+  for(let i=0;i<7;i++){
+    const x=-25+i*4.8
+    g.beveledBox([x,.76,22.65],[4.78,2.74,2.68],0xb8a389)
+    g.box([x,2.2,22.65],[4.8,.22,2.75],0xe8d6b1)
+    g.post([x,.2,23.91],[x,2.58,23.91],.24,beam)
+  }
+  for(let i=0;i<10;i++){
+    const x=-25+i*3.22
+    g.box([x,2.31,21.9],[3.2,.11,1.16],i%2?0xe7ceb0:0xdac19f)
+    if(i%3!==1)continue
+    g.post([x,2.34,23],[x,5.24,23],.085,ink)
+    g.box([x,5.26,23],[.4,.61,.4],0xffcd6c)
+    taper(g,x,5.58,23,.41,.08,.37,ink,4)
+  }
+  for(const x of [-20,-9,2])deck(g,x,1.28,28,2.5,9)
+  g.box([-26,6,11],[3.45,10,3.45],ivory)
+  g.box([-26,10.15,11],[3.6,1.63,3.58],glass)
+  for(const u of [-1.65,1.65])for(const v of [-1.65,1.65])
+    g.box([-26+u,10,11+v],[.34,2.1,.34],ivory)
+  g.box([-26,11.15,11],[4,.31,4],0xe3b782)
+  for(let i=0;i<4;i++){
+    const corner=(n:number):Point=>[-26+2.96*Math.cos(n*tau/4+.785),11.3,11+2.96*Math.sin(n*tau/4+.785)]
+    g.face(tile,corner(i),corner(i+1),[-26,15.3,11])
+  }
+}
+
 export function buildLandmarks(bounds?:Boundaries){
+  const proportions:Record<string,[number,number]>={
+    fire:[1.32,1.62],mine:[1.28,1.25],base:[1.25,1.34],atoll:[1.32,1.35],
+    cove:[1.19,1.31],roots:[1.07,1.29],ruins:[1.41,1.53],fish:[1.09,1.28],
+    mill:[1.26,1.26],falls:[1.12,1.18]
+  }
   const coast=new Group()
+  const town=new Geometry()
+  waterfront(town)
+  mooredVessels(town,bounds)
+  deck(town,13,1.45,-85,2.2,20)
+  bounds?.rectangle(11.9,-95,14.1,-75)
+  for(const x of [-14,-9]){
+    deck(town,x,1.4,-73,2.5,7)
+    bounds?.rectangle(x-1.25,-76.5,x+1.25,-69.5)
+  }
+  bounds?.rectangle(-27.4,21.31,6.2,24.16)
+  for(const x of [-20,-9,2])bounds?.rectangle(x-1.25,23.5,x+1.25,32.5)
+  // Covered pit bays on the western straight, facing the timing pontoon.
+  for(const z of [-88,-81,-74]){
+    town.box([-177,1,z],[5.5,1.12,6.96],slate)
+    for(const x of [-179,-175])for(const v of [-3,3]){
+      town.post([x,1.5,z+v],[x,4.62,z+v],.16,tile)
+      town.post([x,4.62,z+v],[-177,5.45,z+v],.13,slate)
+    }
+    for(const d of [-1,1])town.box([-177+d*1.31,5,z],[2.93,.23,7],ivory,[0,0,-d*.34])
+    town.box([-174.4,4.46,z],[.19,.58,6.96],tile)
+    for(let i=0;i<4;i++)town.box([-178+i,1.98,z],[.82,.92,5.9],i%2?tile:ivory)
+    bounds?.rectangle(-179.75,z-3.48,-174.25,z+3.48)
+  }
+  coast.add(town.build('Harbour quays, vessels and pit bays',true))
   const animate:((t:number)=>void)[]=[]
   for(const [key,{name,anchor}] of Object.entries(landmarks)){
     const site=new Group(), g=new Geometry(), light=new Geometry()
     site.name=name
     const {x,z}=anchor
     site.position.set(x,0,z)
+    const [scale,height]=proportions[key]??[1,1]
+    site.scale.set(scale,height,scale)
     const block=(u:number,v:number,w:number,d:number)=>
-      bounds?.rectangle(x+u-w/2,z+v-d/2,x+u+w/2,z+v+d/2)
+      bounds?.rectangle(x+(u-w/2)*scale,z+(v-d/2)*scale,x+(u+w/2)*scale,z+(v+d/2)*scale)
     switch(key){
       case 'mill': farms(g,site,animate); break
       case 'mine': quarry(g,light); block(0,4,13,7); break
-      case 'base': submarine(g); block(0,9,12.8,16); bounds?.circle(x,z+16,1.6); break
-      case 'fire': volcano(g,light,site,animate); block(0,0,20,15); block(-12,4.2,7,8.5); break
+      case 'base': submarine(g); block(0,9,12.8,16); bounds?.circle(x,z+16*scale,1.6*scale); break
+      case 'fire': volcano(g,light,site,animate); block(0,0,20,15); block(-12,4.2,7,8.5); block(-10,10.5,2.46,6.3); break
       case 'atoll':
         lagoon(g,site,animate)
         block(0,-2.4,17,1.56)
+        block(0,3.9,1.72,11)
+        block(0,9,10,1.52)
+        block(0,-6,1.8,5.6)
         for(const s of [-1,1]){
+          block(s*5,11.9,4.9,4.8)
           block(s*7,0,1.68,5)
           for(const v of [-5,4.8])block(s*7,v,5,5)
         }
@@ -431,11 +569,11 @@ export function buildLandmarks(bounds?:Boundaries){
         block(0,5,2,2.6)
         for(const [u,v] of [[-8,-3],[-8,2],[-8,7],[8,-2],[8,3],[7,7]])block(u,v,1.28,1.28)
         break
-      case 'cove': hideout(g); block(4,0,3,6); block(5,-8,3.7,2.4); break
-      case 'fish': market(g); block(2,8,4.2,8); block(6,11,3.8,2); break
+      case 'cove': hideout(g,site); block(-7,6,5.7,5.9); block(-13,3,5.7,5.9); block(-1,6,7.1,1.8); block(4,0,3,6); block(5,-8,3.7,2.4); break
+      case 'fish': market(g); block(11,5,6,8); block(6,5,4.2,2); block(2,8,4.2,8); block(6,11,3.8,2); break
       case 'falls': falls(g,site,animate); block(0,1,10,5); break
       case 'roots': sanctuary(g); block(-1,7.84,11,1.56); block(-1,3.8,5,7)
-        for(const [u,v] of [[-8,1],[-6,4],[6,1],[8,5]])bounds?.circle(x+u,z+v,1.68)
+        for(const [u,v] of [[-8,1],[-6,4],[6,1],[8,5],[-11,-3],[10,-3],[12,3],[-5,-6],[5,-6]])bounds?.circle(x+u*scale,z+v*scale,1.68*scale)
         break
       case 'race':
         // The two legs of the circuit pass on opposite sides of this pontoon.

@@ -14,6 +14,21 @@ test('marked passages clear the hull and cached scenery survives repeated travel
   const {prepareTravel}=await vite.ssrLoadModule('/src/sea/chart.ts')
   const scene=new Scene()
   const harbour=addHarbour(scene)
+  await t.test('all four stone bridges have a two-way opening between their piers',async()=>{
+    const {crossings}=await vite.ssrLoadModule('/src/sea/crossings.ts')
+    assert.equal(crossings.length,4)
+    for(const {from:[x,z],to:[ex,ez]} of crossings){
+      const length=Math.hypot(ex-x,ez-z),dx=(ex-x)/length,dz=(ez-z)/length
+      let gap=0,widest=0
+      for(let s=0;s<=length;s+=.5){
+        const a={x:x+dx*s-dz*4,z:z+dz*s+dx*4}
+        const b={x:x+dx*s+dz*4,z:z+dz*s-dx*4}
+        gap=clearLeg(a,b,harbour.bounds)&&clearLeg(b,a,harbour.bounds)?gap+.5:0
+        widest=Math.max(gap,widest)
+      }
+      assert.ok(widest>=2,JSON.stringify({x,z,ex,ez,widest}))
+    }
+  })
   await t.test('every scenic viewpoint has a clear course from Home',()=>{
     for(const sight of sights){
       assert.ok(scene.getObjectByName(sight.name),sight.name)

@@ -6,6 +6,7 @@ import { addIslands, coasts } from './islands'
 import { shapeCoastalBanks } from './coastalBanks'
 import { explorationSites } from './geography'
 import { buildLandmarks } from './landmarks'
+import { addCrossings, raceRails } from './crossings'
 import { createWater } from './water'
 import { addHomeJetty, homeDockCorner } from './homeJetty'
 import { homeContactShading, shadeHomeDetail } from './homeShading'
@@ -82,6 +83,8 @@ export function addHarbour(scene: Scene, low = false) {
       bounds.circle(x, z, channel.buoyRadius)
   }
   const gate=new Geometry()
+  addCrossings(far,bounds)
+  raceRails(gate,bounds)
   for (const side of [-1,1]) {
     const x=raceMark.x+side*6.3, z=raceMark.z
     const post=new Geometry()
@@ -89,11 +92,12 @@ export function addHarbour(scene: Scene, low = false) {
     post.post([0,1.2,0],[0,1.62,0],.4,side<0?0xd25a37:0xf4e9ce)
     floating.add(post.build('Race entrance marker',false),x,z,.4,.13)
     bounds.circle(x,z,.4)
-    gate.post([x,.1,raceMark.z],[x,4.71,raceMark.z],.15,0x764728)
+    gate.post([x,.1,raceMark.z],[x,4.71,raceMark.z],.4,0xc83426)
     gate.post([x,4.69,raceMark.z],[x,4.89,raceMark.z],.23,0xffc14b)
   }
   for(let j=0;j<2;j++)for(let i=0;i<28;i++)gate.box(
     [raceMark.x+(i-13.5)*.45,3.99+j*.45,raceMark.z],[.45,.45,.075],(i+j)%2?paper:0x14353e)
+  gate.box([raceMark.x,4.96,raceMark.z],[13.45,.61,.88],0xe24529)
   bounds.span(raceMark.x-6.3,raceMark.z-.04,raceMark.x+6.3,raceMark.z+.04,3.76)
   const shore = near.build('Home shore', true, .94)
   const village = addHomeVillage(shore)

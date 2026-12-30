@@ -8,6 +8,15 @@ import type { Boundaries } from './collisions'
 import { getRockKitGeometries, limestoneStart } from './rockKit'
 
 export type Point = [number, number, number]
+// Scale an assembly in authored site coordinates, keeping its footing fixed.
+export function scaleAt([x,y,z]:Point, width:number, height:number, ...parts:Group['children']){
+  const assembly=new Group()
+  assembly.scale.set(width,height,width)
+  assembly.position.set(x*(1-width),y*(1-height),z*(1-width))
+  assembly.add(...parts)
+  return assembly
+}
+
 type Instance = { matrix: Matrix4; color: number }
 const up = new Vector3(0, 1, 0)
 

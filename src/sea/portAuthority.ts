@@ -1,5 +1,5 @@
 import { Group, Mesh, MeshStandardMaterial, BoxGeometry } from 'three'
-import { Geometry, randomSequence, type Point } from './geometry'
+import { scaleAt, Geometry, randomSequence, type Point } from './geometry'
 import { addRockCluster, coastalRockPalette } from './rockKit'
 import { TreeGroveBuilder } from './treeKit'
 import type { WindUniform } from './foliage'
@@ -107,51 +107,64 @@ export function portAuthority(bounds: Pick<Boundaries, 'outline' | 'shore'>, win
     for(const k of [-1,1])g.box([u+.71,2.77,v+k*.52],[.79,.43,.15],iron)
   }
 
-  // Two-storey harbour office with a shaded arcaded veranda.
-  g.beveledBox([85.72,2.7,35],[9.71,.63,10.8],rocks[1])
-  g.beveledBox([85.5,5.99,35],[7.1,6.02,9.16],cream)
-  g.box([81.5,3.02,35],[2.1,.25,9.84],trim)
-  g.box([81.5,5.91,35],[2.26,.28,9.84],trim)
-  for(const y of [5.93,8.98]) {
-    g.box([85.4,y,35],[7.67,.24,9.81],trim)
-    g.box([85.4,y-.22,35],[7.38,.13,9.58],timber)
+  const civic=new Geometry()
+  for(const u of [77,93]){
+    const z=u===77?27:33
+    civic.box([u,1.26,z],[6.5,3.4,6.7],rocks[1])
+    civic.box([u,5.18,z],[6.4,4.6,6.6],cream)
+    roof(civic,u,7.48,z,7.21,7.51,1.61)
+    for(const h of [3,5.27,7.42])civic.box([u,h,z],[6.78,.19,6.92],trim)
+    for(const h of [4.1,6.33])for(let i=-1;i<=1;i++){
+      civic.box([u+1.98*i,h,z+3.33],[1.21,1.68,.18],trim)
+      civic.box([u+1.98*i,h,z+3.42],[.91,1.4,.16],teal)
+      civic.box([u+1.98*i,h,z+3.52],[.09,1.4,.09],cream)
+    }
   }
-  roof(g,84.79,9.11,35,9.61,10.31,1.67)
+  // Two-storey harbour office with a shaded arcaded veranda.
+  civic.beveledBox([85.72,2.7,35],[9.71,.63,10.8],rocks[1])
+  civic.beveledBox([85.5,5.99,35],[7.1,6.02,9.16],cream)
+  civic.box([81.5,3.02,35],[2.1,.25,9.84],trim)
+  civic.box([81.5,5.91,35],[2.26,.28,9.84],trim)
+  for(const y of [5.93,8.98]) {
+    civic.box([85.4,y,35],[7.67,.24,9.81],trim)
+    civic.box([85.4,y-.22,35],[7.38,.13,9.58],timber)
+  }
+  roof(civic,84.79,9.11,35,9.61,10.31,1.67)
   for(const y of [3.16,6.14])for(const v of [31.28,33.75,36.25,38.72]){
-    arch(g,81.93,y,v,1.42,1.79)
-    g.box([81.77,y+.79,v-.93],[.17,1.59,.32],teal)
-    g.box([81.77,y+.79,v+.93],[.17,1.59,.32],teal)
+    arch(civic,81.93,y,v,1.42,1.79)
+    civic.box([81.77,y+.79,v-.93],[.17,1.59,.32],teal)
+    civic.box([81.77,y+.79,v+.93],[.17,1.59,.32],teal)
   }
   for(const v of [30.2,32.63,35,37.37,39.8]){
     for(const h of [3.13,6.08]) {
-      g.box([80.5,h+.17,v],[.44,.33,.46],trim)
-      g.post([80.5,h+.26,v],[80.5,h+2.6,v],.139,cream)
-      g.ring([80.5,h+2.5,v],[.16,.16,.13],bronze,[Math.PI/2,0,0])
-      g.box([80.5,h+2.63,v],[.46,.21,.46],trim)
+      civic.box([80.5,h+.17,v],[.44,.33,.46],trim)
+      civic.post([80.5,h+.26,v],[80.5,h+2.6,v],.139,cream)
+      civic.ring([80.5,h+2.5,v],[.16,.16,.13],bronze,[Math.PI/2,0,0])
+      civic.box([80.5,h+2.63,v],[.46,.21,.46],trim)
     }
   }
   for(const v of [30.14,39.86])for(let i=0;i<4;i++) {
     const u=82.71+i*1.55
-    g.box([u,7.57,v],[1.14,1.64,.16],trim)
-    g.box([u,7.57,v+Math.sign(v-35)*.08],[.78,1.27,.13],teal)
+    civic.box([u,7.57,v],[1.14,1.64,.16],trim)
+    civic.box([u,7.57,v+Math.sign(v-35)*.08],[.78,1.27,.13],teal)
   }
-  // Square clock tower with stepped cornices and a terracotta bell roof.
-  g.beveledBox([86.8,11.59,34.15],[3.83,5.42,3.83],cream)
-  for(const h of [10.75,14.17,14.49])g.box([86.8,h,34.15],[4.15,.24,4.15],trim)
+  // Square clock tower with stepped cornices and a slate bell roof.
+  civic.beveledBox([86.8,11.59,34.15],[3.83,5.42,3.83],cream)
+  for(const h of [10.75,14.17,14.49])civic.box([86.8,h,34.15],[4.15,.24,4.15],trim)
   for(const u of [-1,1])for(const v of [-1,1])
-    g.box([86.8+u*1.74,12.67,34.15+v*1.74],[.285,3.44,.285],trim)
+    civic.box([86.8+u*1.74,12.67,34.15+v*1.74],[.285,3.44,.285],trim)
   for(const side of [-1,1]) {
     const a:Point=[86.8+side*2.22,14.64,31.93],b:Point=[86.8+side*2.22,14.64,36.37]
-    g.face(tile,a,b,[86.8,17.02,34.15])
-    g.face(tile,[84.58,14.64,34.15+side*2.22],[89.02,14.64,34.15+side*2.22],[86.8,17.02,34.15])
+    civic.face(0x394958,a,b,[86.8,19.02,34.15])
+    civic.face(0x394958,[84.58,14.64,34.15+side*2.22],[89.02,14.64,34.15+side*2.22],[86.8,19.02,34.15])
     for(let row=0;row<9;row++) {
       const t=row/9, span=2.22*(1-t)
-      g.post([86.8+side*span,14.69+2.38*t,34.15-span],[86.8+side*span,14.69+2.38*t,34.15+span],.083,tile)
-      g.post([86.8-span,14.69+2.38*t,34.15+side*span],[86.8+span,14.69+2.38*t,34.15+side*span],.083,tile)
+      civic.post([86.8+side*span,14.69+4.38*t,34.15-span],[86.8+side*span,14.69+4.38*t,34.15+span],.083,0x394958)
+      civic.post([86.8-span,14.69+4.38*t,34.15+side*span],[86.8+span,14.69+4.38*t,34.15+side*span],.083,0x394958)
     }
   }
-  g.post([86.8,16.99,34.15],[86.8,17.75,34.15],.062,bronze)
-  g.rock([86.8,17.35,34.15],[.16,.21,.16],bronze)
+  civic.post([86.8,18.99,34.15],[86.8,19.75,34.15],.062,bronze)
+  civic.rock([86.8,19.35,34.15],[.16,.21,.16],bronze)
 
   const treeTypes = ['tall', 'young', 'wide', 'tall'] as const
   for(const [idx,[u,v,h]] of ([[82,29,5.4],[81.9,41,4.8],[90,29.5,5.3],[90,40.5,6.2]] as const).entries())
@@ -263,7 +276,8 @@ export function portAuthority(bounds: Pick<Boundaries, 'outline' | 'shore'>, win
   g.box([73.88,3.23,39.24],[.04,.91,1.2],cream)
   for(let i=0;i<5;i++)g.box([73.85,2.94+i*.125,39.28],[.025,.025,.65+(i%2)*.21],teal)
   const island=g.build('Port Authority Island',true)
-  island.add(spray,clocks,pavilion,flag,grove.build('Port Authority trees',wind,true).group,
+  const hall=scaleAt([85,2.4,35],1.16,1.32,civic.build('Clock hall and wings',true),clocks)
+  island.add(spray,hall,pavilion,flag,grove.build('Port Authority trees',wind,true).group,
     cover.build('Port Authority ground cover',wind,true))
   const local=new Date()
   return {island,pavilion,update(time:number){

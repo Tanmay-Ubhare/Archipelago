@@ -130,9 +130,12 @@ test('real shore and recovery reject obstructed interiors, disabled berths and b
   assert.ok(boat.pose.z > -61 && bounds.clear(boat.pose))
   assert.equal(safeSpawn(stuck,[world.secret,world.home],bounds),world.home.spawn)
   bounds.circle(0,-57,.5)
+  // The relocated clock tower is the closest remaining harbour to the quay.
+  assert.equal(safeSpawn(stuck,destinations,bounds),world.experience.spawn)
+  bounds.circle(world.experience.spawn.x,world.experience.spawn.z,.5)
   assert.equal(safeSpawn(stuck,destinations,bounds),world.home.spawn)
   bounds.rectangle(-10,-10,10,10)
-  for (const id of ['experience','technology','open-source','lighthouse']) {
+  for (const id of ['open-source','technology','lighthouse']) {
     const { spawn } = world[id]
     assert.equal(safeSpawn(stuck,destinations,bounds),spawn)
     bounds.circle(spawn.x,spawn.z,.5)

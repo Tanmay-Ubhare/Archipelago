@@ -63,6 +63,8 @@ function defineBank(bank: Bank, bounds: Boundaries) {
   const positions:number[]=[], colors:number[]=[]
   const drySand=new Color(0xfff4bd), wetSand=new Color(0xf5d5a9)
   const raised=new Color(0x429b58), cliff=new Color(coastalPalette.laterite), tint=new Color()
+  const trail=new Color(0xffc87b)
+  const highland=bank.name==='Western highlands'||bank.name==='Eastern highlands'||bank.name==='Clocktower ridge'
   const narrow=Math.min(bank.rx,bank.rz)
   for(const {x,y:z} of plan){
     const d=distanceToBank(x,z,ring)
@@ -73,6 +75,15 @@ function defineBank(bank: Bank, bounds: Boundaries) {
     const inland=Math.min(Math.max(0,d/Math.max(1.65,stepWidth)-1),1)
     let height=-.075+.34*beach+bank.height*(.62*ledge+.22*inland)
       +inland*relief*bank.height*.16
+    if(highland){
+      const ridge=Math.sin(x*.14+Math.sin(z*.16))*.5+.5
+      height+=inland*Math.min(1,Math.max(0,(-z-123)/12))*ridge*ridge*3.8
+    }
+    if(bank.name==='Western highlands'){
+      // Cut into the actual plateau so the mine floor and haul roads stay exposed.
+      const r=Math.hypot(x+48,(z+120)*1.3)
+      height=Math.min(height,.35+Math.max(0,r-7.7)*.49)
+    }
     if(bank.name===explorationSites.fishing.name && Math.abs(z-bank.dz-5.5)<2.7 && x-bank.dx<105.5){
       const fit=Math.min(Math.max(0,(2.7-Math.abs(z-bank.dz-5.5))/.65),1)
       const terrace=Math.min(height,.98)
@@ -82,6 +93,12 @@ function defineBank(bank: Bank, bounds: Boundaries) {
     const exposed=Math.min(1,Math.max(0,(height-.39)/.89))
     tint.copy(wetSand).lerp(drySand,beach)
     if (bank.name !== 'Southwest sandbar') tint.lerp(cliff,exposed*.95).lerp(raised,Math.min(1, inland*1.9))
+    if(highland){
+      const path=x<0?-82+6*Math.sin(z*.21)+.36*(z+130):76+6*Math.cos(z*.24)-.42*(z+125)
+      const fork=x<0?-141+5*Math.sin(x*.22):-140+6*Math.cos(x*.2)
+      const distance=Math.min(Math.abs(x-path),Math.abs(z-fork))
+      tint.lerp(trail,Math.min(1,Math.max(0,2.4-distance))*inland)
+    }
     const bedding=.040*Math.cos(height*4.6+x*.076+z*.066)*exposed*(1-inland)
     tint.multiplyScalar(.94+.11*relief+bedding)
     colors.push(tint.r,tint.g,tint.b)
@@ -230,10 +247,10 @@ export function shapeCoastalBanks(bounds:Boundaries, low = false) {
       'Turtle Atoll':[[-40,61,5,2,2],[-39,55,4,2.6,1.8],[-36,52,6,3.3,2],[-29,51,4.8,.3,2],
         [-24,51,5.2,-.3,1.2],[-19,54,5.9,-1,2],[-16,60,4,-.5,1.6]],
       'Temple beach':[[18,52,4.5,2,2],[20,49,6,1.4,1.5],[29,48,4.7,2,1.8],[33,50,5.8,.3,2]],
-      'Fishing Village':[[99,0,4.7,2.7,1.7],[109,-7,6,1,2],[112,-6,5,2,1],[120,4,5,.3,2],[119,8,4,.8,2]],
-      'Shipwreck headland':[[-86,38,6,2,2],[-83,33,6,1.6,1.6],[-78,31,5,.3,2],[-78,49,5,.3,1.5]],
+      'Fishing Village':[[99,0,4.7,2.7,1.7],[109,-7,6,1,2],[112,-6,5,2,1],[126,4,5,.3,2],[130,2,4,.8,2]],
+      'Shipwreck headland':[[-86,38,6,2,2],[-83,33,6,1.6,1.6],[-78,31,5,.3,2],[-97,44,6,1.5,1.5]],
       'Lower harbour cape':[[-43,22,5.2,2.7,1.6],[-40,25,4.2,2.3,1.5],[-18,25,4.7,.3,1.8]],
-      'Western highlands':[[-38,-116,5,.7,2],[-59,-117,5,2,2],[-129,-129,5,2.3,1]],
+      'Western highlands':[[-31,-129,5,.7,2],[-70,-121,5,2,2],[-129,-129,5,2.3,1]],
     }
     const palms=groves[bank.name]?.map(([x,z,...rest])=>[x+dx,z+dz,...rest])
     if(palms)terrain.add(dressIsland(mesh,time,palms,palms.flatMap(([x,z])=>
@@ -307,10 +324,11 @@ export function shapeCoastalBanks(bounds:Boundaries, low = false) {
           const d=distanceToBank(x,z,bank.outline), seed=random()
           const localX=x-dx,localZ=z-dz
           if ((bank.name==='Fishing Village' && localX<119 && localZ>-5 && localZ<8) ||
-              (bank.name==='Western highlands' && (Math.hypot(x+117,z+133)<12 || Math.hypot(x+48,z+120)<9)) ||
+              (bank.name==='Home harbour wall' && x<27) ||
+              (bank.name==='Western highlands' && (Math.hypot(x+117,z+133)<12 || Math.hypot(x+48,(z+120)*1.3)<18)) ||
               (bank.name==='Volcano island' && Math.hypot(x-2,z+174)<18) ||
-              (bank.name==='Lower harbour cape' && Math.abs(localX+31)<13 && localZ>19) ||
-              (bank.name==='Shipwreck headland' && Math.abs(localX+78)<6 && Math.abs(localZ-40)<8))continue
+              (bank.name==='Lower harbour cape' && Math.abs(localX+25)<19 && localZ>19) ||
+              (bank.name==='Shipwreck headland' && Math.abs(localX+84)<14 && Math.abs(localZ-40)<8))continue
           if(bank.name===explorationSites.fishing.name && localX<108 && Math.abs(localZ-5.5)<3.6)continue
           if(/waterfall/i.test(bank.name)&&Math.abs(localX-44)<4&&localZ>11)continue
           if(/shipwreck/i.test(bank.name)&&localX>-81&&localZ>34&&localZ<47)continue
@@ -324,6 +342,19 @@ export function shapeCoastalBanks(bounds:Boundaries, low = false) {
             edgeCover.grass.clump([x,hit.y-.02,z],.85+random()*.5,random,low?1:2)
           }
           if(hit.y<.40||hit.slope<.76||d<1.95)continue
+          if(z<-130 && d>4 && hit.y>2 && seed<.29){
+            const h=3.4+random()*4
+            rocks.post([x,hit.y-.2,z],[x,hit.y+h*.74,z],.16,0x75513b)
+            for(let j=0;j<3;j++){
+              const y=hit.y+h*(.18+.19*j),r=h*(.26-.039*j)
+              const end:Point=[x,y+.46*h,z]
+              for(let k=0;k<7;k++){
+                const at=(n:number):Point=>[x+r*Math.cos(phase+n*.898),y,z+r*Math.sin(phase+n*.898)]
+                rocks.face([0x236352,0x317952,0x53904e][j],at(k),end,at(k+1))
+              }
+            }
+            continue
+          }
           const groveBias=.5+.5*Math.sin(x*.23+Math.cos(z*.34)*1.8)
           if(!sandbar && seed<.36+groveBias*.51){
             const palette=paletteCounter++

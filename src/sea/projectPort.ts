@@ -147,7 +147,19 @@ function warehouse(g: Geometry, x: number, z: number, w: number, d: number, tone
 }
 
 function yard(g: Geometry) {
-  warehouse(g,-3.5,-85,14,8,cream)
+  g.box([-3,.06,-86],[30,2.76,20],0x88979a)
+  g.box([-3,1.43,-86],[30.2,.16,20.2],0xcebda2)
+  for(const x of [-17.9,11.9])for(let i=0;i<15;i++)
+    g.box([x,1.54,-95.4+i*1.34],[.38,.16,1.34],i%2?ink:yellow)
+  warehouse(g,-3.5,-86,14,10,0xa7afad)
+  for(const x of [-9,-6]){
+    g.post([x,1.52,-92],[x,10,-92],.56,iron)
+    g.post([x,9.3,-92],[x,9.88,-92],.61,cream)
+  }
+  for(const [x,z,c] of [[6,-90,teal],[9,-90,rust],[-14,-82,yellow],[6,-83,0x436a8c]]){
+    g.box([x,2.68,z],[2.52,2.34,5.8],c)
+    for(let i=0;i<12;i++)g.box([x,3.87,z-2.67+.48*i],[2.33,.07,.08],iron)
+  }
   // Broad paved apron and terraced approach to the higher warehouse floors.
   g.box([-2,1.38,-81.26],[22,1.82,3.5],concrete)
   for (let i=0;i<5;i++) g.box([-2,1.48+i*.164,-77.94-.36*i],[22,.29,.4],0xc59c72)

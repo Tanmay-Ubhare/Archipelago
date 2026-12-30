@@ -11,7 +11,7 @@ import { dressIsland, islandGround } from './tropical'
 import { createSampleIsland } from './sampleIsland'
 import { buildLookout, buildSculptedIsland, buildSeaStack, islandProfileFor } from './islandTerrain'
 import { GroundCoverBuilder } from './groundCover'
-import { channelPlanting, lookoutPlanting, plantCoast, projectPlanting, samplePlanting,
+import { channelPlanting, lookoutPlanting, plantCoast, samplePlanting,
   type VegetationPlacement } from './vegetationLayout'
 export { coasts } from './world'
 
@@ -31,6 +31,10 @@ export function addIslands(near: Geometry, far: Geometry, bounds: Boundaries,
   const sculpted = new Map<typeof coasts[number], ReturnType<typeof buildSculptedIsland>>()
   coasts.slice(1).forEach((land, i) => {
     if (land === sampleIslandCoast) return
+    if(land===coasts[4]){
+      bounds.shore(land.outline!.map(([x,z])=>[x,0,z]))
+      return
+    }
     const profile = islandProfileFor(land)
     const maxEdge = i === 0 ? 4.4 : i <= 2 ? 5.6 : 7.4
     const built = buildSculptedIsland(land, profile, bounds, i === 0 ? near : far,
@@ -79,12 +83,10 @@ export function addIslands(near: Geometry, far: Geometry, bounds: Boundaries,
       [24.3,-21,.65],[29.2,-27.3,1.1],[13.1,-25,.73],[16,-28,.88],
     ]),
   )
-  const projectIsland = sculpted.get(coasts[4])!
   const vegetation = [
     plantCoast(sampleIsland.obstacle, sampleIslandCoast, samplePlanting, bounds, sampleIsland.outcrops),
     plantCoast(island1.mesh, nearRightCoast, lookoutPlanting, bounds),
     plantCoast(island3.mesh, nwChannelCoast, channelPlanting, bounds),
-    plantCoast(projectIsland.mesh, { ...coasts[4], outline: projectIsland.ring }, projectPlanting, bounds),
   ]
 
   const canopies = new Group()
@@ -144,6 +146,7 @@ export function addIslands(near: Geometry, far: Geometry, bounds: Boundaries,
     [[-79,-35],[-76,-48],[-84,-54],[-66,-57],[-62,-65],[-74,-68],[-53,-43],[-56,-32],[-85,-43]],
   ]
   for (const [index,land] of coasts.slice(4).entries()) {
+    if(land===coasts[4])continue
     const built = sculpted.get(land)!
     const profile = islandProfileFor(land)
     const ground = islandGround(built.mesh)

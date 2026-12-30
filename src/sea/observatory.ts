@@ -1,28 +1,28 @@
 import { CylinderGeometry, Group, Mesh, MeshStandardMaterial } from 'three'
-import { Geometry, type Point } from './geometry'
+import { scaleAt, Geometry, type Point } from './geometry'
 import { labSource } from './world'
 
 const teal = 0x22545a, iron = 0x193940, plaster = 0xffead0
 const copper = 0xb37548, brass = 0xd7a358, wood = 0x835332
 const tiles = [0xba5234, 0xa4422c, 0xd06138]
-const panels = [0x518489, 0x629397, 0x41757c, 0x729fa0]
+const panels = [0xe7e8db, 0xfff6da, 0xbcced0, 0xd5e1df]
 
 export function observatory() {
-  const build = new Geometry()
+  const drum = new Geometry()
   const x = 54, z = -42, spring = 12.9, radius = 4.65
   const ring = (a: number, r: number, y: number): Point => [x+r*Math.cos(a),y,z+r*Math.sin(a)]
   for(let i=0;i<40;i++) {
     const a=i*Math.PI/20, b=a+Math.PI/20
     for(const [y,h,r,c] of [[5.75,6.33,5.13,0x914f3d],[6.33,11.93,4.51,plaster],
       [11.93,12.35,4.72,teal],[12.35,12.9,4.61,iron]]) {
-      build.face(c,ring(a,r,y),ring(b,r,y),ring(b,r,h),ring(a,r,h))
+      drum.face(c,ring(a,r,y),ring(b,r,y),ring(b,r,h),ring(a,r,h))
     }
-    build.face(wood,ring(a,4.52,11.32),ring(b,4.52,11.32),[x,11.32,z])
+    drum.face(wood,ring(a,4.52,11.32),ring(b,4.52,11.32),[x,11.32,z])
     if(i%4===0) {
-      build.beveledBox(ring(a,4.51,9.4),[.35,2.26,1.22],teal,[0,-a,0])
-      build.box(ring(a,4.73,9.4),[.12,1.86,.86],iron,[0,-a,0])
-      build.box(ring(a,4.82,9.4),[.06,.06,.86],brass,[0,-a,0])
-      build.box(ring(a,4.66,8.28),[.62,.13,1.45],plaster,[0,-a,0])
+      drum.beveledBox(ring(a,4.51,9.4),[.35,2.26,1.22],teal,[0,-a,0])
+      drum.box(ring(a,4.73,9.4),[.12,1.86,.86],iron,[0,-a,0])
+      drum.box(ring(a,4.82,9.4),[.06,.06,.86],brass,[0,-a,0])
+      drum.box(ring(a,4.66,8.28),[.62,.13,1.45],plaster,[0,-a,0])
     }
   }
   const dome = new Geometry()
@@ -55,7 +55,7 @@ export function observatory() {
   mount.position.set(x,spring+1.05,z)
   mount.scale.setScalar(.86)
   mount.rotation.order='YXZ'
-  build.post([x,11.32,z],[x,13.7,z],.29,brass)
+  drum.post([x,11.32,z],[x,13.7,z],.29,brass)
   const optic=new Geometry()
   optic.post([0,-.9,0],[0,.1,0],.63,iron)
   optic.post([0,-.79,-1.65],[0,2.36,4.93],.44,teal)
@@ -71,6 +71,7 @@ export function observatory() {
     optic.post([.5,.28,.25],[.5,.28+.55*Math.cos(a),.25+.55*Math.sin(a)],.03,brass)
   }
   mount.add(optic.build('Survey telescope',true,.4))
+  const build=new Geometry()
   // Landing and stepped, laterite-faced ramp from the headland terrace.
   const [west,north,east,south]=labSource.boundaries.piers[0]
   for(let i=0;i<43;i++) {
@@ -232,7 +233,8 @@ export function observatory() {
   }
   const flag=windsock.build('Survey windsock',false)
   flag.position.set(47,4.37,-23)
-  island.add(landing,mount,hood,pavilion,antenna,rotor,fan,flag)
+  const observatory=scaleAt([x,5.75,z],1.52,1.42,drum.build('Rotunda',true),mount,hood,pavilion)
+  island.add(landing,observatory,antenna,rotor,fan,flag)
   return { island,pavilion,update(time:number) {
     rotor.rotation.y=time*2.4
     fan.rotation.z=time*3.4

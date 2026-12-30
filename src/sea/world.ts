@@ -99,7 +99,7 @@ export const nwChannelCoast = {
   outline: Array.from({ length: 56 }, (_, i) => {
     const a = i * Math.PI * 2 / 56
     const r = .92 + .08 * Math.sin(2 * a - .5) + .06 * Math.cos(3 * a + .8) - .19 * pocket(a, .62, .26) - .14 * pocket(a, -2.1, .25)
-    return [-24 + 13 * r * Math.cos(a), -36 + 9.5 * r * Math.sin(a)]
+    return [-24 + 13 * r * Math.cos(a), -36 + (Math.sin(a)>0?6.2:9.5) * r * Math.sin(a)]
   }),
 } satisfies Coast
 
@@ -111,7 +111,7 @@ export const originalCoasts: Coast[] = [
   nearRightCoast,
   sampleIslandCoast,
   nwChannelCoast,
-  { x: -3, z: -90, rx: 26, rz: 17, height: 2.1 },
+  { x:-3,z:-86,rx:15,rz:10,height:1.45,outline:[[-18,-96],[12,-96],[12,-76],[-18,-76]] },
   { ...labFrame.point(56,-52), rx: 27, rz: 27, height: 6 },
   { ...yardFrame.point(-68,-47), rx: 26, rz: 32, height: 8 },
 ]

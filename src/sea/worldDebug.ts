@@ -4,7 +4,55 @@ import type { Pose } from './simulation'
 import { channel, destinations, world } from './world'
 import { sign } from './markers'
 import { clearLeg, geographicRoutes, passages } from './routes'
-import { explorationSites } from './geography'
+import { explorationSites, landmarks } from './geography'
+
+// Near-parallel projection for aligning shore contours. The reference lives
+// only in a dev-page overlay, never in the WebGL scene or production bundle.
+export function createLayoutView(scene:Scene,signal:AbortSignal){
+  const camera=new OrthographicCamera(-1,1,1,-1,1,950)
+  const tilt=40*Math.PI/180
+  camera.position.set(-21,440*Math.sin(tilt),-73+440*Math.cos(tilt))
+  camera.lookAt(-21,0,-73)
+  const labels=([
+    ['Home Harbour',-20,-12],['Shipyard',-66,-53],['Project Island',0,-95],
+    ['Port Authority',52,-126],['Observatory',108,-103],['Lighthouse',110,8],
+    ...Object.entries(landmarks).filter(([key])=>key!=='falls').map(([key,{name,anchor}])=>
+      [name,anchor.x+(key==='race'?13:0),anchor.z-(key==='fire'?16:key==='race'?19:11)] as const),
+  ] as const).map(([name,x,z])=>{
+    const sprite=sign(name,signal,'#153c42',false)
+    sprite.position.set(x,10,z)
+    sprite.scale.set(31,8.72,1)
+    sprite.visible=false
+    scene.add(sprite)
+    return sprite
+  })
+  window.addEventListener('keydown',e=>{
+    if(e.code==='KeyL'&&!e.repeat)for(const label of labels)label.visible=!label.visible
+  },{signal})
+  const overlay=new Image()
+  overlay.alt=''
+  overlay.style.cssText='position:fixed;inset:0;margin:auto;pointer-events:none;z-index:1000;opacity:.42'
+  function toggle(){
+    if(overlay.isConnected)return overlay.remove()
+    overlay.src='/Locations%20Reference/map%20.png'
+    // The sea is a modal dialog in the top layer.
+    ;(document.querySelector('#sea')??document.body).append(overlay)
+  }
+  if(new URLSearchParams(location.search).has('overlay'))toggle()
+  window.addEventListener('keydown',e=>{if(e.code==='KeyO'&&!e.repeat)toggle()},{signal})
+  signal.addEventListener('abort',()=>overlay.remove(),{once:true})
+  return {camera,resize(width:number,height:number){
+    if(!width||!height)return
+    const w=Math.min(width,height*16/9)
+    overlay.style.width=w+'px'
+    overlay.style.height=w*9/16+'px'
+    camera.right=179*width/w
+    camera.left=-camera.right
+    camera.top=179*height/w
+    camera.bottom=-camera.top
+    camera.updateProjectionMatrix()
+  }}
+}
 
 export function createWorldSurvey(bounds: Boundaries) {
   let [west, north, east, south]: number[] = [...limits]

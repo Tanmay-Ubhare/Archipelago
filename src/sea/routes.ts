@@ -5,7 +5,7 @@ import { explorationSites, landmarks } from './geography'
 
 type Point = Readonly<Pick<Pose,'x'|'z'>>
 const point = (x:number,z:number):Point => ({x,z})
-const south=point(0,24)
+const south=point(0,-24.5)
 const basinNorth=point(0,-54)
 const west=point(-63,1)
 const east=point(43,-45)
@@ -17,7 +17,7 @@ export const passages = [
   {id:'projects',points:[world.home.dock,basinNorth,world.projects.dock]},
   {id:'technology',points:[basinNorth,east,inlet,point(91,-62),point(101,-61),world.technology.dock]},
   {id:'experience',points:[basinNorth,point(32,-72),authorityApproach,world.experience.dock]},
-  {id:'open-source',points:[world.home.dock,south,point(-42,24),west,world['open-source'].dock]},
+  {id:'open-source',points:[world.home.dock,south,point(-43,-24.5),point(-47,0),west,world['open-source'].dock]},
   {id:'lighthouse',points:[basinNorth,east,inlet,point(82,-6),world.lighthouse.dock]},
 ] as const
 
@@ -31,7 +31,7 @@ export const raceMark=point(-166,-79)
 
 export const geographicRoutes = [
   {id:'race',points:raceCircuit},
-  {id:'race-connection',points:[channel,point(-121,-14),point(-133,-28),point(-146,-48),raceGate]},
+  {id:'race-connection',points:[channel,point(-121,-14),point(-133,-28),point(-142,-48),raceCircuit[8]]},
   {id:'wreck',points:[channel,explorationSites.wreck.anchor]},
   {id:'waterfall',points:[inlet,point(69,-50),explorationSites.waterfall.anchor]},
   {id:'fishing',points:[inlet,point(86,-35),explorationSites.fishing.dock]},
@@ -44,7 +44,7 @@ export const routeGates = [
   {id:'projects',x:0,z:-46,dx:0,dz:-1,span:6},
   {id:'technology',x:46,z:-45,dx:1,dz:0,span:5.2},
   {id:'experience',x:32,z:-94,dx:0,dz:-1,span:6},
-  {id:'open-source',x:-64,z:-11,dx:0,dz:-1,span:5.5},
+  {id:'open-source',x:-64,z:-8,dx:0,dz:-1,span:7.5},
   {id:'lighthouse',x:82,z:-11,dx:0,dz:1,span:5.4},
 ] as const
 
@@ -63,7 +63,9 @@ const viewpoints = {
 export const sights=Object.entries(landmarks).map(([id,site])=>({
   ...site,id,dock:viewpoints[id as keyof typeof viewpoints],interactionRadius:4,
 }))
-markedRoutes.push([south,point(13,44),viewpoints.ruins],[raceCircuit[4],viewpoints.base])
+markedRoutes.push([west,point(-48,37),point(13,44),viewpoints.ruins],
+  [basinNorth,point(-31,-62),point(-33,-91),viewpoints.mine],
+  [geographicRoutes[1].points[2],point(-132,-43),point(-106,-48),point(-105,-91),viewpoints.base])
 const nodes = [...new Set<Point>(markedRoutes.flat())]
 const distance=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z)
 const lanes=markedRoutes.flatMap(points=>points.slice(1).map((b,i)=>[points[i],b] as const))

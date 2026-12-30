@@ -1,11 +1,12 @@
 import { Color, DirectionalLight, ExtrudeGeometry, HemisphereLight, InstancedMesh, Mesh,
   MeshStandardMaterial, OrthographicCamera, Scene, Shape, type WebGLRenderer } from 'three'
 import { Geometry, randomSequence } from './geometry'
-import { coasts, destinations, radius } from './world'
+import { coasts, destinations, radius, world } from './world'
 import { frame, available } from './chart'
 import { raceCircuit } from './routes'
 import { buildLandmarks } from './landmarks'
 import { landmarks } from './geography'
+import { addCrossings, raceRails } from './crossings'
 import type { Pose } from './simulation'
 
 // One metre in the ocean is one unit on the chart. Compensate the inclined
@@ -21,6 +22,10 @@ export function relief(signal:AbortSignal){
   const gold=0xf0ae44,red=0xd4552a,cream=0xffe8b9
   // Cast the shadow below each sand rim into the enamel water without a shadow map.
   for(const c of coasts){
+    if(c===world.projects.boundaries.land){
+      miniature.box([c.x,1,c.z],[c.rx*2,2,c.rz*2],0xcbbca4)
+      continue
+    }
     const points=c.outline??Array.from({length:48},(_,i)=>{
       const a=i*Math.PI/24,r=radius(a,c.x)
       return [c.x+c.rx*r*Math.cos(a),c.z+c.rz*r*Math.sin(a)]
@@ -88,6 +93,8 @@ export function relief(signal:AbortSignal){
     stage.add(flag)
     pins.set(d.id,flag)
   }
+  addCrossings(miniature)
+  raceRails(miniature)
   for(let i=1;i<raceCircuit.length;i++){
     const a=raceCircuit[i-1],b=raceCircuit[i],n=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/5)
     for(let j=0;j<n;j++)miniature.rock([a.x+(b.x-a.x)*j/n,.1,a.z+(b.z-a.z)*j/n],[.7,.51,.7],(i+j)%2?cream:red)

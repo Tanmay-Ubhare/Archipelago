@@ -97,6 +97,18 @@ export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () =
   let resizeSurvey: ((width: number, height: number) => void) | undefined
   if (import.meta.env.DEV) {
     const debug = new URLSearchParams(location.search).get('debug')
+    if(debug==='layout'){
+      void import('./worldDebug').then(({createLayoutView})=>{
+        if(signal.aborted)return
+        const overview=createLayoutView(scene,signal)
+        scene.fog=null
+        const backdrop=scene.getObjectByName('Layered coastal mountains')
+        if(backdrop)backdrop.visible=false
+        surveyView=overview.camera
+        resizeSurvey=overview.resize
+        resizeSurvey(lastWidth,lastHeight)
+      })
+    }
     if (debug === 'world' || debug === 'survey' || debug === 'terrain') {
       void import('./worldDebug').then(({ addWorldDebug, addSurveyRoutes, createWorldSurvey }) => {
         if (signal.aborted) return
