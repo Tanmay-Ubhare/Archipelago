@@ -7,6 +7,7 @@ import type { Coast } from './oceanFields'
 import { Geometry, randomSequence, type Point } from './geometry'
 import { GroundCoverBuilder, patchDensity } from './groundCover'
 import { addRockCluster, coastalRockPalette, limestoneStart } from './rockKit'
+import { islandTrail } from './islandTrails'
 import { radius, originalCoasts } from './world'
 
 function distanceToRing(x: number, z: number, ring: readonly (readonly [number, number])[]) {
@@ -28,6 +29,8 @@ export type IslandProfile = {
   peak: number
   coveAngle: number
   stepHeight: number
+  trail?: [number, number][]
+  spur?: [number, number, number]
   pad?: (x: number, z: number, y: number) => number
   clearZone?: (x: number, z: number) => boolean
 }
@@ -83,8 +86,13 @@ export function buildSculptedIsland(
   bounds.shore(ring.map(([x, z]) => [x, 0, z]))
 
   const cx = land.x, cz = land.z
+  const trail = profile.trail && islandTrail(land, profile.trail)
   const margin = (angle: number) => {
     const cove = Math.exp((Math.cos(angle - profile.coveAngle) - 1) / .28)
+    if (trail) {
+      const bay = Math.exp((Math.cos(angle - profile.coveAngle) - 1) / .055)
+      return 1.65 + 1.2 * cove + Math.min(4.6, land.rz * .17) * bay + .5 * Math.sin(angle * 4 + seed)
+    }
     return 1.85 + 1.65 * cove + .44 * Math.sin(angle * 3 + seed) + .28 * Math.cos(angle * 5)
   }
   const sampleAt = (x: number, z: number) => {
@@ -100,6 +108,11 @@ export function buildSculptedIsland(
     const ripple = .14 * Math.sin(x * .34 + z * .27) + .10 * Math.cos(x * .62 - z * .48)
     let y = .015 + .62 * beach + .21 * MathUtils.smoothstep(d, beachWidth - .14, beachWidth)
       + rise * (land.height * .42 + hill * .8 + ripple)
+    if (profile.spur) {
+      const [sx,sz,height] = profile.spur
+      const ridge = Math.exp(-((x-sx)**2 / 45 + (z-sz)**2 / 28))
+      y += rise * (ridge * height + hill * .37)
+    }
     if (profile.pad) y = profile.pad(x, z, y)
     return { y, d, cove }
   }
@@ -107,6 +120,7 @@ export function buildSculptedIsland(
   // Follow each bay with separate sand and sod loops. Repeating the join
   // gives the raised turf a crisp cut edge while keeping the sand smooth.
   const plan: Vector2[] = []
+  const uvs: number[] = []
   const heights: ReturnType<typeof sampleAt>[] = []
   const positions: number[] = [], colors: number[] = [], indices: number[] = []
   const rays = ring.map(([x,z]) => {
@@ -123,12 +137,13 @@ export function buildSculptedIsland(
     return { point, radius, lip: lo }
   })
   const n = rays.length
-  function loop(at: (lip: number, radius: number) => number, hex: number, connect = true, submerged = false) {
+  function loop(at: (lip: number, radius: number) => number, hex: number, connect = true, submerged = false, turf = false) {
     const tint = new Color(hex)
     const start = plan.length
     rays.forEach(({ point, radius, lip }, i) => {
       const p = point(at(lip, radius))
       const h = submerged ? { y: -.88, d: -1.65, cove: 0 } : sampleAt(p.x, p.y)
+      if (trail) uvs.push(...(turf ? trail.uv(p.x,p.y) : [0,0]))
       positions.push(p.x, h.y, p.y)
       colors.push(tint.r, tint.g, tint.b)
       plan.push(p)
@@ -139,9 +154,10 @@ export function buildSculptedIsland(
       }
     })
   }
-  const rows = Math.ceil(4 * Math.max(land.rx, land.rz) / maxEdge)
+  const rows = Math.ceil(4 * Math.max(land.rx, land.rz) / (trail ? 3.2 : maxEdge))
   for (let j = 0; j <= rows; j++) {
-    loop(lip => lip * j / rows, j === rows ? 0x399b50 : 0x46a756, j > 0)
+    const tint = trail ? (j === rows ? 0xd5eed8 : 0xffffff) : (j === rows ? 0x399b50 : 0x46a756)
+    loop(lip => lip * j / rows, tint, j > 0, false, true)
   }
   loop(lip => lip, 0x32834e, false)
   loop(lip => lip + .17, 0x267349)
@@ -154,11 +170,13 @@ export function buildSculptedIsland(
   const geo = new BufferGeometry()
   geo.setAttribute('position', new Float32BufferAttribute(positions, 3))
   geo.setAttribute('color', new Float32BufferAttribute(colors, 3))
+  if (trail) geo.setAttribute('uv', new Float32BufferAttribute(uvs, 2))
   geo.setIndex(indices)
   geo.computeVertexNormals()
   const mesh = new Mesh(geo, new MeshStandardMaterial({
-    vertexColors: true, roughness: .96,
+    vertexColors: true, roughness: .96, map: trail?.map ?? null,
   }))
+  if (trail) mesh.material.addEventListener('dispose', () => trail.map.dispose())
   mesh.name = `Sculpted island (${land.x}, ${land.z})`
   mesh.castShadow = mesh.receiveShadow = true
 
@@ -168,7 +186,7 @@ export function buildSculptedIsland(
     const [rx, rz] = ring[i]
     const angle = Math.atan2(rz - cz, rx - cx)
     const inCove = Math.exp(-((1 - Math.cos(angle - profile.coveAngle)) / .14))
-    if (inCove > .45 || Math.sin(angle * 3 + seed) > .65) continue
+    if ((trail && trail.distance(rx,rz) < 2.5) || inCove > .45 || Math.sin(angle * 3 + seed) > .65) continue
     const ix = rx * .92 + cx * .08
     const iz = rz * .92 + cz * .08
     if (profile.clearZone?.(ix, iz)) continue
@@ -183,7 +201,7 @@ export function buildSculptedIsland(
     const p = plan[i]
     if (profile.clearZone?.(p.x, p.y)) continue
     const info = heights[i]
-    if (info.y < .52) continue
+    if (info.y < .52 || (trail && (info.d < margin(Math.atan2(p.y-cz,p.x-cx)) || trail.distance(p.x,p.y) < 1.3))) continue
     const density = patchDensity(p.x, p.y)
     const edgeBand = info.d > .95 && info.d < 2.8
     if (edgeBand && random() < (low ? .42 : .74)) {
@@ -202,7 +220,7 @@ export function buildSculptedIsland(
   const group = new Group()
   group.name = mesh.name + ' group'
   group.add(mesh)
-  return { group, mesh, sampleAt, ring }
+  return { group, mesh, sampleAt, ring, trail }
 }
 
 export function islandProfileFor(land: Coast): IslandProfile {
@@ -216,14 +234,19 @@ export function islandProfileFor(land: Coast): IslandProfile {
     return {
       hillX: -27.2, hillZ: -37.8, hillSpread: 38, peak: 4.1,
       coveAngle: .62, stepHeight: 1.25,
+      trail: [[-19,-32.7],[-22,-34.4],[-24,-34],[-26,-34.7],[-29,-34.5],[-35,-36]],
     }
   }
   if (land === originalCoasts[4]) {
     return {
       hillX: -14.5, hillZ: -97, hillSpread: 110, peak: 4.1,
-      coveAngle: -1.6, stepHeight: 1.25,
+      coveAngle: -.52, stepHeight: 1.25, spur: [8,-87,2.8],
+      trail: [[5,-82],[6,-86],[3,-91],[5,-94],[10,-95],[12,-98],[18,-99]],
       pad(x, z, y) {
-        if (x > -15.5 && x < 11.5 && z > -83.5) return Math.min(y, 1.32)
+        if (x > -15.5 && x < 11.5) {
+          const apron = MathUtils.smoothstep(z, -90, -83.5)
+          return MathUtils.lerp(y, Math.min(y, 1.32), apron)
+        }
         return y
       },
       clearZone: (x, z) => x > -17 && x < 11.5 && z > -86,
@@ -232,11 +255,13 @@ export function islandProfileFor(land: Coast): IslandProfile {
   if (land === originalCoasts[5]) {
     return {
       hillX: 64, hillZ: -58, hillSpread: 180, peak: 5.2,
-      coveAngle: 2.1, stepHeight: 1.45,
+      coveAngle: -2.84, stepHeight: 1.45, spur: [44,-49,4.6],
+      trail: [[52,-42],[49,-45],[48,-51],[51,-56],[47,-60],[41,-58],[35,-59]],
       pad(x, z, y) {
         // Hold flat observatory terrace around (56, -42) and clear the southern ramp.
         const obsDist = Math.hypot(x - 57, z + 41)
         if (obsDist < 10.5) return 5.75
+        if (z < -39) return MathUtils.lerp(5.75, y, MathUtils.smoothstep(obsDist, 10.5, 15))
         if (x > 46 && x < 59 && z > -39 && z < -19) return Math.min(y, 1.25)
         return y
       },
@@ -246,9 +271,13 @@ export function islandProfileFor(land: Coast): IslandProfile {
   // originalCoasts[6]: Open Source Shipyard Island
   return {
     hillX: -74, hillZ: -54, hillSpread: 190, peak: 6.2,
-    coveAngle: -.8, stepHeight: 1.55,
+    coveAngle: -.59, stepHeight: 1.55, spur: [-56,-41,4.2],
+    trail: [[-66,-23],[-69,-30],[-66,-37],[-69,-43],[-65,-49],[-58,-51],[-55,-57],[-47,-62]],
     pad(x, z, y) {
-      if (z > -25.2 && x > -86 && x < -50) return Math.min(y, 1.18)
+      if (x > -86 && x < -50) {
+        const apron = MathUtils.smoothstep(z, -32, -25.2)
+        return MathUtils.lerp(y, Math.min(y, 1.18), apron)
+      }
       return y
     },
     clearZone: (x, z) => z > -26.5 && x > -86 && x < -50,

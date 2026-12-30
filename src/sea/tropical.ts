@@ -55,13 +55,17 @@ export function palm(g: Geometry, root: Point, h: number, bearing: number, lean:
 
 // Plant directly on the rendered triangles, including on the steep side of
 // a grassy knoll where an analytic height approximation can leave a gap.
-export function dressIsland(terrain: Mesh, palms: number[][], fans: number[][], trail: number[][] = []) {
-  const g = new Geometry()
+export function islandGround(terrain: Mesh) {
   const ray = new Raycaster(new Vector3(), new Vector3(0,-1,0))
-  const ground = (x: number, z: number) => {
+  return (x: number, z: number) => {
     ray.ray.origin.set(x, 24, z)
     return ray.intersectObject(terrain, false)[0]?.point.y
   }
+}
+
+export function dressIsland(terrain: Mesh, palms: number[][], fans: number[][], trail: number[][] = []) {
+  const g = new Geometry()
+  const ground = islandGround(terrain)
   for (const [x,z,h,bearing,lean] of palms) {
     const y = ground(x,z)
     if (y !== undefined && y > .16) palm(g, [x,y,z], h, bearing, lean)

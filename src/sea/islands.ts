@@ -5,7 +5,9 @@ import { radius } from './water'
 import { nearRightCoast, nwChannelCoast, originalCoasts as coasts, sampleIslandCoast } from './world'
 import { addHomeShore } from './homeShore'
 import { type WindUniform } from './foliage'
-import { dressIsland } from './tropical'
+import { TreeGroveBuilder } from './treeKit'
+import { limestoneStart } from './rockKit'
+import { dressIsland, islandGround } from './tropical'
 import { createSampleIsland } from './sampleIsland'
 import { buildLookout, buildSculptedIsland, buildSeaStack, islandProfileFor } from './islandTerrain'
 import { GroundCoverBuilder } from './groundCover'
@@ -87,30 +89,107 @@ export function addIslands(near: Geometry, far: Geometry, bounds: Boundaries,
 
   const canopies = new Group()
   canopies.name = 'Island foliage and edge grass'
-  canopies.add(sampleIsland.group, cover.build('Island ground cover', wind, true))
-
-  // Leave the exhibition footprints open. The taller palms sit in groups
-  // on either side of the arrival path with small fans around their feet.
-  for (const land of coasts.slice(4)) {
+  const grove = new TreeGroveBuilder(low)
+  const thickets: [typeof island1.mesh, number, number, number][] = [
+    [island1.mesh,22.5,5.3,3.6], [island1.mesh,19.8,8.7,2.6],
+    [island3.mesh,-29,-37,4.6], [island3.mesh,-24,-37.6,3.8],
+    [sampleIsland.obstacle,22.6,-27.6,4.4], [sampleIsland.obstacle,26.9,-26,3.5],
+  ]
+  const understory = randomSequence(36145)
+  for (const [mesh,x,z,height] of thickets) {
+    const ground = islandGround(mesh)
+    const y = ground(x,z)
+    if (y === undefined) continue
+    grove.add(x,y,z,height,'wide',Math.floor(understory()*1e7))
+    for (let i = 0; i < 15; i++) {
+      const r = .4 + understory()*1.8, a = i * 2.4
+      const u = x + r*Math.cos(a), v = z + r*Math.sin(a)
+      const h = ground(u,v)
+      if (!h || h < .84 || (mesh === island3.mesh && island3.trail!.distance(u,v) < 1.1)) continue
+      if (i % 5 === 0) cover.bush([u,h-.11,v],.95,i/5,understory)
+      else cover.fern([u,h-.05,v],1.28,understory)
+    }
+  }
+  // Plant asymmetric groups on the two shoulders of each trail, with
+  // smaller trees and low fans toward the sheltered sand.
+  const clusters = [
+    [[-17,-94],[-10,-97],[-2,-96],[9,-87],[16,-92],[3,-101]],
+    [[43,-49],[39,-42],[39,-64],[55,-65],[64,-60],[69,-51],[73,-40],[57,-71]],
+    [[-79,-35],[-76,-48],[-84,-54],[-66,-57],[-62,-65],[-74,-68],[-53,-43],[-56,-32],[-85,-43]],
+  ]
+  for (const [index,land] of coasts.slice(4).entries()) {
     const built = sculpted.get(land)!
     const profile = islandProfileFor(land)
-    const palms: number[][] = [], fans: number[][] = []
-    for (let i = 0; i < 30; i++) {
-      const a = i * 2.4
-      const r = radius(a, land.x) * (.58 + random() * .25)
-      const x = land.x + land.rx * r * Math.cos(a)
-      const z = land.z + land.rz * r * Math.sin(a)
-      if (profile.clearZone?.(x,z) || built.sampleAt(x,z).d < 2.4) continue
-      if (palms.some(([u,v]) => Math.hypot(x-u,z-v) < 4)) continue
-      palms.push([x,z,3.9 + random() * 3.6,a + random() - .5,1.1 + random() * 1.6])
+    const ground = islandGround(built.mesh)
+    const palms: number[][] = [], fans: number[][] = [], trees: number[][] = []
+    const free = (x: number,z: number,space: number) =>
+      !profile.clearZone?.(x,z) && built.trail!.distance(x,z) > space &&
+      !(index === 0 && x > -12 && x < 4.5 && z > -90)
+    const clear = (x: number,z: number) => !trees.some(([u,v]) => Math.hypot(x-u,z-v) < 3.1)
+    for (const [cx,cz] of clusters[index]) {
+      for (let j = 0; j < 30; j++) {
+        const angle = j * 2.4 + cx, r = j === 0 ? 0 : 1.4 + random() * 4.1
+        const x = cx + Math.cos(angle)*r, z = cz + Math.sin(angle)*r
+        const tree = j < 6
+        if (!free(x,z,tree ? 2.65 : 1.46) || (tree && !clear(x,z))) continue
+        const y = ground(x,z)
+        if (y === undefined || y < .86) continue
+        if (tree) {
+          trees.push([x,z])
+          if (j < 2) {
+            grove.add(x,y,z,j ? 4.5 : 6.3,j ? 'young' : 'wide',Math.floor(random()*1e8))
+          } else palms.push([x,z,4.5 + random()*3,angle,1.2 + random()])
+        } else if (j % 6 === 0) {
+          cover.bush([x,y-.13,z],1.05 + random()*.65,j % 5,random)
+        } else if (j % 4 === 0) {
+          cover.flower([x,y-.03,z],1.35,random)
+          cover.fern([x,y-.04,z],1.5,random)
+        } else fans.push([x,z,.85 + random()*1.15])
+      }
+    }
+    // Broken ledges on the uphill side of the footpath.
+    const [sx,sz] = profile.spur!
+    for (let i = 0; i < 9; i++) {
+      const a = i * .34 + .2
+      const x = sx + 4.1*Math.cos(a), z = sz + 3.6*Math.sin(a)
+      const y = ground(x,z)
+      if (!free(x,z,2.45) || y === undefined || y < 1.5) continue
+      const scale = .7 + understory()*.72
+      far.rock([x,y-.38,z],[scale*1.28,scale*1.22,scale],i%2 ? 0x9cbbb4 : 0xc8d8c7,
+        [.12,-a,.08],limestoneStart+i%4)
+    }
+    // Frame the back of the pocket beach with two limestone shoulders.
+    for (const side of [-1,1]) {
+      const a = profile.coveAngle + side * .31
+      const r = radius(a, land.x)
+      for (let j = 0; j < 5; j++) {
+        const t = a + side * .055 * j
+        const x = land.x + (land.rx*r - 3 - j*.54) * Math.cos(t)
+        const z = land.z + (land.rz*r - 3 - j*.54) * Math.sin(t)
+        const y = ground(x,z)
+        if (!free(x,z,2) || y === undefined || y < .32) continue
+        const h = 1.25 + random()*1.35
+        far.rock([x,y-.3,z],[1.65,h,1.42],j%2 ? 0xb0c7c5 : 0xe3e6d7,[.16,a,.14],limestoneStart+j)
+      }
+    }
+    for (let i = 0; i < 42; i++) {
+      const a = i * 2.4, r = radius(a, land.x) * (.67 + random() * .19)
+      const x = land.x + land.rx*r*Math.cos(a), z = land.z + land.rz*r*Math.sin(a)
+      if (!free(x,z,2.6) || !clear(x,z) || built.sampleAt(x,z).d < 2.4) continue
+      const y = ground(x,z)
+      if (y === undefined || y < .78) continue
+      trees.push([x,z])
+      palms.push([x,z,3.9 + random()*3.6,a + random() - .5,1.1 + random()*1.6])
       for (let j = 0; j < 5; j++) {
         const angle = a + random() * 4 - 2, offset = .7 + random() * 2.3
-        const u = x + Math.cos(angle) * offset, v = z + Math.sin(angle) * offset
-        if (!profile.clearZone?.(u,v)) fans.push([u,v,.72 + random() * .72])
+        const u = x + Math.cos(angle)*offset, v = z + Math.sin(angle)*offset
+        if (free(u,v,1.5) && built.sampleAt(u,v).y > .8) fans.push([u,v,.72 + random()*.72])
       }
     }
     trunks.push(dressIsland(built.mesh, palms, fans))
   }
+  canopies.add(sampleIsland.group, cover.build('Island ground cover', wind, true),
+    grove.build('Ridge groves',wind).group)
 
   return {
     trunks,
