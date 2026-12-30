@@ -7,7 +7,7 @@ import type { Drive } from './simulation'
 const capacity = 160
 export const wakeLifetime = 2.5
 const columns = 5, washRows = 17
-const vertices = (2 * (capacity + 1) + washRows) * columns
+const vertices = (3 * (capacity + 1) + washRows) * columns
 type Height = (x: number, z: number) => number
 type Shoreline = { texture: DataTexture; region: Vector4; distance: (x: number, z: number) => number }
 const flat = () => 0
@@ -46,27 +46,26 @@ float hash(vec2 p) {
   q += dot(q, q.yzx + 33.33);
   return fract((q.x + q.y) * q.z);
 }
-float noise(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  f = f*f*(3.-2.*f);
-  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),
-             mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
-}
 void main() {
   #ifdef USE_SHORE
     float coast = texture2D(shore, (world - region.xy) / region.zw).r;
     if (coast <= 0.) discard;
   #endif
   float age = band.z, jet = band.w;
-  float t = seconds * (.32 + jet * 1.6);
-  vec2 p = world * 2.8;
-  float swirl = noise(p*.55 + vec2(.24,-.55)*t);
-  float holes = noise(p*1.75 + swirl*2.0 - t*.48);
-  float bubbles = noise(p*4.4 + holes*1.8 - t*.9);
-  float edge = abs(band.x + (swirl-.5)*.38 + (holes-.5)*.22);
-  float veil = (1.-smoothstep(.05,.96,edge)) * (1.-smoothstep(.58,1.,abs(band.x)));
-  float froth = smoothstep(.32,.58,.46*holes + .38*bubbles + .16*swirl - .24*age);
-  float alpha = band.y * veil * (.18 + .82*froth);
+  // A bright propeller trail breaks into round beads. The two fainter
+  // side runs spread with the hull and fade before the central trail.
+  float centre = step(1.5,jet);
+  float wash = step(.5,jet) - centre;
+  float seed = seconds - age * ${wakeLifetime};
+  float phase = seed * mix(14.,18.,centre);
+  float cell = floor(phase);
+  float jitter = hash(vec2(cell,jet));
+  vec2 bubble = vec2(band.x + (jitter - .5) * .28, (fract(phase) - .5) * 1.65);
+  float radius = (.58 + .34 * jitter) * (1. - smoothstep(.08,.58,age));
+  float disc = 1. - smoothstep(radius - .065, radius + .065, length(bubble));
+  float spine = 1. - smoothstep(.37,.65,abs(bubble.x) + age * 1.9);
+  float froth = max(disc, spine * centre);
+  float alpha = band.y * mix(froth * mix(.12,1.,centre),spine, wash);
   #ifdef USE_SHORE
     alpha *= smoothstep(0., .38, coast);
   #endif
@@ -75,7 +74,7 @@ void main() {
 }
 `
 
-// Both strips and the short propeller plume share a single indexed draw.
+// Three strips and the short propeller plume share a single indexed draw.
 export class Wake {
   private positions = new BufferAttribute(new Float32Array(vertices * 3), 3).setUsage(DynamicDrawUsage)
   private bands = new BufferAttribute(new Float32Array(vertices * 4), 4).setUsage(DynamicDrawUsage)
@@ -216,13 +215,27 @@ export class Wake {
       const strength = Math.min(1, Math.abs(p.speed) / this.maxSpeed)
       const outward = side / Math.hypot(p.dx, p.dz)
       const nx = p.dx * outward, nz = p.dz * outward
-      const spread = age * (.38 + 2.4 * strength)
-      const half = .20 + .28 * strength + age * (.34 + .52 * strength)
+      const spread = age * (.53 + 3.45 * strength)
+      const half = .14 + .2 * strength + age * .25
       const opacity = (.36 + strength * .64) * (p.speed < 0 ? .43 : 1)
       const detached = i < this.count && (i + 1 < this.count ? this.at(i + 1).start : !this.writing)
       const tail = p.start || detached ? 0 : 1 - MathUtils.smoothstep(age, .08, 1)
       this.row(p.x + side * p.dx + nx * spread, p.z + side * p.dz + nz * spread,
         nx * half, nz * half, opacity * tail, age, 0, i > 0 && !p.start)
+    }
+  }
+
+  private centreTrail(time: number) {
+    if (!this.count) return
+    const last = this.at(this.count - 1)
+    const live = this.writing && this.current.born > last.born
+    for (let i = 0; i < this.count + Number(live); i++) {
+      const p = i === this.count ? this.current : this.at(i)
+      const age = (time - p.born) / wakeLifetime
+      const strength = Math.min(1, Math.abs(p.speed) / 9)
+      const half = (.28 + .24 * strength) / Math.hypot(p.dx,p.dz)
+      const opacity = (p.speed < 0 ? .4 : 1) * strength * (1 - MathUtils.smoothstep(age, .2, .56))
+      this.row(p.x, p.z, p.dx * half, p.dz * half, opacity, age, 2, i > 0 && !p.start)
     }
   }
 
@@ -268,6 +281,7 @@ export class Wake {
     this.vertex = this.index = 0
     this.strip(-1, time)
     this.strip(1, time)
+    this.centreTrail(time)
     if (propeller) this.plume(propeller, drive, dt)
     if (!reduced) this.spray.update(p, dt, turn, height, this.maxSpeed, this.jet, this.jetDirection,
       propeller ? this.wash * MathUtils.smoothstep(Math.abs(drive.speed), .4, 9) : 0)

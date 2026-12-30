@@ -278,6 +278,7 @@ test('camera retracts below an overhead span and restores its arm in open water'
   const camera = new PerspectiveCamera()
   const rig = new FollowCamera(camera, [span])
   rig.resize(1440, 900)
+  const openDistance = camera.position.length()
   const pose = { x: 0, z: 0, yaw: 0 }
   const origin = new Vector3(0, .55, 0)
   const arm = new Vector3()
@@ -291,7 +292,7 @@ test('camera retracts below an overhead span and restores its arm in open water'
   pose.x = 52
   rig.update(pose, 0, tick, false)
   for (let i = 0; i < 120; i++) rig.update(pose, 0, tick, false)
-  assert.ok(Math.abs(camera.position.distanceTo(new Vector3(52, 0, 0)) - 19) < .04)
+  assert.ok(Math.abs(camera.position.distanceTo(new Vector3(52, 0, 0)) - openDistance) < .04)
   assert.deepEqual(camera.up.toArray(), [0, 1, 0])
   span.geometry.dispose()
   span.material.dispose()
@@ -310,7 +311,7 @@ test('real harbour geometry leaves the 64 m crossing open and blocks docks, isla
   const opening = camera.position.clone()
   rig.update({ x: 0, z: 0, yaw: 0 }, 0, 1, false)
   assert.ok(camera.position.distanceTo(opening) < 1e-7)
-  rig.orbit(-Math.PI * 1.25 / 0.007, 0)
+  rig.orbit(-Math.PI * 1.25 / 0.007, -500)
   rig.update({ x: 0, z: 0, yaw: 0 }, 0, 1, false)
   assert.ok(camera.position.length() < opening.length(), 'retract in front of the home palm')
   const crossings = [30, 60].map(fps => {

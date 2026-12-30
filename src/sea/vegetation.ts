@@ -74,7 +74,13 @@ function prepareMesh(mesh: Mesh, id: VegetationId) {
       const leaf = g > r * .65 || warmFoliage && (r > .37 && g > r * .16 || b > r * .62)
       // Wood and roots in the palette have a low red value and little green or blue.
       // At the same vertex height the trunk stays still while leaves move.
-      if (leaf) flex[i] = Math.round(30 * Math.max(0, (y - .19) / .81))
+      if (leaf) {
+        flex[i] = Math.round(30 * Math.max(0, (y - .19) / .81))
+        if (id.includes('palm') || g > r * .96) {
+          const value = Math.min(1, .22 + g * 1.32 + y * .12)
+          color.setXYZ(i, .025 + value * value * .11, value, .085 + value * .16)
+        }
+      }
     } else {
       flex[i] = Math.round((motion === 'water' ? 12 : 19) * y * y)
     }
@@ -171,7 +177,7 @@ export function createVegetation(group: Group, regions: readonly VegetationPlace
       bufferBytes += geometry.index?.array.byteLength ?? 0
       const moving = vegetationAssets[id].motion !== 'still'
       const material = source.material
-      const depth = !low && vegetationAssets[id].shadow > 0 && moving
+      const depth = vegetationAssets[id].shadow > 0 && moving
         ? new MeshDepthMaterial({ depthPacking: RGBADepthPacking }) : undefined
       vegetationMaterial(material, wind, moving, moving ? .16 : .045)
       if (depth) vegetationMaterial(depth, wind, true)
@@ -206,16 +212,16 @@ export function createVegetation(group: Group, regions: readonly VegetationPlace
       for (const batch of batches) {
         const mesh = batch.mesh
         if (!mesh) continue
-        const distance = distanceFrom(x, z, batch)
+        const distance = Math.min(distanceFrom(x, z, batch), distanceFrom(boat.x, boat.z, batch))
         mesh.visible = distance <= range(batch) + (mesh.visible ? 3 : 0)
         const plant = vegetationAssets[batch.id]
         if (batch.coarse) {
           const threshold = plant.detailDistance * (low ? .66 : 1) + (mesh.geometry === batch.full ? 2 : 0)
           mesh.geometry = distance > threshold ? batch.coarse : batch.full!
         }
-        mesh.receiveShadow = !low && distance < 58
+        mesh.receiveShadow = distance < 76
         const shadow = plant.shadow
-        mesh.castShadow = !low && shadow > 0 && mesh.visible && distanceFrom(boat.x, boat.z, batch) < shadow
+        mesh.castShadow = shadow > 0 && mesh.visible && distance < shadow + 33
       }
       if (signal.aborted || pending >= 4 ||
           now - lastSelection < 170 && Math.hypot(x - lastX, z - lastZ) < 12) return
@@ -225,7 +231,7 @@ export function createVegetation(group: Group, regions: readonly VegetationPlace
       view.getWorldDirection(direction)
       const nearby = batches.flatMap(batch => {
         if (started.has(batch.id)) return []
-        const distance = distanceFrom(x, z, batch)
+        const distance = Math.min(distanceFrom(x, z, batch), distanceFrom(boat.x, boat.z, batch))
         if (distance > 32 && direction.x * (batch.x - x) + direction.z * (batch.z - z) < -distance * .18) return []
         const priority = distance / range(batch)
         return distance < range(batch) + 12 ? [{ id: batch.id, priority }] : []

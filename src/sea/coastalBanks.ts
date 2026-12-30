@@ -1,12 +1,13 @@
 import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshDepthMaterial,
   MeshStandardMaterial, Raycaster, ShapeUtils, Vector2, Vector3 } from 'three'
+import { beachClub, dressIsland, palm } from './tropical'
 import { coastalPalette } from './coastalPalette'
 import { explorationSites, geographyCoasts } from './geography'
 import { Geometry, randomSequence, type Point } from './geometry'
 import { addRockCluster, coastalRockPalette } from './rockKit'
 import type { Boundaries } from './collisions'
 import { coastWind } from './coastWind'
-import { autumnFoliage } from './foliage'
+import { coastalFoliage } from './foliage'
 import { TreeGroveBuilder, type TreeType } from './treeKit'
 import { GroundCoverBuilder, patchDensity } from './groundCover'
 import { oliveGrassPalette } from './grass'
@@ -15,9 +16,9 @@ import { bankPlanting, plantCoast, type VegetationPlacement } from './vegetation
 export const shoreSeed = 481307
 type Bank = typeof geographyCoasts[number]
 type Triangle = readonly [number, number, number]
-const rockTints = [coastalPalette.laterite, 0xa4674f, 0x8c5949, 0xb47b56]
+const rockTints = [coastalPalette.laterite, 0xc2dede, 0xa5c6c9, 0xd7eee1]
 const canopyTints = [...oliveGrassPalette]
-const autumnCanopy = [autumnFoliage.crimson, autumnFoliage.mustard, autumnFoliage.coral, autumnFoliage.orange]
+const palmCanopy = [coastalFoliage.jade, coastalFoliage.chartreuse, coastalFoliage.lime, coastalFoliage.fern]
 const bark = 0x765038
 
 function distanceToBank(x: number, z: number, outline: Bank['outline']) {
@@ -60,8 +61,8 @@ function defineBank(bank: Bank, bounds: Boundaries) {
     pending.push([a,m,c],[m,b,c])
   }
   const positions:number[]=[], colors:number[]=[]
-  const drySand=new Color(0xff8c42), wetSand=new Color(0xd1733b)
-  const raised=new Color(0x6c7c35), cliff=new Color(coastalPalette.laterite), tint=new Color()
+  const drySand=new Color(0xfff4bd), wetSand=new Color(0xf5d5a9)
+  const raised=new Color(0x429b58), cliff=new Color(coastalPalette.laterite), tint=new Color()
   const narrow=Math.min(bank.rx,bank.rz)
   for(const {x,y:z} of plan){
     const d=distanceToBank(x,z,ring)
@@ -79,7 +80,8 @@ function defineBank(bank: Bank, bounds: Boundaries) {
     }
     positions.push(x,height,z)
     const exposed=Math.min(1,Math.max(0,(height-.39)/.89))
-    tint.copy(wetSand).lerp(drySand,beach).lerp(cliff,exposed*.95).lerp(raised,inland)
+    tint.copy(wetSand).lerp(drySand,beach)
+    if (bank.name !== 'Southwest sandbar') tint.lerp(cliff,exposed*.95).lerp(raised,Math.min(1, inland*1.9))
     const bedding=.040*Math.cos(height*4.6+x*.076+z*.066)*exposed*(1-inland)
     tint.multiplyScalar(.94+.11*relief+bedding)
     colors.push(tint.r,tint.g,tint.b)
@@ -116,7 +118,7 @@ function defineBank(bank: Bank, bounds: Boundaries) {
     faces.push([a, sa, sb], [a, sb, b])
   }
   const mesh=new Mesh(new BufferGeometry(), new MeshStandardMaterial({
-    vertexColors:true, flatShading:true, roughness:.92, side:DoubleSide,
+    vertexColors:true, flatShading:false, roughness:.92, side:DoubleSide,
   }))
   mesh.geometry.setAttribute('position',new Float32BufferAttribute(positions,3))
   mesh.geometry.setAttribute('color',new Float32BufferAttribute(colors,3))
@@ -222,6 +224,11 @@ export function shapeCoastalBanks(bounds:Boundaries, low = false) {
     const mesh=defineBank(bank,bounds)
     terrain.add(mesh)
     mesh.updateMatrixWorld()
+    if (bank.name === 'Waterfall headland') {
+      terrain.add(dressIsland(mesh, [[32,10,5.4,2,2],[34,6,4.7,4,1.3],[37,5,6,3.7,2.2],
+        [40,8,4,3.1,1.2],[56,9,6.1,.1,1.7],[59,12,4.6,.3,2]],
+        [[32,9,1.4],[33,10,1],[34,5,1.2],[36,4,1.3],[38,5,1.1],[39,6,1.3],[33,6,1.25]]))
+    }
     const composition = bankPlanting[bank.name]
     if (composition) vegetation.push(plantCoast(mesh, bank, composition, bounds))
     const random=randomSequence(shoreSeed+index*1973)
@@ -236,6 +243,7 @@ export function shapeCoastalBanks(bounds:Boundaries, low = false) {
       testPoint.copy(hit.face.normal)
       return { y:hit.point.y, slope:Math.abs(testPoint.y) }
     }
+    if (bank.name === 'Southwest sandbar') terrain.add(beachClub(sample))
     if(bank.name===explorationSites.fishing.name){
       const landing=new Geometry()
       const east=explorationSites.fishing.pier[2]
@@ -269,15 +277,18 @@ export function shapeCoastalBanks(bounds:Boundaries, low = false) {
           if(!hit)continue
           const d=distanceToBank(x,z,bank.outline), seed=random()
           // The approved exhibit and building footprints border these extensions.
-          if(offsite&&((bank.name.includes('Gallery')&&z>-110&&x>-27)
-            ||(bank.name.includes('Authority')&&x<115&&z>-118&&z<-96)
-            ||(bank.name.includes('Observatory')&&x<92)))continue
+          if (offsite && ((bank.name.includes('Gallery') && z > -110 && x > -27)
+            || (bank.name.includes('Authority') && x < 115 && z > -118 && z < -96)
+            || (bank.name.includes('Observatory') && x < 92))) {
+            if (d > 2.8 && seed < .4 && hit.y > .56) palm(rocks,[x,hit.y,z],3 + random() * 2.3,seed * 14,1.3)
+            continue
+          }
           if(bank.name===explorationSites.fishing.name && x<108 && Math.abs(z-5.5)<3.6)continue
           if(/waterfall/i.test(bank.name)&&Math.abs(x-44)<4&&z>11)continue
           if(/shipwreck/i.test(bank.name)&&x>-81&&z>34&&z<47)continue
-          if(d>1.25&&seed<.20&&hit.y>.08){
+          if(!sandbar&&d>1.25&&seed<.20&&hit.y>.08){
             const r=Math.min(d*.45,.55+random()*.85)
-            addRockCluster(rocks,x,hit.y-.10,z,r,random,hit.y<.28?[0x79665a,0x6b564c,0x856f5f]:coastalRockPalette,low)
+            addRockCluster(rocks,x,hit.y-.10,z,r,random,hit.y<.28?[0x81afbd,0x91bbc1,0xb2d6d7]:coastalRockPalette,low)
           }
           if (composition && (bank.name !== explorationSites.fishing.name || x < 115)) continue
           const phase=random()*Math.PI*2
@@ -288,7 +299,7 @@ export function shapeCoastalBanks(bounds:Boundaries, low = false) {
           const groveBias=.5+.5*Math.sin(x*.23+Math.cos(z*.34)*1.8)
           if(!sandbar && seed<.36+groveBias*.51){
             const palette=paletteCounter++
-            const farHue=autumnCanopy[palette%autumnCanopy.length]
+            const farHue=palmCanopy[palette%palmCanopy.length]
             if(!mangrove&&seed>.51&&d>3.2){
               const h=3.1+random()*2.8
               const type=treeTypes[palette%treeTypes.length]

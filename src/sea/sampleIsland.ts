@@ -158,7 +158,7 @@ function mergeSmoothParts(parts: BufferGeometry[]) {
 
 const cleanRock = [0xc9dce0, 0xbcd1d7, 0xd8e8eb, 0xb0c6cd] as const
 const mossRock = [0x4fae5a, 0x5cc266, 0x459f50] as const
-const woodPlanks = [0xa86b45, 0x9b603c, 0xb5774f, 0x8f5735] as const
+const woodPlanks = [0xcf9169, 0xc5845d, 0xd5986d, 0xb9805c] as const
 
 function addRockCluster(
   g: Geometry,
@@ -292,8 +292,8 @@ export function createSampleIsland(bounds: Boundaries, low = false) {
   bounds.shore(ring.map(([x, z]) => [x, 0, z]))
 
   const segments = low ? 80 : 128
-  const drySand = new Color(0xf8edb8)
-  const wetSand = new Color(0xe8d49a)
+  const drySand = new Color(0xfff5c8)
+  const wetSand = new Color(0xffdeb3)
   const aquaApron = new Color(0x52e5d4)
   const sandRings = low
     ? [.16, .34, .52, .68, .82, .91, .97, 1.0, 1.04, 1.09, 1.14]

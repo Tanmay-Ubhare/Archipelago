@@ -1,8 +1,8 @@
 import { MathUtils } from 'three'
 import { brass, chrome, graphite, ivory, orange, Parts, type Point, walnut, type Workshop } from './parts'
 
-const saddle = 0xc68a41
-const bolster = 0xad6b36
+const saddle = 0xe4b078
+const bolster = 0xab6240
 const piping = 0xe1ad65
 
 export function createInterior(shop: Workshop) {
@@ -36,6 +36,26 @@ export function createInterior(shop: Workshop) {
     seats.rod([-0.68, 0.389, z], [-0.68, 0.451, z], 0.051, ivory, 'rubber')
   }
   seats.block([-0.726, 0.586, 0.9], [0.088, 0.049, 0.07], 0.01, chrome, 'steel')
+  // A seated skipper at the starboard wheel gives the launch a readable
+  // heading and a human scale in the overhead view.
+  const skin = 0xc78153, hair = 0x352b30, shirt = 0x197c90
+  seats.block([.32,.75,.035],[.39,.48,.29],.085,shirt,'leather')
+  seats.block([.32,.81,.13],[.41,.28,.16],.055,orange,'leather')
+  seats.block([.32,.82,.21],[.38,.048,.014],.004,ivory,'leather')
+  for (const side of [-1,1]) {
+    const x = .32 + side * .2
+    seats.rod([x,.92,.02],[x,.76,-.095],.072,shirt,'leather')
+    seats.rod([x,.76,-.095],[.337 + side * .15,.76,-.245],.052,skin,'leather')
+    seats.oval([.337 + side * .15,.76,-.245],[.069,.067,.058],skin,'leather')
+    seats.rod([.32 + side * .1,.58,.02],[.32 + side * .1,.5,-.28],.09,graphite,'leather')
+  }
+  seats.block([.32,1.15,-.01],[.415,.39,.39],.105,skin,'leather')
+  seats.block([.32,1.30,.018],[.49,.26,.47],.088,hair,'leather')
+  seats.block([.32,1.2,.16],[.46,.27,.17],.068,hair,'leather')
+  for (const side of [-1,1]) {
+    seats.oval([.32 + .095 * side,1.117,-.2],[.02,.035,.012],hair,'rubber')
+    seats.oval([.32 + .21 * side,1.10,.01],[.047,.069,.054],skin,'leather')
+  }
   return seats.build('Interior')
 }
 

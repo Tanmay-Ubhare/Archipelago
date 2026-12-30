@@ -5,7 +5,7 @@ import {
 } from 'three'
 import { coastWind } from './coastWind'
 import { Geometry, randomSequence, type Point } from './geometry'
-import { autumnFoliage, type WindUniform } from './foliage'
+import { coastalFoliage, type WindUniform } from './foliage'
 
 export type TreeType = 'tall' | 'wide' | 'young'
 
@@ -14,10 +14,10 @@ const barkMid = new Color(0x744b32)
 const barkLight = new Color(0x8c5e3f)
 
 const leafHues = [
-  autumnFoliage.crimson,
-  autumnFoliage.coral,
-  autumnFoliage.mustard,
-  autumnFoliage.orange,
+  coastalFoliage.jade,
+  coastalFoliage.lime,
+  coastalFoliage.chartreuse,
+  coastalFoliage.fern,
 ] as const
 
 // Shared per-frame camera/boat positions for fading trees between camera and boat.
@@ -246,7 +246,7 @@ export class TreeGroveBuilder {
   private readonly outward = new Vector3()
   private readonly align = new Quaternion()
   private readonly tint = new Color()
-  private readonly warmHighlight = new Color(autumnFoliage.mustard)
+  private readonly warmHighlight = new Color(coastalFoliage.chartreuse)
 
   constructor(low = typeof navigator !== 'undefined' && navigator.hardwareConcurrency <= 4) {
     this.low = low

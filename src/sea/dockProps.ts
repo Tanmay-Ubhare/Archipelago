@@ -84,8 +84,12 @@ export function createDockProps(scene: Scene, signal: AbortSignal) {
     const label = dockSignTitle[dock.id] ?? ('EXPLORE ' + dock.name.toUpperCase())
     const group = new Group()
     group.name = 'Explore signboard · ' + dock.name
-    const x = dock.id === 'home' ? -4.75 : dock.marker.x
-    const z = dock.id === 'home' ? 1.5 : dock.marker.z
+    // Keep the physical boards clear of the pavilion roof and the signal
+    // mast from above, including when the launch faces out of the berth.
+    const { x, z } = dock.id === 'home' ? { x: -4.75, z: 1.5 }
+      : dock.id === 'projects' ? { x: -7.65, z: -61.55 }
+      : dock.id === 'lighthouse' ? { x: 77.2, z: 42.1 }
+      : dock.marker
     const y = deckHeights[dock.id]
     group.position.set(x, y, z)
     // Home signboard aims toward the opening camera (~0.74, 12.7, 14.1).

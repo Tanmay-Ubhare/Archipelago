@@ -83,18 +83,18 @@ function clip(points: Point[], edge: number, sign: number) {
 
 export function createDeck(shop: Workshop) {
   const deck = new Parts(shop)
-  const boards = [0xb56738, 0xc47e4c, 0xb97143, 0xcd8754, 0xbf7146]
+  const boards = [0xfff8ed, 0xfff6e7, 0xf5eada, 0xfff8ed, 0xfff3e1]
   for (let i = 0; i < edges.length - 1; i++) {
     const inside = i >= dashboard && i < locker
     const edge = inside ? 14 : 13
     const bay = [edges[i][edge], port[i][edge], port[i + 1][edge], edges[i + 1][edge]]
     if (!i) bay.shift()
-    deck.panel(bay, 0x542e20, 'timber')
+    deck.panel(bay, 0xd0c2ae, 'timber')
     for (let j = -6; j <= 6; j++) {
       const left = 0.126 * j - 0.058
       const plank = clip(clip(bay, left, 1), left + 0.116, -1)
       if (plank.length < 3) continue
-      const color = !j && i < dashboard ? 0xffddb0 : boards[(j + 6) % boards.length]
+      const color = !j && i < dashboard ? 0xfff9ef : boards[(j + 6) % boards.length]
       const raised = plank.map(([x, y, z]): Point => [x, y + 0.01, z])
       deck.panel(raised, color, 'timber')
       plank.forEach((p, k) => {

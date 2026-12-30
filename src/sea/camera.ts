@@ -3,14 +3,14 @@ import { angleDelta, propulsion, type Pose } from './simulation.ts'
 
 export function frameHarbour(camera: PerspectiveCamera, width: number, height: number, touch = false) {
   const wide = MathUtils.smoothstep(width / height, 0.46, 1.6)
-  const pitch = MathUtils.degToRad(40 + 4.5 * wide)
+  const pitch = MathUtils.degToRad(52 + 3 * wide)
   const yaw = MathUtils.degToRad(1 + 2 * wide)
-  const distance = 17.6 + 1.4 * wide
+  const distance = 58 - 2 * wide
   const horizontal = distance * Math.cos(pitch)
-  const anchor = touch ? 0.55 + 0.04 * wide : 0.65 + 0.03 * wide
+  const anchor = touch ? 0.55 + 0.035 * wide : 0.58 + 0.025 * wide
   camera.position.set(horizontal * Math.sin(yaw), distance * Math.sin(pitch), horizontal * Math.cos(yaw))
   camera.lookAt(0, 0, 0)
-  camera.fov = 76.5 - 3 * wide
+  camera.fov = 54 - 7 * wide
   // Shift the principal point to leave room ahead without tilting the boat out of view.
   camera.setViewOffset(width, height, 0, (0.5 - anchor) * height, width, height)
   camera.updateMatrixWorld()
@@ -34,7 +34,7 @@ function sampleObstacles(obstacles: Object3D[]) {
   for (const root of obstacles) {
     root.updateWorldMatrix(true, true)
     root.traverse(mesh => {
-      if (!(mesh instanceof Mesh)) return
+      if (!(mesh instanceof Mesh) || mesh.userData.ignoreCamera) return
       const { index, attributes: { position } } = mesh.geometry
       const count = mesh instanceof InstancedMesh ? mesh.count : 1
       for (let i = 0; i < count; i++) {
@@ -172,7 +172,7 @@ export class FollowCamera {
     this.eye.copy(this.focus).addScaledVector(this.direction, arm)
   }
 
-  // The longest zoomed-out arm is under 37 m. Keep a margin for the
+  // Only points below the tallest landmark can obstruct the boom. Keep a margin for the
   // anticipation corridor and refresh only after five metres of travel.
   private selectNearby() {
     if (this.sampleCentre.distanceToSquared(this.focus) < 25) return
@@ -181,7 +181,7 @@ export class FollowCamera {
     for (let i = 0; i < this.samples.length; i += 3) {
       const x = this.samples[i] - this.focus.x
       const z = this.samples[i + 2] - this.focus.z
-      if (x * x + z * z > 48 * 48) continue
+      if (x * x + z * z > 86 * 86) continue
       this.nearby[this.nearbyCount++] = this.samples[i]
       this.nearby[this.nearbyCount++] = this.samples[i + 1]
       this.nearby[this.nearbyCount++] = this.samples[i + 2]
@@ -203,7 +203,11 @@ export class FollowCamera {
       const side = Math.abs(x * cos - z * sin)
       const weight = (1 - MathUtils.smoothstep(side, 1, 3.2)) *
         (1 - MathUtils.smoothstep(r2, 49, 121)) * Math.min(1, along)
-      const required = Math.min(maxPitch, Math.atan2(points[i + 1] + .55, along))
+      const height = points[i + 1]
+      // Tall walls can be clear of the centre ray yet hide half the stern.
+      // Give an overhead view enough room to see past their upper edge.
+      const clearance = 2.45 * MathUtils.smoothstep(height,7,10) * MathUtils.smoothstep(this.pitch,.65,.9)
+      const required = Math.min(maxPitch, Math.atan2(height + .55, Math.max(.1, along - clearance)))
       lift = Math.max(lift, (required - this.pitch) * weight)
     }
     return lift
@@ -212,6 +216,7 @@ export class FollowCamera {
   private anticipate(arm: number) {
     const points = this.nearby, dir = this.direction
     let safe = arm
+    const overhead = MathUtils.smoothstep(this.pitch, .65, .9)
     for (let i = 0; i < this.nearbyCount; i += 3) {
       const x = points[i] - this.focus.x, z = points[i + 2] - this.focus.z, y = points[i + 1]
       const along = x * dir.x + y * dir.y + z * dir.z
@@ -220,7 +225,7 @@ export class FollowCamera {
       // The safety corridor widens with distance to allow time to retract.
       // Low deck edges well below the boom cannot obstruct its sightline.
       if(y<2.5 && gap>2.8)continue
-      const weight = MathUtils.smoothstep(gap, 1, 2.5 + along * .32)
+      const weight = MathUtils.smoothstep(gap, 1, MathUtils.lerp(2.5 + along * .32, 2.7, overhead))
       const stop = Math.max(8, along - 1)
       safe = Math.min(safe, stop + (arm - stop) * weight)
     }
@@ -272,7 +277,7 @@ export class FollowCamera {
     this.pitch += (MathUtils.lerp(this.elevation, this.base.pitch, blend) - this.pitch) * manual
     const boost = reduced ? 0 : MathUtils.clamp(speed - propulsion.cruiseSpeed, 0,
       propulsion.boostSpeed - propulsion.cruiseSpeed) * 0.22
-    const arm = MathUtils.lerp(Math.max(this.framingDistance, this.base.distance * this.zoomScale) + boost, 21, blend)
+    const arm = MathUtils.lerp(Math.max(this.framingDistance, this.base.distance * this.zoomScale) + boost, 30, blend)
     this.selectNearby()
     const lift = this.elevationMargin()
     this.lift += (lift - this.lift) * damping(lift > this.lift ? 15 : 5, seconds)
@@ -304,15 +309,26 @@ export class FollowCamera {
       this.distance += (Math.min(preferred, Math.max(0.8, this.clearance)) - this.distance) *
         damping(preferred < this.distance ? 16 : 5, seconds)
     }
+    // The ray from the launch to a shortened boom has a different slope
+    // from the full arm. Check it too when passing below a canopy.
+    if (this.distance < arm - .01) {
+      this.eye.copy(this.focus).addScaledVector(this.direction, this.distance)
+      const limit = this.probe(pose)
+      if (limit < this.distance) {
+        this.distance = Math.max(.8, limit)
+        this.recovery = .18
+      }
+    }
     // At very close range on portrait screens, centre the entire silhouette
     // (including the motor) and allow a small amount of extra horizontal room.
     const tight = 1 - MathUtils.smoothstep(this.distance, 7.5, this.framingDistance)
     const portrait = tight * (1 - MathUtils.smoothstep(this.camera.aspect, .46, .7))
     // A close quay contact can push the camera under the crane hook. Keep
     // the transom framed even when the sightline forces a very short arm.
-    const zoom = (1 - .16 * portrait) * Math.min(1, this.distance / 7.8)
+    const clearanceDistance = MathUtils.lerp(12.5, 19, 1 - MathUtils.smoothstep(this.camera.aspect, .46, .8))
+    const zoom = (1 - .16 * portrait) * Math.min(1, this.distance / clearanceDistance)
     const offset = -.06 * view.width * portrait * Math.sin(this.yaw + pose.yaw) + panel * .5 * this.dockBlend
-    const offsetY = this.baseOffsetY * MathUtils.smoothstep(this.distance, 4, 8)
+    const offsetY = this.baseOffsetY * MathUtils.smoothstep(this.distance, 6, 14)
     if (this.camera.zoom !== zoom || view.offsetX !== offset || view.offsetY !== offsetY) {
       this.camera.zoom = zoom
       view.offsetX = offset

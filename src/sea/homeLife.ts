@@ -10,6 +10,7 @@ import { coastWind } from './coastWind'
 import { TreeGroveBuilder, type TreeType } from './treeKit'
 import { GroundCoverBuilder, patchDensity } from './groundCover'
 import { oliveGrassPalette } from './grass'
+import { palm } from './tropical'
 import { homeCoast } from './world'
 
 type Height = (x: number, z: number) => number
@@ -27,6 +28,7 @@ function vegetation(ground: Ground, low: boolean) {
   const wind = { value: 0 }
   const random = randomSequence(17026)
 
+  const palms = new Geometry()
   const homeTrees: readonly [number, number, number, TreeType, number][] = [
     [-14.3, 11.1, 6.2, 'tall', 0],
     [-19.8, 3.3, 5.8, 'wide', 1],
@@ -40,7 +42,8 @@ function vegetation(ground: Ground, low: boolean) {
   for (let i = 0; i < homeTrees.length; i++) {
     const [x, z, h, type, hueOffset] = homeTrees[i]
     const y = ground(x, z)
-    if (y > 0) grove.add(x, y - .06, z, h, type, 1700 + i * 73, hueOffset)
+    if (y > 0 && type !== 'wide') palm(palms, [x,y,z], h, i * 2.16, 1.4)
+    else if (y > 0) grove.add(x, y - .06, z, h, type, 1700 + i * 73, hueOffset)
   }
 
   for (const [x, z, scale, palette] of [
@@ -107,6 +110,7 @@ function vegetation(ground: Ground, low: boolean) {
   }
 
   const stems = builtGrove.trunks
+  stems.add(palms.build('Village palms', true))
   const { x: hx, z: hz, outline } = homeCoast
   // Clear of docks, steps, boathouse, cottages and earth paths.
   const clearZone = (px: number, pz: number) => {

@@ -5,20 +5,20 @@ import {
 import { coastWind } from './coastWind'
 import { Geometry, randomSequence, type Point } from './geometry'
 
-export const autumnFoliage = {
-  crimson: 0x7a0c28,
-  coral: 0xf47a78,
-  mustard: 0xd9a525,
-  orange: 0xe8732a,
+export const coastalFoliage = {
+  jade: 0x228452,
+  lime: 0x48c760,
+  chartreuse: 0x82e45a,
+  fern: 0x30a963,
 } as const
 
 // Paired harmonies per tree/bush so each cluster has a clear dominant hue
 // with sunlit highlights, matching the target illustration.
 const clusterPalettes: readonly (readonly [number, number, number])[] = [
-  [autumnFoliage.crimson, autumnFoliage.coral, autumnFoliage.orange],
-  [autumnFoliage.mustard, autumnFoliage.orange, autumnFoliage.coral],
-  [autumnFoliage.coral, autumnFoliage.orange, autumnFoliage.crimson],
-  [autumnFoliage.orange, autumnFoliage.mustard, autumnFoliage.coral],
+  [coastalFoliage.jade, coastalFoliage.lime, coastalFoliage.fern],
+  [coastalFoliage.chartreuse, coastalFoliage.fern, coastalFoliage.lime],
+  [coastalFoliage.lime, coastalFoliage.fern, coastalFoliage.jade],
+  [coastalFoliage.fern, coastalFoliage.chartreuse, coastalFoliage.lime],
 ]
 
 export type WindUniform = { value: number }

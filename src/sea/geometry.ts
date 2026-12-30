@@ -5,7 +5,7 @@ import {
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import type { Boundaries } from './collisions'
-import { getRockKitGeometries } from './rockKit'
+import { getRockKitGeometries, limestoneStart } from './rockKit'
 
 export type Point = [number, number, number]
 type Instance = { matrix: Matrix4; color: number }
@@ -45,7 +45,7 @@ function rockFootprint(shape: BufferGeometry, matrix: Matrix4): Point[] {
 export class Geometry {
   private boxes: Instance[] = []
   private stones: Instance[] = []
-  private rockVariants: Instance[][] = Array.from({ length: 6 }, () => [])
+  private rockVariants: Instance[][] = Array.from({ length: 2 * limestoneStart }, () => [])
   private posts: Instance[] = []
   private bevels: Instance[] = []
   private rings: Instance[] = []
@@ -81,7 +81,7 @@ export class Geometry {
       return
     }
     const pick = variant !== undefined
-      ? ((variant % 6) + 6) % 6
+      ? ((variant % this.rockVariants.length) + this.rockVariants.length) % this.rockVariants.length
       : Math.abs(Math.round(at[0] * 17 + at[2] * 31 + at[1] * 7)) % 6
     this.instance(this.rockVariants[pick], at, radii, color, rotation)
   }
@@ -128,10 +128,12 @@ export class Geometry {
       }
     }
     const kit = getRockKitGeometries()
+    const limestone = this.rockVariants.slice(limestoneStart).some(items => items.length)
+      ? new MeshStandardMaterial({ roughness: .92, vertexColors: true, flatShading: true }) : material
     this.rockVariants.forEach((items, idx) => {
       if (!items.length) return
       const shape = kit[idx]
-      const mesh = new InstancedMesh(shape, material, items.length)
+      const mesh = new InstancedMesh(shape, shape.hasAttribute('color') ? limestone : material, items.length)
       items.forEach(({ matrix, color }, i) => {
         mesh.setMatrixAt(i, matrix)
         mesh.setColorAt(i, new Color(color))

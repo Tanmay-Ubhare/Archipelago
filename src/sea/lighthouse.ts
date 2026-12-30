@@ -8,7 +8,7 @@ import { GroundCoverBuilder } from './groundCover'
 import type { Boundaries } from './collisions'
 
 const clay=0xb7442c, ivory=0xffedcb, wood=0x774229, iron=0x233c41, brass=0xd99b4c, teal=0x196466
-const stone=[0x934e39,0xb56947,0x7d4937,0xa6593b]
+const stone=[0xb7d0d4,0xd9e8dc,0x99bcc9,0xbcd9dd]
 const tile=[0xc7502d,0xb44628,0xdd6837,0xae3925]
 function beacon(g:Geometry) {
   const x=-73,z=41
@@ -73,6 +73,9 @@ function beacon(g:Geometry) {
         void main(){float a=.21*pow(1.-range,2.)*smoothstep(2.,9.,distanceToEye);
         gl_FragColor=vec4(1.,.86,.49,a);}`
     }))
+  // Light passes through the follow camera. Only the solid tower blocks it.
+  beam.userData.ignoreCamera = true
+  beam.raycast = () => {}
   beam.position.set(17,0,0)
   lens.add(beam)
   lens.add(ribs.build('Rotating optic',false,.32))
@@ -136,10 +139,10 @@ export function lighthouse(bounds:Pick<Boundaries, 'outline' | 'shore'>, wind: W
     // Cut the stairwell into the east cliff, keeping the waterline untouched.
     return [px,j>1 && px>-67 && Math.abs(pz-z)<1.7 ? Math.min(elevation,1.36+(-63-px)*.65) : elevation,pz]
   }))
-  const grass=0x718139
+  const grass=0x559959
   for(let i=0;i<shore.length;i++){
     const k=(i+1)%shore.length
-    const palette=[0xd4763e,0xff8c42,0xf2964b,stone[i%4],0xc87649,stone[(i+2)%4],grass]
+    const palette=[0xeed4a1,0xfff2bd,0xfff5c7,stone[i%4],0xe1edda,stone[(i+2)%4],grass]
     for(let j=0;j<7;j++) g.face(palette[j],rows[j][i],rows[j][k],rows[j+1][k],rows[j+1][i])
     g.face(grass,rows[7][i],rows[7][k],[x,4,z])
     const [u,,v]=shore[i]

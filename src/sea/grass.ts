@@ -6,7 +6,7 @@ import { coastWind } from './coastWind'
 import type { Point } from './geometry'
 import type { WindUniform } from './foliage'
 
-export const oliveGrassPalette = [0x556426, 0x65772e, 0x748737, 0x84963f, 0x5e6e2b] as const
+export const oliveGrassPalette = [0x369a53, 0x47ae55, 0x6dc857, 0x85dd67, 0x3c9d59] as const
 
 let sharedTuftGeometry: BufferGeometry | undefined
 function grassTuftGeometry() {

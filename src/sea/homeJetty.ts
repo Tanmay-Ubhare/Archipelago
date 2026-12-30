@@ -9,7 +9,7 @@ const endgrain = 0xaf8057
 const rope = 0xbb9d68
 const iron = 0x424845
 const rust = 0x75543f
-const wood = [0xa17450, 0xa67b52, 0x946544, 0xa57049, coastalPalette.timber, 0xb08058, 0x987050]
+const wood = [0xc3845c, 0xc28863, 0xae714e, 0xbd7a51, coastalPalette.timber, 0xcd906c, 0xb3805b]
 const masonry = [0x9e5b43, 0x96553f, 0xad664c, 0xa15f4a, 0xb47356]
 const deck = .96
 export { deck as jettyDeck }

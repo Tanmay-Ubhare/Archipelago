@@ -3,12 +3,52 @@ import { Color, DataUtils, Group, MathUtils, Matrix4, Mesh, ShaderMaterial, Unif
 import { bakeShore, type Coast, region, rippleMap, seabed, surfaceGrid } from './oceanFields'
 import { bedFragment, bedVertex, surfaceFragment, surfaceVertex } from './oceanShaders'
 import { components, offsets, waveHeight } from './waves'
-import { sunDirection, sunTint } from './lighting'
+import { sunDirection } from './lighting'
+import { Geometry, randomSequence, type Point } from './geometry'
+import { limestoneStart } from './rockKit'
 import { bakeWaterContacts } from './waterContacts'
 
 export { radius, type Coast } from './oceanFields'
 
-const oceanPalette = [0x60f3e1,0x3fe3d0,0x1fb5c4,0x1598ae,0xffffff].map(hex=>new Color(hex))
+const oceanPalette = [0x6dffe0,0x08f7e0,0x08bdc4,0x067f93,0xffffff].map(hex=>new Color(hex))
+
+// Scattered broken ledges on the sea floor. Keep their top faces below
+// the deepest wave trough, with no collision above the navigable water.
+function reefShelves(coasts: Coast[], distance: (x: number, z: number) => number) {
+  const g = new Geometry()
+  const random = randomSequence(81372)
+  for (const land of coasts) {
+    const count = Math.round((land.rx + land.rz) * .18)
+    for (let i = 0; i < count; i++) {
+      const a = 2.4 * i + land.x
+      const reach = 2.7 + random() * 4.6
+      const x = land.x + (land.rx + reach) * Math.cos(a)
+      const z = land.z + (land.rz + reach) * Math.sin(a)
+      if (distance(x,z) < 2 || distance(x,z) > 11) continue
+      const yaw = random() * Math.PI
+      for (let j = 0; j < 6; j++) {
+        const u = x + (random() - .5) * 5, v = z + (random() - .5) * 4
+        const r = j ? .3 + random() * 1.16 : 1.9
+        const y = -.74 - random() * .28
+        g.rock([u,y,v],[r,.25,r*.75],j % 2 ? 0x19b6b3 : 0x109899,
+          [0,yaw + .25 * random(),0],limestoneStart + (j % 4))
+      }
+      if (distance(x,z) < 4) continue
+      for (let j = 0; j < 4; j++) {
+        const u = x + random() * 3, v = z + random() * 2
+        const base: Point = [u,-1.53,v]
+        for (let k = 0; k < 7; k++) {
+          const a = k * 2.4, size = .34 + random() * .6
+          const dx = Math.sin(a) * size, dz = Math.cos(a) * size
+          const h = -1.2 + random() * .58
+          g.face(0x05535b,base,[u + dx*.6 - dz*.19,h-.14,v + dz*.6 + dx*.19],
+            [u + dx,h,v + dz],[u + dx*.6 + dz*.19,h-.14,v + dz*.6 - dx*.19])
+        }
+      }
+    }
+  }
+  return g.build('Submerged limestone and kelp',false)
+}
 
 export function createWater(coasts: Coast[], low = typeof navigator !== 'undefined' && navigator.hardwareConcurrency <= 4,
     staticContacts:readonly Object3D[] = []) {
@@ -45,7 +85,6 @@ export function createWater(coasts: Coast[], low = typeof navigator !== 'undefin
       ...UniformsUtils.merge([UniformsLib.lights, UniformsLib.fog]), ...shared,
       shore: { value: mask }, contacts: { value: contacts }, hull, worldToBoat,
       oceanPalette: { value: oceanPalette },
-      sunTint: { value: sunTint },
       components: { value: components }, offsets: { value: offsets }, waveScale,
       region: { value: shoreRegion },
     },
@@ -66,7 +105,7 @@ export function createWater(coasts: Coast[], low = typeof navigator !== 'undefin
   }))
   sand.name = 'Submerged sand'
   const mesh = new Group()
-  mesh.add(sand, water)
+  mesh.add(sand, reefShelves(coasts, shoreDistance), water)
   return {
     mesh, sample, shoreline: { texture: mask, region: shoreRegion, distance: shoreDistance },
     heightAt(x: number, z: number) {

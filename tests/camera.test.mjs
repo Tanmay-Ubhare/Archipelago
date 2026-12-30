@@ -165,13 +165,13 @@ test('actual pier, cliff, palms and crane leave the launch visible during orbit 
   }
 })
 
-test('reframing preserves the launch, jetty edge and route on the same camera', () => {
+test('overhead framing shows the launch and jetty, then the crane on approach', () => {
   const camera = new PerspectiveCamera(74, 1, 0.35, 500)
   for (const [width, height] of [[1440, 900], [390, 844], [844, 390], [1024, 768], [320, 568]]) {
     frameHarbour(camera, width, height)
     const size = `${width} × ${height}`
     const pitch = Math.asin(camera.position.y / camera.position.length()) * 180 / Math.PI
-    assert.ok(pitch >= 39.99 && pitch <= 45, size)
+    assert.ok(pitch >= 51.99 && pitch <= 55.01, size)
 
     function visible(x, y, z) {
       const p = new Vector3(x, y, z).project(camera)
@@ -186,18 +186,22 @@ test('reframing preserves the launch, jetty edge and route on the same camera', 
 
     const origin = visible(0, 0, 0)
     assert.ok(Math.abs(origin.left / width - 0.5) < 0.001, size)
-    assert.ok(Math.abs(origin.top / height - (width > height ? 0.68 : 0.65)) < 0.01, size)
+    assert.ok(Math.abs(origin.top / height - (width > height ? .605 : .58)) < .01, size)
     const hull = (visible(0, 0.83, 3.3).top - visible(0, 1.1, -3.3).top) / height
-    assert.ok(hull >= 0.14 && hull <= 0.21, size)
+    assert.ok(hull >= .09 && hull <= .12, size)
     visible(channel.jetty.edge, 1, 0)
     visible(channel.jetty.edge, 1, -channel.jetty.length / 2)
+    let previous = 0
+    for (const depth of channel.gates) {
+      visible(-channel.halfWidth, 1.85, depth)
+      visible(channel.halfWidth, 1.85, depth)
+      camera.position.z += depth - previous
+      previous = depth
+      camera.updateMatrixWorld()
+    }
     const { x, z } = channel.crane
     visible(x, 1, z)
     visible(x - 5.2, 11, z)
     visible(x + 12.6, 11, z)
-    for (const depth of channel.gates) {
-      visible(-channel.halfWidth, 1.85, depth)
-      visible(channel.halfWidth, 1.85, depth)
-    }
   }
 })

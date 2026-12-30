@@ -7,13 +7,13 @@ import { coastalPalette } from './coastalPalette'
 const segments = homeCoast.outline.length
 const angles = Array.from({ length: segments }, (_, i) => i * Math.PI * 2 / segments)
 
-const wet = [0xc9703c, 0xd47842, 0xdc8048]
-const sand = [0xff8c42, 0xf7994e, 0xff9e54, 0xee8d45]
-const laterite = [0x8d5140, coastalPalette.laterite, 0x99503a, 0xac6147, 0x844938]
-const ledge = [0xb47454, 0xad6d50, 0xb87959]
-const grass = [0x6b7b34, 0x74853a, 0x62722f, 0x7d8f3f]
-const path = [0xd6ac76, 0xdab27e, 0xd1a570]
-const wetRock = [0x575453, 0x64554c, 0x6c5149, 0x504c46]
+const wet = [0xefd0a3, 0xf7daad, 0xffe6b0]
+const sand = [coastalPalette.sand, 0xffefb3, 0xfff4c4]
+const cliffFace = [0xb2ced5, coastalPalette.laterite, 0xb7d4d3]
+const ledge = [0xd6e9de, 0xd6efe2, 0xcbe7e0]
+const grass = [0x48a460, 0x4eac62, 0x479f55, 0x48a15c]
+const path = [0xffefbe, 0xffeabb, 0xffedb8]
+const wetRock = [0x5ea6ad, 0x69b5b7, 0x7ac1be, 0x6ab4b7]
 
 export function addHomeShore(terrain: Geometry, bounds: Boundaries) {
   const random = randomSequence(1616)
@@ -60,7 +60,7 @@ export function addHomeShore(terrain: Geometry, bounds: Boundaries) {
     return ring
   })
 
-  const bands = [wet, wet, sand, laterite, ledge, wet, laterite, ledge, laterite,
+  const bands = [wet, wet, sand, sand, sand, sand, cliffFace, ledge, cliffFace,
     ledge, grass, grass, grass, grass, grass]
   bounds.shore(rings.map(ring => ring[1]))
   for (let i = 0; i < rings.length; i++) {
@@ -78,9 +78,9 @@ export function addHomeShore(terrain: Geometry, bounds: Boundaries) {
       } else if (k === 9 && Math.cos(i * .59) + Math.cos(i * .22) > 1.4) {
         tint = grass[0]
       }
-      terrain.face(tint, a[k], b[k], b[k + 1], a[k + 1])
+      terrain.face(tint, a[k], a[k + 1], b[k + 1], b[k])
     })
-    terrain.face(grass[1], a[15], b[15], [x, 2.41, z])
+    terrain.face(grass[1], b[15], a[15], [x, 2.41, z])
   }
 
   // Clustered large/medium/small chamfered boulders along the rocky shoulders,

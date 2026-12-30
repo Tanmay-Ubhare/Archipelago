@@ -1,5 +1,5 @@
 import {
-  DirectionalLight, Group, InstancedMesh, Mesh, NeutralToneMapping, PCFShadowMap, SRGBColorSpace,
+  DirectionalLight, Group, InstancedMesh, Mesh, NoToneMapping, PCFShadowMap, SRGBColorSpace,
   type Camera, PerspectiveCamera, Scene, WebGLRenderer,
 } from 'three'
 import { FollowCamera } from './camera'
@@ -16,7 +16,7 @@ import { bindChart } from './chartView'
 import { Docking } from './docking'
 import { bindDockUI } from './dockUI'
 import { lightHarbour } from './lighting'
-import { createDriftingLeaves, createTiltShift } from './atmosphere'
+import { createSunlightPass } from './atmosphere'
 import { createShowcase } from './showcase'
 import { createContact } from './contact'
 import { createConsole } from './skillsConsole'
@@ -67,23 +67,21 @@ export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () =
       }
     })
     renderer?.dispose()
-    tiltShift.dispose()
+    sunlight.dispose()
     if (!context.isContextLost()) context.getExtension('WEBGL_lose_context')?.loseContext()
   }, { once: true })
 
   renderer = new WebGLRenderer({ canvas, context })
   renderer.outputColorSpace = SRGBColorSpace
-  renderer.toneMapping = NeutralToneMapping
+  renderer.toneMapping = NoToneMapping
   renderer.toneMappingExposure = 1
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = PCFShadowMap
   const inspect = new URLSearchParams(location.search).get('inspect')
   const lowParam = new URLSearchParams(location.search).get('low')
   const low = navigator.hardwareConcurrency <= 4 || lowParam === '1'
-  const tiltShift = createTiltShift(renderer, low)
+  const sunlight = createSunlightPass(renderer, low)
   const lighting = lightHarbour(scene, low)
-  const leaves = createDriftingLeaves(low)
-  scene.add(leaves.mesh)
   const launch = createLaunch()
   scene.add(launch.root)
   const harbour = addHarbour(scene, low)
@@ -194,7 +192,7 @@ export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () =
     const pixelRatio = Math.min(devicePixelRatio, low ? 1.25 : 1.75)
     renderer!.setPixelRatio(pixelRatio)
     renderer!.setSize(width, height, false)
-    tiltShift.resize(width, height, pixelRatio)
+    sunlight.resize(width, height, pixelRatio)
   }
 
   let frameSamples = 0
@@ -318,14 +316,13 @@ export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () =
       chart.update(pose, follow.heading)
       signals(pose,time,dt,reducedMotion.matches,docking.mode==='exploring')
       debugFrame?.(pose)
-      leaves.update(pose.x, pose.z, time, dt, reducedMotion.matches)
       lighting.update(view.position, pose.x, pose.z, drive.speed, now, relocated || firstFrame)
       relocated = false
       updateTreeFadeFocus(view.position, pose.x, pose.z)
       if (surveyView) {
         renderer!.render(scene, surveyView)
       } else {
-        const stats = tiltShift.render(scene, view)
+        const stats = sunlight.render(scene, view)
         ;(globalThis as Record<string, unknown>).__harbourMetrics = {
           calls: stats.calls,
           triangles: stats.triangles,

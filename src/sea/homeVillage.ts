@@ -434,7 +434,7 @@ export function addHomeVillage(shore: Group) {
   roofDetail.name = 'Boathouse roof distance detail'
   roofDetail.position.set(x,2.475,z)
   roofDetail.addLevel(shadeHomeDetail(homeModule('barrelTile',tiles)),0)
-  roofDetail.addLevel(new Group(),42,.14)
+  roofDetail.addLevel(new Group(),92,.14)
   // Narrow earth paths climb past the shelter and fork uphill toward the cottages.
   for (const path of [
     [[-13.3,0],[-17.8,1.12],[-20.06,2.1],[-22.3,4.9],[-25.23,4],[-28.3,2.4]],

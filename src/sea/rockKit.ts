@@ -2,12 +2,12 @@ import { BufferAttribute, BufferGeometry, IcosahedronGeometry, Vector3 } from 't
 import { randomSequence, type Point } from './geometry'
 
 export const coastalRockPalette = [
-  0x8f503c,
-  0xa46348,
-  0x7b4738,
-  0xb27351,
-  0x6b433a,
-  0x995b42,
+  0xc9e0e0,
+  0xd0e8df,
+  0xbad6dc,
+  0xd8ebe4,
+  0xb6d2d8,
+  0xc7dcdd,
 ] as const
 
 type Plane = { nx: number; ny: number; nz: number; dist: number }
@@ -168,15 +168,52 @@ function buildRockVariant(variant: number): BufferGeometry {
   return geometry
 }
 
+// Irregular limestone blocks with a narrow broken bevel and a cool face.
+// The same convex mesh supplies the water contact slice and the hull footprint.
+function limestone(variant: number) {
+  const random = randomSequence(305 + variant * 77)
+  const [w,h,d] = shapeSpecs[variant].scale
+  const rim = [[-.72,-1],[.79,-.94],[1,-.68],[.92,.82],[.55,1],[-.87,.86],[-1,.52],[-.96,-.75]]
+  const points = rim.map(([u,v]) => [u * (.84 + .1 * random()) * w, v * (.8 + .14 * random()) * d])
+  const positions: number[] = [], colors: number[] = []
+  const point = (i: number, r: number, y: number): Point => {
+    const [x,z] = points[i % points.length]
+    return [x * r + y * .09, y * h + x * .085 - z * .04, z * r]
+  }
+  const face = (a: Point, b: Point, c: Point, shade: number) => {
+    positions.push(...a,...b,...c)
+    for (let i = 0; i < 3; i++) colors.push(shade, .24 + .84 * shade, .42 + .65 * shade)
+  }
+  for (let i = 0; i < points.length; i++) {
+    const a = point(i,1,-.91), b = point(i+1,1,-.91)
+    const c = point(i,.96,.68), e = point(i+1,.96,.68)
+    const u = point(i,.87,.79), v = point(i+1,.87,.79)
+    face(a,c,b,.45)
+    face(c,e,b,.45)
+    face(c,u,e,.79)
+    face(u,v,e,.79)
+    face(u,[.07,.79*h,0],v,1.04)
+    face(a,b,[-.08,-.91*h,0],.38)
+  }
+  const geometry = new BufferGeometry()
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3))
+  geometry.setAttribute('color', new BufferAttribute(new Float32Array(colors), 3))
+  geometry.computeVertexNormals()
+  return geometry
+}
+
 let cachedVariants: BufferGeometry[] | undefined
 export function getRockKitGeometries(): readonly BufferGeometry[] {
-  cachedVariants ??= shapeSpecs.map((_, i) => buildRockVariant(i))
+  cachedVariants ??= [...shapeSpecs.map((_, i) => buildRockVariant(i)), ...shapeSpecs.map((_, i) => limestone(i))]
   return cachedVariants
 }
 
 export type RockSink = {
   rock(at: Point, radii: Point, color: number, rotation?: Point, variant?: number): void
 }
+
+// Variants 0–5 are rounded stones and 6–11 are cut limestone.
+export const limestoneStart = shapeSpecs.length
 
 // Cluster 1 large anchor boulder, 1-2 medium stones and 1-3 small cobbles,
 // partly buried and randomly rotated so shorelines never look repetitive.
@@ -198,7 +235,7 @@ export function addRockCluster(
     [size * (.9 + .25 * random()), size * (.68 + .25 * random()), size * (.88 + .25 * random())],
     palette[Math.floor(random() * palette.length)],
     [(random() - .5) * .42, yaw, (random() - .5) * .42],
-    baseVariant,
+    limestoneStart + baseVariant,
   )
 
   const medCount = low ? 1 : 1 + Math.floor(random() * 2)
@@ -211,7 +248,7 @@ export function addRockCluster(
       [ms * (.9 + .28 * random()), ms * (.62 + .28 * random()), ms * (.9 + .28 * random())],
       palette[Math.floor(random() * palette.length)],
       [(random() - .5) * .55, random() * Math.PI * 2, (random() - .5) * .55],
-      (baseVariant + 1 + m * 2) % shapeSpecs.length,
+      limestoneStart + (baseVariant + 1 + m * 2) % shapeSpecs.length,
     )
   }
 
@@ -225,7 +262,7 @@ export function addRockCluster(
       [ss * (.95 + .3 * random()), ss * (.58 + .28 * random()), ss * (.95 + .3 * random())],
       palette[Math.floor(random() * palette.length)],
       [(random() - .5) * .7, random() * Math.PI * 2, (random() - .5) * .7],
-      (baseVariant + 3 + s) % shapeSpecs.length,
+      limestoneStart + (baseVariant + 3 + s) % shapeSpecs.length,
     )
   }
 }

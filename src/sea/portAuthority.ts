@@ -9,7 +9,7 @@ import type { Boundaries } from './collisions'
 
 const cream=0xffe4bd, trim=0xffefd3, teal=0x23555a, bronze=0xbe8b48, timber=0x785032
 const iron=0x22393e, tile=0xb7472b
-const rocks=[0x914c36,0xaa603f,0x824c37,0xbb714b]
+const rocks=[0xc3d8db,0xbddce2,0x95beca,0xc4dede]
 
 function roof(g:Geometry,x:number,y:number,z:number,width:number,depth:number,rise:number) {
   for(const side of [-1,1]) {
@@ -62,10 +62,10 @@ export function portAuthority(bounds: Pick<Boundaries, 'outline' | 'shore'>, win
   ]))
   for(let i=0;i<shore.length;i++){
     const next=(i+1)%shore.length
-    const colours=[0xd4763e,0xff8c42,0xf09349,rocks[i%4],rocks[(i+1)%4],0x6c7d36]
+    const colours=[0xf0d8ab,0xffefb4,0xfff4c8,0xb9d5d7,0xcfe5db,0x48a45a]
     for(let j=0;j<profiles.length-1;j++)
       g.face(colours[j],rings[j][i],rings[j][next],rings[j+1][next],rings[j+1][i])
-    g.face(0x72833a,rings[6][i],rings[6][next],[x,height,z])
+    g.face(0x48a45a,rings[6][i],rings[6][next],[x,height,z])
     const [u,,v]=shore[i]
     if(i%4===0 && (u>87||Math.abs(v-z)>5.4)){
       const r=.42+random()*.68

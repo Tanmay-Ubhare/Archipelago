@@ -1,16 +1,13 @@
 import {
   BufferGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial,
-  ShapeUtils, Vector2, Vector3,
+  MathUtils, Vector2,
 } from 'three'
 import type { Boundaries } from './collisions'
 import type { Coast } from './oceanFields'
-import type { WindUniform } from './foliage'
 import { Geometry, randomSequence, type Point } from './geometry'
 import { GroundCoverBuilder, patchDensity } from './groundCover'
-import { addRockCluster, coastalRockPalette } from './rockKit'
+import { addRockCluster, coastalRockPalette, limestoneStart } from './rockKit'
 import { radius, originalCoasts } from './world'
-
-type Triangle = readonly [number, number, number]
 
 function distanceToRing(x: number, z: number, ring: readonly (readonly [number, number])[]) {
   let best = Infinity
@@ -55,15 +52,15 @@ export function buildLookout(g: Geometry, x: number, y: number, z: number, yaw: 
 }
 
 export function buildSeaStack(g: Geometry, x: number, y: number, z: number, random: () => number) {
-  const palette = [0x8b4f3b, 0x9d5e45, 0x774335, 0xad6e4d]
-  g.rock([x, y + .65, z], [1.45, 1.55, 1.35], palette[0], [.12, .5, .08], 1)
-  g.rock([x + .12, y + 2.05, z - .08], [1.02, 1.45, .95], palette[1], [-.08, 1.7, .14], 5)
-  g.rock([x - .08, y + 3.28, z + .06], [.66, 1.05, .62], palette[3], [.16, 2.8, -.1], 1)
-  g.rock([x - 1.25, y + .45, z + .65], [.92, 1.12, .88], palette[2], [.18, .9, -.22], 2)
-  g.rock([x - 1.15, y + 1.42, z + .55], [.58, .85, .56], palette[0], [.1, 2.1, -.15], 0)
+  const palette = coastalRockPalette
+  g.rock([x, y + .65, z], [1.45, 1.55, 1.35], palette[0], [.12, .5, .08], limestoneStart + 1)
+  g.rock([x + .12, y + 2.05, z - .08], [1.02, 1.45, .95], palette[1], [-.08, 1.7, .14], limestoneStart + 5)
+  g.rock([x - .08, y + 3.28, z + .06], [.66, 1.05, .62], palette[3], [.16, 2.8, -.1], limestoneStart + 1)
+  g.rock([x - 1.25, y + .45, z + .65], [.92, 1.12, .88], palette[2], [.18, .9, -.22], limestoneStart + 2)
+  g.rock([x - 1.15, y + 1.42, z + .55], [.58, .85, .56], palette[0], [.1, 2.1, -.15], limestoneStart)
   for (let i = 0; i < 3; i++) {
     const a = i * 2.1 + random() * .5
-    g.rock([x + Math.cos(a) * 1.4, y - .05, z + Math.sin(a) * 1.4], [.55, .45, .52], palette[i % 4], [.2, a, .1], i)
+    g.rock([x + Math.cos(a) * 1.4, y - .05, z + Math.sin(a) * 1.4], [.55, .45, .52], palette[i % 4], [.2, a, .1], limestoneStart + i)
   }
 }
 
@@ -85,149 +82,103 @@ export function buildSculptedIsland(
   })
   bounds.shore(ring.map(([x, z]) => [x, 0, z]))
 
-  const plan = ring.map(([x, z]) => new Vector2(x, z))
-  const boundaryCount = plan.length
-  const pending = ShapeUtils.triangulateShape(plan, []).map(([a, b, c]): Triangle => [a, b, c])
-  const faces: Triangle[] = []
-  const midpoints = new Map<number, number>()
-  const edgeLimit = (low ? maxEdge * 1.35 : maxEdge) ** 2
-
-  while (pending.length) {
-    let [a, b, c] = pending.pop()!
-    const ab = plan[a].distanceToSquared(plan[b])
-    const bc = plan[b].distanceToSquared(plan[c])
-    const ca = plan[c].distanceToSquared(plan[a])
-    if (Math.max(ab, bc, ca) <= edgeLimit) {
-      faces.push([a, c, b])
-      continue
-    }
-    if (bc > ab && bc >= ca) [a, b, c] = [b, c, a]
-    else if (ca > ab) [a, b, c] = [c, a, b]
-    const key = Math.min(a, b) * 65536 + Math.max(a, b)
-    let m = midpoints.get(key)
-    if (m === undefined) {
-      m = plan.length
-      midpoints.set(key, m)
-      plan.push(plan[a].clone().lerp(plan[b], .5))
-    }
-    pending.push([a, m, c], [m, b, c])
-  }
-
-  // Outward underwater sand skirt sloping smoothly below wave troughs.
-  const skirtStart = plan.length
   const cx = land.x, cz = land.z
-  for (let i = 0; i < boundaryCount; i++) {
-    const p = plan[i]
-    const dir = new Vector2(p.x - cx, p.y - cz).normalize()
-    plan.push(new Vector2(p.x + dir.x * 1.65, p.y + dir.y * 1.65))
+  const margin = (angle: number) => {
+    const cove = Math.exp((Math.cos(angle - profile.coveAngle) - 1) / .28)
+    return 1.85 + 1.65 * cove + .44 * Math.sin(angle * 3 + seed) + .28 * Math.cos(angle * 5)
   }
-  for (let i = 0; i < boundaryCount; i++) {
-    const next = (i + 1) % boundaryCount
-    faces.push([i, next, skirtStart + next], [i, skirtStart + next, skirtStart + i])
-  }
-
   const sampleAt = (x: number, z: number) => {
     const d = distanceToRing(x, z, ring)
     const angle = Math.atan2(z - cz, x - cx)
     const cove = Math.exp(-((1 - Math.cos(angle - profile.coveAngle)) / .20))
-    const beachWidth = 1.05 + .95 * cove
-    const beachRise = .42 * Math.min(1, d / beachWidth)
-    const inland = Math.max(0, d - beachWidth * .72)
+    const beachWidth = margin(angle)
+    const beach = MathUtils.smoothstep(Math.sqrt(d / beachWidth), 0, .84)
+    const inland = Math.max(0, d - beachWidth)
     const hx = x - profile.hillX, hz = z - profile.hillZ
     const hill = profile.peak * Math.exp(-(hx * hx + hz * hz) / profile.hillSpread)
-    const basePlateau = land.height * .52 * Math.min(1, inland / 3.2)
-    const raw = beachRise + Math.min(1, inland / 1.5) * (hill + basePlateau) * .88
-    const ripple = .18 * Math.sin(x * .34 + z * .27) + .11 * Math.cos(x * .62 - z * .48)
-    const cliffMask = Math.max(0, Math.min(1, .68 - .52 * cove + .22 * Math.sin(angle * 2 + .7)))
-    const step = profile.stepHeight
-    const level = Math.floor(raw / step)
-    const frac = (raw - level * step) / step
-    const stepped = (level + (frac < .54 ? frac * .44 : .24 + (frac - .54) / .46 * .76)) * step
-    let y = raw + (stepped - raw) * cliffMask + Math.min(1, inland / 2) * ripple
+    const rise = MathUtils.smoothstep(inland, 0, 2.8 + profile.stepHeight)
+    const ripple = .14 * Math.sin(x * .34 + z * .27) + .10 * Math.cos(x * .62 - z * .48)
+    let y = .015 + .62 * beach + .21 * MathUtils.smoothstep(d, beachWidth - .14, beachWidth)
+      + rise * (land.height * .42 + hill * .8 + ripple)
     if (profile.pad) y = profile.pad(x, z, y)
     return { y, d, cove }
   }
 
-  const heights = plan.map((p, idx) => {
-    if (idx >= skirtStart) return { y: -.88, d: -1.65, cove: 0 }
-    if (idx < boundaryCount) return { y: .03, d: 0, cove: 0 }
-    return sampleAt(p.x, p.y)
+  // Follow each bay with separate sand and sod loops. Repeating the join
+  // gives the raised turf a crisp cut edge while keeping the sand smooth.
+  const plan: Vector2[] = []
+  const heights: ReturnType<typeof sampleAt>[] = []
+  const positions: number[] = [], colors: number[] = [], indices: number[] = []
+  const rays = ring.map(([x,z]) => {
+    const radius = Math.hypot(x - cx, z - cz)
+    const angle = Math.atan2(z - cz, x - cx)
+    const point = (r: number) => new Vector2(cx + r * Math.cos(angle), cz + r * Math.sin(angle))
+    let lo = 0, hi = radius
+    for (let i = 0; i < 12; i++) {
+      const mid = (lo + hi) / 2
+      const p = point(mid)
+      if (distanceToRing(p.x, p.y, ring) > margin(angle)) lo = mid
+      else hi = mid
+    }
+    return { point, radius, lip: lo }
   })
-
-  const positions: number[] = []
-  const colors: number[] = []
-  const wetSand = new Color(0xc9703c)
-  const drySand = new Color(0xff8c42)
-  const cliffColors = [new Color(0x9a5b45), new Color(0xad684b), new Color(0x884c38)]
-  const oliveColors = [new Color(0x6b7b34), new Color(0x76873a), new Color(0x60702e)]
-  const va = new Vector3(), vb = new Vector3(), vc = new Vector3(), e1 = new Vector3(), e2 = new Vector3(), fn = new Vector3()
-  const tint = new Color()
-
-  for (let f = 0; f < faces.length; f++) {
-    const [ia, ib, ic] = faces[f]
-    const pa = plan[ia], pb = plan[ib], pc = plan[ic]
-    const ha = heights[ia].y, hb = heights[ib].y, hc = heights[ic].y
-    va.set(pa.x, ha, pa.y)
-    vb.set(pb.x, hb, pb.y)
-    vc.set(pc.x, hc, pc.y)
-    e1.subVectors(vb, va)
-    e2.subVectors(vc, va)
-    fn.crossVectors(e1, e2).normalize()
-    if (fn.y < 0) {
-      const tmp = vb.clone()
-      vb.copy(vc)
-      vc.copy(tmp)
-      fn.negate()
-    }
-
-    const avgY = (ha + hb + hc) / 3
-    const avgD = (heights[ia].d + heights[ib].d + heights[ic].d) / 3
-    const slope = Math.abs(fn.y)
-
-    if (avgY < .14) {
-      tint.copy(wetSand).lerp(drySand, Math.max(0, Math.min(1, (avgY + .25) / .4)))
-    } else if (slope < .76 && avgY > .35) {
-      tint.copy(cliffColors[f % cliffColors.length])
-    } else if (avgY < .48 || avgD < 1.15) {
-      tint.copy(drySand)
-    } else {
-      tint.copy(oliveColors[f % oliveColors.length])
-    }
-    tint.multiplyScalar(.95 + .10 * random())
-
-    for (const v of [va, vb, vc]) {
-      positions.push(v.x, v.y, v.z)
+  const n = rays.length
+  function loop(at: (lip: number, radius: number) => number, hex: number, connect = true, submerged = false) {
+    const tint = new Color(hex)
+    const start = plan.length
+    rays.forEach(({ point, radius, lip }, i) => {
+      const p = point(at(lip, radius))
+      const h = submerged ? { y: -.88, d: -1.65, cove: 0 } : sampleAt(p.x, p.y)
+      positions.push(p.x, h.y, p.y)
       colors.push(tint.r, tint.g, tint.b)
-    }
+      plan.push(p)
+      heights.push(h)
+      if (connect) {
+        const a = start + i, b = start + (i + 1) % n
+        indices.push(a - n, b - n, a, b - n, b, a)
+      }
+    })
   }
-
+  const rows = Math.ceil(4 * Math.max(land.rx, land.rz) / maxEdge)
+  for (let j = 0; j <= rows; j++) {
+    loop(lip => lip * j / rows, j === rows ? 0x399b50 : 0x46a756, j > 0)
+  }
+  loop(lip => lip, 0x32834e, false)
+  loop(lip => lip + .17, 0x267349)
+  loop(lip => lip + .17, 0xfff4c6, false)
+  for (const t of [.34,.65,.86,.97,1]) {
+    loop((lip,r) => MathUtils.lerp(lip + .17, r, t), t < .85 ? 0xfff4c6 : t < .95 ? 0xffe9bb : 0xf6d2a7)
+  }
+  const skirtStart = plan.length
+  loop((_,r) => r + 1.65, 0x6fe3d4, true, true)
   const geo = new BufferGeometry()
   geo.setAttribute('position', new Float32BufferAttribute(positions, 3))
   geo.setAttribute('color', new Float32BufferAttribute(colors, 3))
+  geo.setIndex(indices)
   geo.computeVertexNormals()
   const mesh = new Mesh(geo, new MeshStandardMaterial({
-    vertexColors: true, flatShading: true, roughness: .91,
+    vertexColors: true, roughness: .96,
   }))
   mesh.name = `Sculpted island (${land.x}, ${land.z})`
   mesh.castShadow = mesh.receiveShadow = true
 
   // Clustered chamfered boulders along rocky headlands (leaving coves & aprons open).
-  const stride = Math.max(3, Math.round(ring.length / 13))
+  const stride = Math.max(3, Math.round(ring.length / 14))
   for (let i = 0; i < ring.length; i += stride) {
     const [rx, rz] = ring[i]
     const angle = Math.atan2(rz - cz, rx - cx)
     const inCove = Math.exp(-((1 - Math.cos(angle - profile.coveAngle)) / .14))
-    if (inCove > .45) continue
+    if (inCove > .45 || Math.sin(angle * 3 + seed) > .65) continue
     const ix = rx * .92 + cx * .08
     const iz = rz * .92 + cz * .08
     if (profile.clearZone?.(ix, iz)) continue
     const gy = sampleAt(ix, iz).y
-    const size = .48 + random() * Math.min(land.height, 2.5) * .36
+    const size = .55 + random() ** 1.7 * Math.min(land.height, 2.5) * .53
     addRockCluster(rocks, ix, gy, iz, size, random, coastalRockPalette, low)
   }
 
-  // Patchy spiky olive grass along edges, ferns, flowers and low bushes.
-  for (let i = 0; cover && i < plan.length; i++) {
+  // Patchy spiky grass along edges, ferns, flowers and low bushes.
+  for (let i = 0; cover && i < plan.length; i += 7) {
     if (i >= skirtStart) continue
     const p = plan[i]
     if (profile.clearZone?.(p.x, p.y)) continue

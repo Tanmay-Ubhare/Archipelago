@@ -54,7 +54,7 @@ test('trail and spray stay bounded at 30/60/120 Hz, clear on teleport and reset 
     for (let i = 0; i <= 10 * fps; i++) {
       hull.position.z = -boost.speed * i / fps
       wake.update(stern, boost, i / fps, undefined, motor, .7)
-      assert.ok(geometry.drawRange.count <= 24 * (2 * 160 + 16))
+      assert.ok(geometry.drawRange.count <= 24 * (3 * 160 + 16))
       assert.ok(spray.count <= instances.count)
     }
     assert.equal(position, geometry.attributes.position)
