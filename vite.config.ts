@@ -10,11 +10,12 @@ export default defineConfig({
     },
   }],
   server: {
+    watch: { ignored: ['**/evidence/**', '**/models/**', '**/archipelago-kit/**'] },
     fs: {
       // Vite replaces its default deny list when this option is set.
       deny: [
         '.env', '.env.*', '*.{crt,pem}', '**/.git/**',
-        '**/docs/**', '**/tests/**', '*.md',
+        '**/docs/**', '**/tests/**', '**/evidence/**', '**/models/**', '**/archipelago-kit/**', '*.md',
       ],
     },
   },

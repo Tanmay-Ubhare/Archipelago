@@ -72,7 +72,7 @@ export function buildSculptedIsland(
   profile: IslandProfile,
   bounds: Boundaries,
   rocks: Geometry,
-  cover: GroundCoverBuilder,
+  cover: GroundCoverBuilder | undefined,
   low: boolean,
   seed: number,
   maxEdge = 2.4,
@@ -227,7 +227,7 @@ export function buildSculptedIsland(
   }
 
   // Patchy spiky olive grass along edges, ferns, flowers and low bushes.
-  for (let i = 0; i < plan.length; i++) {
+  for (let i = 0; cover && i < plan.length; i++) {
     if (i >= skirtStart) continue
     const p = plan[i]
     if (profile.clearZone?.(p.x, p.y)) continue
@@ -251,7 +251,7 @@ export function buildSculptedIsland(
   const group = new Group()
   group.name = mesh.name + ' group'
   group.add(mesh)
-  return { group, mesh, sampleAt }
+  return { group, mesh, sampleAt, ring }
 }
 
 export function islandProfileFor(land: Coast): IslandProfile {

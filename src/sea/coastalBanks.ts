@@ -10,6 +10,7 @@ import { autumnFoliage } from './foliage'
 import { TreeGroveBuilder, type TreeType } from './treeKit'
 import { GroundCoverBuilder, patchDensity } from './groundCover'
 import { oliveGrassPalette } from './grass'
+import { bankPlanting, plantCoast, type VegetationPlacement } from './vegetationLayout'
 
 export const shoreSeed = 481307
 type Bank = typeof geographyCoasts[number]
@@ -214,12 +215,15 @@ export function shapeCoastalBanks(bounds:Boundaries, low = false) {
   planting.name='Seeded coastal plants'
   const time={value:0}
   const sectors:Sector[]=[]
+  const vegetation: VegetationPlacement[][] = []
   const ray=new Raycaster(new Vector3(),new Vector3(0,-1,0))
   const testPoint=new Vector3()
   for(const [index,bank] of geographyCoasts.entries()){
     const mesh=defineBank(bank,bounds)
     terrain.add(mesh)
     mesh.updateMatrixWorld()
+    const composition = bankPlanting[bank.name]
+    if (composition) vegetation.push(plantCoast(mesh, bank, composition, bounds))
     const random=randomSequence(shoreSeed+index*1973)
     const offsite=/peninsula|Observatory|Gallery/.test(bank.name)
     const mangrove=/mangrove/i.test(bank.name)
@@ -275,6 +279,7 @@ export function shapeCoastalBanks(bounds:Boundaries, low = false) {
             const r=Math.min(d*.45,.55+random()*.85)
             addRockCluster(rocks,x,hit.y-.10,z,r,random,hit.y<.28?[0x79665a,0x6b564c,0x856f5f]:coastalRockPalette,low)
           }
+          if (composition && (bank.name !== explorationSites.fishing.name || x < 115)) continue
           const phase=random()*Math.PI*2
           if(d>1.3&&d<3.5&&hit.y>.48&&hit.slope>.70){
             edgeCover.grass.clump([x,hit.y-.02,z],.85+random()*.5,random,low?1:2)
@@ -321,7 +326,7 @@ export function shapeCoastalBanks(bounds:Boundaries, low = false) {
     }
   }
   return {
-    terrain,planting,
+    terrain,planting,vegetation,
     update(x:number,z:number,seconds:number){
       time.value=seconds
       for(const entry of sectors){

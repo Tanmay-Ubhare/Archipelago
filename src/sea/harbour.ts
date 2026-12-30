@@ -150,6 +150,7 @@ export function addHarbour(scene: Scene, low = false) {
       for(const spot of nearDetails)if(Math.hypot(spot.x-dock.spawn.x,spot.z-dock.spawn.z)<40)detail(spot,true)
     },
     bounds, obstacles: [...obstacles, ...islands.trunks], sample: water.sample, heightAt: water.heightAt, shoreline: water.shoreline,
+    vegetation: { regions: [...islands.vegetation, ...coastalBanks.vegetation], wind: foliageWind },
     update(time: number, launch: Group, reduced = false, visual?: Group, pose?:Pose,speed=0,dt=0) {
       water.update(time, launch, reduced, visual)
       if(!pose){fallback.x=launch.position.x;fallback.z=launch.position.z;pose=fallback}

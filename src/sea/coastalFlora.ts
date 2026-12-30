@@ -23,11 +23,13 @@ export type CoastalSpecies =
   | 'cattail'
   | 'waterGrass'
   | 'duneGrass'
+  | 'spikyGrass'
   | 'dryGrass'
   | 'spinifex'
   | 'beachCreeper'
   | 'succulent'
   | 'driftwood'
+  | 'shells'
   | 'seaGrape'
   | 'hibiscus'
   | 'bougainvillea'
@@ -175,6 +177,31 @@ function pushFoldedLeaf(out: MeshData, cx: number, cy: number, cz: number, yaw: 
   pushTri(out, midRib, left, tip, leftHex, sway)
   pushTri(out, stem, midRib, right, rightHex, sway * .7, sway, sway)
   pushTri(out, midRib, tip, right, rightHex, sway)
+}
+
+function pushLeafPad(out: MeshData, cx: number, cy: number, cz: number, rx: number, ry: number, rz: number,
+    bottomHex: number, midHex: number, topHex: number, sway: number, yaw = 0, ringSegments = 7) {
+  const base = out.positions.length / 3
+  const c = Math.cos(yaw), s = Math.sin(yaw)
+  const pushV = (lx: number, ly: number, lz: number, hex: number, sw: number) => {
+    tmpColor.setHex(hex)
+    out.positions.push(cx + lx * c - lz * s, cy + ly, cz + lx * s + lz * c)
+    out.colors.push(tmpColor.r, tmpColor.g, tmpColor.b)
+    out.sways.push(sw)
+  }
+  pushV(0, -ry * .55, 0, bottomHex, sway * .85)
+  pushV(0, ry, 0, topHex, sway)
+  for (let i = 0; i < ringSegments; i++) {
+    const a = (i / ringSegments) * Math.PI * 2
+    const jag = 1 + (i % 2 ? .12 : -.06)
+    pushV(Math.cos(a) * rx * jag, (i % 2 ? .14 : -.06) * ry, Math.sin(a) * rz * jag,
+      i % 3 === 0 ? topHex : midHex, sway)
+  }
+  for (let i = 0; i < ringSegments; i++) {
+    const cur = base + 2 + i
+    const next = base + 2 + ((i + 1) % ringSegments)
+    out.indices.push(base + 1, cur, next, base, next, cur)
+  }
 }
 
 function pushLeafCluster(out: MeshData, cx: number, cy: number, cz: number, rx: number, ry: number, rz: number,
@@ -743,84 +770,149 @@ function buildWaterGrass(): MeshData {
 
 function buildDuneGrass(): MeshData {
   const out = emptyData()
-  const blades = [0x78843b, 0x919b47, 0xa8aa52]
-  for (let i = 0; i < 18; i++) {
-    const a = i * 2.399
-    const ox = Math.cos(a) * (i % 3) * .075, oz = Math.sin(a) * (i % 3) * .075
-    pushCurvedBlade(out, ox, -.04, oz, a, .38 + (i % 3) * .14, .52 + (i % 3) * .16,
-      .40 + (i % 3) * .14, .038, blades[i % 3], blades[(i + 1) % 3], .03, .26)
+  // Wide angular elbow-bent olive-ochre blades + tall arched wheat oat spikes (Grass & ground cover top-left).
+  const blades = [0x78843b, 0x939e48, 0xa8ab52]
+  for (let i = 0; i < 24; i++) {
+    const a = i * 2.39996
+    const r0 = (i % 4) * .065
+    const ox = Math.cos(a) * r0, oz = Math.sin(a) * r0
+    const tall = i % 3 === 0 ? 1.18 : .86
+    pushCurvedBlade(out, ox, -.03, oz, a, (.36 + (i % 3) * .14) * tall, (.60 + (i % 3) * .16) * tall,
+      (.38 + (i % 3) * .14) * tall, .048, blades[i % 3], blades[(i + 1) % 3], .03, .28)
   }
-  for (let s = 0; s < 5; s++) {
-    const a = s * 1.25 + .2
+  for (let s = 0; s < 6; s++) {
+    const a = s * 1.047 + .25
     const dx = Math.cos(a), dz = Math.sin(a)
-    const tipX = dx * .34, tipZ = dz * .34, tipY = .92 + (s % 2) * .14
-    pushTube(out, [new Vector3(dx * .04, -.04, dz * .04), new Vector3(dx * .16, tipY * .58, dz * .16), new Vector3(tipX, tipY, tipZ)],
-      [.015, .012, .009], 4, [0x989e4b], .02, .28)
-    for (let g = 0; g < 4; g++) {
-      const gt = .76 + g * .07
-      pushPrism(out, dx * .34 * gt + (g % 2 ? -dz : dz) * .02, tipY * gt + .02,
-        dz * .34 * gt + (g % 2 ? dx : -dx) * .02, .034, .048, .034, 0xe4ce90, .30, a + g, 5)
+    const stalkH = .96 + (s % 3) * .12
+    const reach = .38 + (s % 2) * .10
+    pushTube(out, [
+      new Vector3(dx * .05, -.03, dz * .05),
+      new Vector3(dx * reach * .52, stalkH * .66, dz * reach * .52),
+      new Vector3(dx * reach, stalkH, dz * reach),
+    ], [.016, .013, .009], 4, [0x9aa04c], .02, .28)
+    // Overlapping wheat glume spikelets angled cleanly along the tip.
+    for (let g = 0; g < 6; g++) {
+      const t = .76 + g * .055
+      const sx = dx * reach * t, sz = dz * reach * t, sy = stalkH * (.78 + g * .048)
+      const side = g % 2 ? 1 : -1
+      pushFoldedLeaf(out, sx, sy, sz, -a + Math.PI * .5 + side * .35, .52, side * .25,
+        .032, .085, 0xdec686, 0xf0deb0, .30)
     }
+  }
+  return out
+}
+
+function buildSpikyGrass(): MeshData {
+  const out = emptyData()
+  // Dense hemispherical rosette cushion of rigid spiky olive-chartreuse blades (Grass & ground cover top-2nd).
+  const palette = [0x6f7a32, 0x8c973e, 0xa8ac4e]
+  const count = 58
+  for (let i = 0; i < count; i++) {
+    const t = i / count
+    const a = i * 2.39996
+    const ringAngle = .15 + t * 1.32 // 0 = vertical center, 1.32 = horizontal skirt
+    const reach = .18 + Math.sin(ringAngle) * .42
+    const rise = .12 + Math.cos(ringAngle) * .44
+    const drop = Math.sin(ringAngle) * .16
+    pushCurvedBlade(out, Math.cos(a) * .05, -.02, Math.sin(a) * .05, a, reach, rise,
+      rise - drop, .042, palette[i % 3], palette[(i + 1) % 3], .02, .16)
   }
   return out
 }
 
 function buildDryGrass(): MeshData {
   const out = emptyData()
-  const palette = [0xc4954a, 0xd9b065, 0xae7f39]
-  for (let i = 0; i < 20; i++) {
-    const a = i * 2.399
-    pushCurvedBlade(out, Math.cos(a) * (i % 3) * .06, -.04, Math.sin(a) * (i % 3) * .06,
-      a, .34 + (i % 3) * .12, .44 + (i % 2) * .14, .32 + (i % 3) * .10, .036,
-      palette[i % 3], palette[(i + 1) % 3], .03, .24)
+  // Dense golden-tan dry salt grass tuft (Grass & ground cover top-3rd).
+  const palette = [0xc28f44, 0xd8ab5f, 0xe7c37c]
+  for (let i = 0; i < 38; i++) {
+    const a = i * 2.39996
+    const r0 = (i % 4) * .055
+    pushCurvedBlade(out, Math.cos(a) * r0, -.03, Math.sin(a) * r0, a,
+      .32 + (i % 3) * .13, .48 + (i % 3) * .18, .28 + (i % 4) * .12, .036,
+      palette[i % 3], palette[(i + 1) % 3], .03, .26)
   }
   return out
 }
 
 function buildSpinifex(): MeshData {
   const out = emptyData()
-  const straw = [0xd6be7d, 0xc7a762, 0xe6d294]
-  for (let i = 0; i < 34; i++) {
-    const a = i * 2.399
-    const tilt = .18 + (i % 5) * .20
-    pushCurvedBlade(out, 0, .05, 0, a, .48 * Math.sin(tilt) + .18, .44 * Math.cos(tilt),
-      .38 * Math.cos(tilt) - .06, .030, straw[i % 3], straw[(i + 1) % 3], .03, .22)
+  // Full 3D spherical hedgehog ball of crisp pale sand-straw spikes (Grass & ground cover top-right).
+  const straw = [0xc7ab68, 0xdcc588, 0xebd89e]
+  const count = 58
+  const golden = Math.PI * (3 - Math.sqrt(5))
+  for (let i = 0; i < count; i++) {
+    const ny = 1 - (i / (count - 1)) * 1.58
+    const rHoriz = Math.sqrt(Math.max(.02, 1 - ny * ny))
+    const a = i * golden
+    const cx = 0, cy = .26, cz = 0
+    const len = .36 + (i % 3) * .06
+    const dx = Math.cos(a) * rHoriz, dy = ny, dz = Math.sin(a) * rHoriz
+    const tip: [number, number, number] = [cx + dx * len, cy + dy * len, cz + dz * len]
+    const w = .044
+    const tx = -Math.sin(a) * w, tz = Math.cos(a) * w
+    const ux = dx * -.2 * w, uy = Math.max(.25, Math.abs(rHoriz)) * w, uz = dz * -.2 * w
+    const hexA = straw[i % 3], hexB = straw[(i + 1) % 3]
+    const p1: [number, number, number] = [cx + tx, cy + uy * .3, cz + tz]
+    const p2: [number, number, number] = [cx - tx, cy + uy * .3, cz - tz]
+    const p3: [number, number, number] = [cx + ux, cy + uy, cz + uz]
+    pushTri(out, p1, p2, tip, hexA, .02, .02, .20)
+    pushTri(out, p2, p3, tip, hexB, .02, .02, .20)
+    pushTri(out, p3, p1, tip, hexA, .02, .02, .20)
   }
   return out
 }
 
 function buildBeachCreeper(): MeshData {
   const out = emptyData()
-  const leaves = [0x6b8834, 0x82a043, 0x5d782d]
-  const petals = [0x8b5ae4, 0xa87df4, 0x996beb]
+  // Woody trailing runners hugging sand with ROUNDED cupped coin leaves & 5-lobed violet morning glory trumpets.
+  const leaves = [0x6e8c36, 0x84a243, 0x97b352]
+  const petals = [0x9262eb, 0xb086f8, 0x7e4ed8]
   for (let r = 0; r < 5; r++) {
-    const a = r * 1.25 + .25
+    const a = r * 1.256 + .2
     const dx = Math.cos(a), dz = Math.sin(a)
-    pushTube(out, [new Vector3(0, .025, 0), new Vector3(dx * .46, .045, dz * .46), new Vector3(dx * .95, .02, dz * .95)],
-      [.020, .015, .010], 4, [0x647a2f], .02, .08)
-    for (let k = 1; k <= 4; k++) {
+    pushTube(out, [
+      new Vector3(0, .055, 0),
+      new Vector3(dx * .35, .07, dz * .35),
+      new Vector3(dx * .68, .055, dz * .68),
+      new Vector3(dx * 1.02, .035, dz * 1.02),
+    ], [.022, .017, .013, .009], 4, [0x7e6240], .02, .06)
+    for (let k = 1; k <= 5; k++) {
       const side = k % 2 ? 1 : -1
-      const lx = dx * k * .22 - dz * side * .12, lz = dz * k * .22 + dx * side * .12
-      pushFoldedLeaf(out, lx, .05, lz, a + side * .9, 1.35, .15 * side, .085, .15,
-        leaves[0], leaves[(k + r) % 3], .08)
+      const t = k / 5.2
+      const lx = dx * t * .96 - dz * side * .12, lz = dz * t * .96 + dx * side * .12
+      const rad = .085 + (k < 4 ? .02 : -.01)
+      pushLeafPad(out, lx, .082, lz, rad, .026, rad * .92,
+        leaves[0], leaves[(k + r) % 3], leaves[2], .05, a + k, 6)
     }
-    if (r % 2 === 0) {
-      pushPetaledCup(out, dx * .54, .11, dz * .54, .11, .075, a, .24, petals[r % 3], 0xb896f8, 0xf6ecff, 5, .14)
+    if (r === 0 || r === 2 || r === 4) {
+      pushPetaledCup(out, dx * .52, .15, dz * .52, .135, .09, a, .26,
+        petals[r % 3], 0xc4a2fb, 0xf6ecff, 5, .12)
     }
   }
-  pushPetaledCup(out, 0, .14, 0, .12, .085, .5, .12, petals[1], 0xb896f8, 0xf6ecff, 5, .14)
+  pushPetaledCup(out, -.04, .17, .05, .14, .095, .5, .14, petals[1], 0xc4a2fb, 0xf6ecff, 5, .12)
+  pushPetaledCup(out, .18, .15, -.16, .125, .085, 2.2, .22, petals[0], 0xc4a2fb, 0xf6ecff, 5, .12)
   return out
 }
 
 function buildSucculent(): MeshData {
   const out = emptyData()
-  const teal = [0x588c78, 0x6ea48e, 0xc96e74]
-  for (const [cx, cz, s] of [[0, 0, 1], [-.24, .14, .78], [.23, -.15, .82], [.04, .24, .65]] as const) {
-    for (let i = 0; i < 14; i++) {
-      const a = cx * 4 + i * 2.399
-      const ring = i < 6 ? .65 : 1.0
-      pushCurvedBlade(out, cx, -.02, cz, a, .26 * s * ring, .24 * s * (1.2 - ring * .35),
-        .18 * s * (1.2 - ring * .3), .055 * s, teal[0], i % 2 ? teal[2] : teal[1], .04, .06, true)
+  // Clustered plump fleshy lotus/echeveria rosettes with rosy coral tips (Grass & ground cover bottom-2nd).
+  const tealBase = 0x568c76, tealMid = 0x71a68e, coralTip = 0xc96b76
+  const rosettes = [
+    [0, 0, 1.05], [-.28, .16, .86], [.26, -.18, .90],
+    [-.18, -.25, .74], [.28, .20, .78], [.02, .32, .68], [-.34, -.06, .62],
+  ] as const
+  for (const [cx, cz, s] of rosettes) {
+    for (let ring = 0; ring < 3; ring++) {
+      const count = ring === 0 ? 5 : ring === 1 ? 6 : 7
+      const reach = (.10 + ring * .095) * s
+      const rise = (.22 - ring * .05) * s
+      const w = (.048 + ring * .012) * s
+      for (let i = 0; i < count; i++) {
+        const a = cx * 5 + cz * 3 + ring * .55 + i * (Math.PI * 2 / count)
+        pushCurvedBlade(out, cx + Math.cos(a) * .02, -.02, cz + Math.sin(a) * .02,
+          a, reach, rise, rise * .92, w, ring === 0 ? tealMid : tealBase, coralTip, .02, .04, true)
+      }
     }
   }
   return out
@@ -828,14 +920,109 @@ function buildSucculent(): MeshData {
 
 function buildDriftwood(): MeshData {
   const out = emptyData()
-  const log = [0xb69a74, 0xc9af8a, 0xd8c2a0]
-  pushTube(out, [new Vector3(-.68, .08, .12), new Vector3(-.18, .13, .04), new Vector3(.28, .15, -.04), new Vector3(.68, .11, -.12)],
-    [.14, .12, .10, .065], 6, log, 0, 0, .22)
-  pushTube(out, [new Vector3(.02, .14, 0), new Vector3(.38, .34, .28)],
-    [.075, .035], 5, log, 0, 0)
-  for (let i = 0; i < 7; i++) {
-    const a = i * .9
-    pushCurvedBlade(out, -.18, .10, .04, a, .22, .30, .24, .028, 0x7e8c3d, 0xa2ab4c, .02, .16)
+  // Hollow C-shaped splintered pale-tan driftwood log with open end, fork stub & grass shoots (Grass & ground cover bottom-3rd).
+  const barkOuter = [0xc9af89, 0xdac3a0, 0xe4d0b0]
+  const barkInner = 0x7a5f44
+  const spine = [
+    new Vector3(-.68, .12, .14),
+    new Vector3(-.22, .15, .04),
+    new Vector3(.26, .16, -.04),
+    new Vector3(.70, .12, -.12),
+  ]
+  const radii = [.155, .135, .115, .085]
+  const upRef = new Vector3(0, 1, 0)
+  const tang = new Vector3(), side = new Vector3()
+  const cSides = 6 // C-arc spanning 275 degrees leaving top/end visibly hollow!
+  const ringsOut: [number, number, number][][] = []
+  const ringsIn: [number, number, number][][] = []
+  for (let i = 0; i < spine.length; i++) {
+    const p = spine[i], rOut = radii[i], rIn = rOut * .62
+    if (i === 0) tang.subVectors(spine[1], spine[0]).normalize()
+    else if (i === spine.length - 1) tang.subVectors(spine[i], spine[i - 1]).normalize()
+    else tang.subVectors(spine[i + 1], spine[i - 1]).normalize()
+    side.crossVectors(tang, upRef).normalize()
+    const up = new Vector3().crossVectors(side, tang).normalize()
+    const ro: [number, number, number][] = []
+    const ri: [number, number, number][] = []
+    for (let j = 0; j <= cSides; j++) {
+      const a = -.35 + (j / cSides) * (Math.PI * 1.62) // open slot along upper-front/end
+      const ca = Math.cos(a), sa = Math.sin(a)
+      const jag = i === 0 || i === spine.length - 1 ? ((j % 2) * .06 - .02) : 0
+      ro.push([p.x + (side.x * ca + up.x * sa) * rOut + tang.x * jag, p.y + (side.y * ca + up.y * sa) * rOut, p.z + (side.z * ca + up.z * sa) * rOut + tang.z * jag])
+      ri.push([p.x + (side.x * ca + up.x * sa) * rIn + tang.x * jag, p.y + (side.y * ca + up.y * sa) * rIn, p.z + (side.z * ca + up.z * sa) * rIn + tang.z * jag])
+    }
+    ringsOut.push(ro); ringsIn.push(ri)
+  }
+  for (let i = 0; i < spine.length - 1; i++) {
+    for (let j = 0; j < cSides; j++) {
+      pushQuad(out, ringsOut[i][j], ringsOut[i + 1][j], ringsOut[i + 1][j + 1], ringsOut[i][j + 1], barkOuter[(i + j) % 3], 0)
+      pushQuad(out, ringsIn[i][j], ringsIn[i][j + 1], ringsIn[i + 1][j + 1], ringsIn[i + 1][j], barkInner, 0)
+    }
+    // Splintered edge wall along both sides of the open C-channel
+    pushQuad(out, ringsOut[i][0], ringsIn[i][0], ringsIn[i + 1][0], ringsOut[i + 1][0], barkOuter[0], 0)
+    pushQuad(out, ringsIn[i][cSides], ringsOut[i][cSides], ringsOut[i + 1][cSides], ringsIn[i + 1][cSides], barkOuter[1], 0)
+  }
+  for (const end of [0, spine.length - 1]) {
+    for (let j = 0; j < cSides; j++) {
+      pushQuad(out, ringsOut[end][j], ringsOut[end][j + 1], ringsIn[end][j + 1], ringsIn[end][j], barkOuter[2], 0)
+    }
+  }
+  // Forked stub branch sticking up cleanly
+  pushTube(out, [new Vector3(.02, .16, -.02), new Vector3(.34, .38, .22), new Vector3(.46, .48, .32)],
+    [.082, .052, .028], 5, barkOuter, 0, 0)
+  // Tiny grass shoots + 2 oat spikes sprouting from cracks & beside the log.
+  for (const [gx, gy, gz, s] of [[-.26, .14, .06, .95], [.36, .14, -.12, .82], [.08, .06, .18, .75]] as const) {
+    for (let i = 0; i < 6; i++) {
+      const a = i * 1.05 + gx
+      pushCurvedBlade(out, gx, gy, gz, a, .18 * s, .26 * s, .20 * s, .024, 0x7b893b, 0xa2aa4b, .02, .16)
+    }
+  }
+  return out
+}
+
+function buildShells(): MeshData {
+  const out = emptyData()
+  // Scattered ribbed pink-cream scallop fans, spiral auger shells & smooth shore pebbles (Grass & ground cover bottom-right).
+  const addScallop = (cx: number, cz: number, scale: number, yaw: number, invert = false) => {
+    const ribs = 6
+    const cY = Math.cos(yaw), sY = Math.sin(yaw)
+    const pt = (lx: number, ly: number, lz: number): [number, number, number] => [
+      cx + (lx * cY - lz * sY) * scale, .018 + ly * scale, cz + (lx * sY + lz * cY) * scale,
+    ]
+    const hinge = pt(0, invert ? .035 : .01, -.12)
+    for (let i = 0; i < ribs; i++) {
+      const a0 = -1.1 + (i / ribs) * 2.2
+      const aMid = -1.1 + ((i + .5) / ribs) * 2.2
+      const a1 = -1.1 + ((i + 1) / ribs) * 2.2
+      const arch = invert ? -.02 : .042
+      const p0 = pt(Math.sin(a0) * .16, 0, Math.cos(a0) * .16 - .06)
+      const pM = pt(Math.sin(aMid) * .17, arch, Math.cos(aMid) * .17 - .06)
+      const p1 = pt(Math.sin(a1) * .16, 0, Math.cos(a1) * .16 - .06)
+      const colA = invert ? 0xf5e0d4 : (i % 2 ? 0xf0cbb8 : 0xe3ad98)
+      const colB = invert ? 0xe7c3b2 : 0xf6dcd0
+      pushTri(out, hinge, p0, pM, colA, 0)
+      pushTri(out, hinge, pM, p1, colB, 0)
+    }
+  }
+  const addSpiralShell = (cx: number, cz: number, scale: number, yaw: number) => {
+    const dx = Math.cos(yaw) * scale, dz = Math.sin(yaw) * scale
+    const pts = [0, 1, 2, 3, 4].map(i => new Vector3(cx + dx * (i * .055 - .10), .028 + (4 - i) * .005, cz + dz * (i * .055 - .10)))
+    pushTube(out, pts, [.055 * scale, .046 * scale, .034 * scale, .020 * scale, .006 * scale], 6,
+      [0xe8c7b0, 0xd8a88e, 0xf2dac8], 0, 0)
+  }
+  addScallop(-.18, -.12, 1.05, .4)
+  addScallop(-.14, .16, .95, -.5)
+  addScallop(.04, .02, .90, 1.8, true)
+  addSpiralShell(.20, -.06, 1.15, .6)
+  addSpiralShell(.14, .20, .85, 2.3)
+
+  const pebbles = [
+    [-.32, .04, .055, 0x9b9288], [-.02, -.22, .050, 0xc7a38c], [.12, -.22, .062, 0x8f8a84],
+    [.30, .10, .052, 0xb89680], [-.26, .24, .044, 0xa89f96], [.02, .26, .048, 0x7e7974],
+    [.28, -.20, .042, 0xd2b39c], [-.34, -.16, .040, 0x8c8782],
+  ] as const
+  for (const [px, pz, pr, hex] of pebbles) {
+    pushPrism(out, px, pr * .38, pz, pr, pr * .48, pr * .86, hex, 0, px * 9, 6)
   }
   return out
 }
@@ -968,11 +1155,13 @@ function getSpeciesGeometry(species: CoastalSpecies): BufferGeometry {
       case 'cattail': return buildCattail()
       case 'waterGrass': return buildWaterGrass()
       case 'duneGrass': return buildDuneGrass()
+      case 'spikyGrass': return buildSpikyGrass()
       case 'dryGrass': return buildDryGrass()
       case 'spinifex': return buildSpinifex()
       case 'beachCreeper': return buildBeachCreeper()
       case 'succulent': return buildSucculent()
       case 'driftwood': return buildDriftwood()
+      case 'shells': return buildShells()
       case 'seaGrape': return buildSeaGrape()
       case 'hibiscus': return buildHibiscus()
       case 'bougainvillea': return buildBougainvillea()
@@ -1018,9 +1207,11 @@ export class CoastalFloraField {
   private readonly pos = new Vector3()
   private readonly euler = new Euler(0, 0, 0, 'YXZ')
   private readonly quat = new Quaternion()
+  private readonly slopeQuat = new Quaternion()
+  private readonly upVec = new Vector3(0, 1, 0)
   private readonly scl = new Vector3()
 
-  add(species: CoastalSpecies, x: number, y: number, z: number, scale = 1, yaw = 0, tiltX = 0, tiltZ = 0, stretchY = 1) {
+  add(species: CoastalSpecies, x: number, y: number, z: number, scale = 1, yaw = 0, tiltX = 0, tiltZ = 0, stretchY = 1, surfaceNormal?: Vector3) {
     let list = this.placements.get(species)
     if (!list) {
       list = []
@@ -1029,6 +1220,10 @@ export class CoastalFloraField {
     this.pos.set(x, y, z)
     this.euler.set(tiltX, yaw, tiltZ)
     this.quat.setFromEuler(this.euler)
+    if (surfaceNormal) {
+      this.slopeQuat.setFromUnitVectors(this.upVec, surfaceNormal)
+      this.quat.premultiply(this.slopeQuat)
+    }
     this.scl.set(scale, scale * stretchY, scale)
     list.push(new Matrix4().compose(this.pos, this.quat, this.scl))
   }
@@ -1084,7 +1279,7 @@ export class CoastalFloraField {
       const geo = getSpeciesGeometry(species).clone()
       const mesh = new InstancedMesh(geo, material, matrices.length)
       mesh.name = `${name} · ${species}`
-      mesh.castShadow = shadows && !/Creeper|Grass|spinifex|succulent|fern/.test(species)
+      mesh.castShadow = shadows && species !== 'shells'
       mesh.receiveShadow = shadows
       mesh.customDepthMaterial = depth
       for (let i = 0; i < matrices.length; i++) mesh.setMatrixAt(i, matrices[i])

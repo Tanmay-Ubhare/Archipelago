@@ -1,5 +1,5 @@
 import {
-  DirectionalLight, InstancedMesh, Mesh, NeutralToneMapping, PCFShadowMap, SRGBColorSpace,
+  DirectionalLight, Group, InstancedMesh, Mesh, NeutralToneMapping, PCFShadowMap, SRGBColorSpace,
   type Camera, PerspectiveCamera, Scene, WebGLRenderer,
 } from 'three'
 import { FollowCamera } from './camera'
@@ -22,6 +22,7 @@ import { createContact } from './contact'
 import { createConsole } from './skillsConsole'
 import { harbourSignals } from './harbourSignals'
 import { updateTreeFadeFocus } from './treeKit'
+import { createVegetation } from './vegetation'
 import type { DockNavigation } from '../navigation'
 
 export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () => void,
@@ -86,6 +87,10 @@ export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () =
   const launch = createLaunch()
   scene.add(launch.root)
   const harbour = addHarbour(scene, low)
+  const plants = new Group()
+  plants.name = 'Coastal vegetation'
+  scene.add(plants)
+  const vegetation = createVegetation(plants, harbour.vegetation.regions, harbour.vegetation.wind, low, signal)
   const wake = new Wake(propulsion.boostSpeed, low, harbour.shoreline)
   signal.addEventListener('abort', () => wake.reset(), { once: true })
   scene.add(wake.mesh, wake.spray.mesh)
@@ -268,6 +273,12 @@ export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () =
         view.updateProjectionMatrix()
         view.position.set(9.2, 5.4, -11.8)
         view.lookAt(18.0, 2.9, -23.2)
+      } else if (inspect === 'grass' && view instanceof PerspectiveCamera) {
+        view.clearViewOffset()
+        view.fov = 44
+        view.updateProjectionMatrix()
+        view.position.set(14.5, 3.0, -14.8)
+        view.lookAt(17.0, 0.35, -19.8)
       } else if (inspect === 'nw' && view instanceof PerspectiveCamera) {
         view.clearViewOffset()
         view.fov = 48
@@ -280,7 +291,26 @@ export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () =
         view.updateProjectionMatrix()
         view.position.set(12, 32, 36)
         view.lookAt(2, 2, -32)
+      } else if (import.meta.env.DEV && inspect === 'mangrove' && view instanceof PerspectiveCamera) {
+        view.clearViewOffset()
+        view.fov = 48
+        view.updateProjectionMatrix()
+        view.position.set(68.5, 3.4, 24.6)
+        view.lookAt(80.5, 1.8, 23.6)
+      } else if (import.meta.env.DEV && inspect === 'wetland' && view instanceof PerspectiveCamera) {
+        view.clearViewOffset()
+        view.fov = 48
+        view.updateProjectionMatrix()
+        view.position.set(79.6, 4.2, 35.1)
+        view.lookAt(85.4, 1.1, 25.1)
+      } else if (import.meta.env.DEV && inspect === 'waterfall' && view instanceof PerspectiveCamera) {
+        view.clearViewOffset()
+        view.fov = 48
+        view.updateProjectionMatrix()
+        view.position.set(45.8, 5.8, 30)
+        view.lookAt(45, 2.25, 13)
       }
+      vegetation.update(surveyView ?? view, launch.root.position, now)
       // Cut across walls under a short dip to teal. Keep both endpoints live.
       const transition=host.dataset.passage
       if (transition) canvas.style.opacity=transition
@@ -301,6 +331,9 @@ export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () =
           triangles: stats.triangles,
           fps: measuredFps,
           low,
+          geometries: renderer!.info.memory.geometries,
+          textures: renderer!.info.memory.textures,
+          vegetation: vegetation.metrics(),
         }
       }
       if (firstFrame) {

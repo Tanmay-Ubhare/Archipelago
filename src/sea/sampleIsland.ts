@@ -4,10 +4,8 @@ import {
 } from 'three'
 import type { Boundaries } from './collisions'
 import { coastalPalette } from './coastalPalette'
-import type { WindUniform } from './foliage'
 import { Geometry, randomSequence, type Point } from './geometry'
 import { addRockCluster, coastalRockPalette } from './rockKit'
-import { CoastalFloraField, type CoastalSpecies } from './coastalFlora'
 import { sampleIslandCoast } from './world'
 
 type Triangle = readonly [number, number, number]
@@ -87,7 +85,7 @@ function buildRockArch(g: Geometry, x: number, y: number, z: number, yaw: number
   g.rock(at(-1.25, 2.82, .08), [.26, .20, .24], 0xb97c56, [.1, yaw, .1], 4)
 }
 
-export function createSampleIsland(bounds: Boundaries, wind: WindUniform, low = false) {
+export function createSampleIsland(bounds: Boundaries, low = false) {
   const random = randomSequence(202602)
   const ring = sampleIslandCoast.outline
   bounds.shore(ring.map(([x, z]) => [x, 0, z]))
@@ -218,29 +216,10 @@ export function createSampleIsland(bounds: Boundaries, wind: WindUniform, low = 
     addRockCluster(props, ix, groundY, iz, size, random, coastalRockPalette, low)
   }
 
-  // Palms ONLY on Sample Island right now so every specimen can be inspected cleanly
-  // against reference img/Palms.png before building and placing the other species.
-  const flora = new CoastalFloraField()
-  const palmPlacements: readonly [CoastalSpecies, number, number, number, number][] = [
-    ['palm', 18.8, -24.4, 1.0, .35],           // Tall S-curved palm (top-left of Palms.png)
-    ['palmYoung', 16.0, -21.8, 1.05, 1.1],     // Short chunky young palm (top-center)
-    ['palmLeaning', 15.6, -20.2, .98, -2.2],   // Low leaning beach palm over cove (top-right)
-    ['palmTwin', 21.8, -23.0, .96, -.8],       // Twin diverging palms (bottom-left)
-    ['palmWindswept', 17.5, -26.8, .98, .2],   // Windswept palm (bottom-center)
-    ['palmTriple', 21.6, -26.4, .95, 2.5],     // Odd 3-stem cluster (bottom-right)
-  ]
-  for (const [species, px, pz, scale, yaw] of palmPlacements) {
-    const py = sampleElevation(px, pz, ring).y
-    flora.add(species, px, py - .08, pz, scale, yaw)
-  }
-
   const group = new Group()
   group.name = 'Phase 2 sample island'
-  group.add(
-    terrain,
-    props.build('Sample island rock arch and boulders', true, .90),
-    flora.build('Sample island palms', wind, !low),
-  )
+  const outcrops = props.build('Sample island rock arch and boulders', true, .90)
+  group.add(terrain, outcrops)
 
-  return { group, obstacle: terrain }
+  return { group, obstacle: terrain, outcrops }
 }

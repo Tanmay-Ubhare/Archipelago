@@ -2,6 +2,7 @@
 /dist/
 /report.md
 
+# Local screenshots, audits and browser verification profiles. Runtime models live in src/assets.
 /evidence/
 /.world-*.jpg
 /test-results/
