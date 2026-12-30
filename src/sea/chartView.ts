@@ -5,7 +5,7 @@ import { available, frame, range, project } from './chart'
 import { destinations, type Destination } from './world'
 import type { Pose } from './simulation'
 import type { DockNavigation } from '../navigation'
-import { planPassage, distanceOnRoute } from './routes'
+import { planPassage, distanceOnRoute, sights } from './routes'
 import type { Boundaries } from './collisions'
 
 const symbols = {
@@ -35,15 +35,19 @@ export function bindChart(canvas: HTMLCanvasElement, signal: AbortSignal, naviga
   dialog.innerHTML = `
     <div class="chart-head"><h2 id="chart-name">The Archipelago</h2><button id="chart-close" autofocus>Close ×</button></div>
     <div class="chart-layout">
-      <div class="plot" style="aspect-ratio:${frame.width}/${frame.height}">
+      <div class="plot" style="aspect-ratio:${frame.width}/${frame.height*.72}">
         ${docks.map(d => label(d,true)).join('')}
-        <svg class="waters player" viewBox="${frame.x} ${frame.z} ${frame.width} ${frame.height}" aria-hidden="true"></svg>
+        <svg class="waters player" preserveAspectRatio="none" viewBox="${frame.x} ${frame.z} ${frame.width} ${frame.height}" aria-hidden="true"></svg>
         <div class="windrose" aria-hidden="true">N<br>✦</div>
         <output id="heading"></output>
       </div>
       <div role="group" aria-label="Destinations">
         <div class="chart-head"><strong class="label">Harbours</strong><button id="zoom-out" aria-label="Zoom out">−</button><button id="zoom-in" aria-label="Zoom in">+</button><button id="chart-reset">Reset view</button></div>
         <div class="port-list">${docks.map(d => label(d,false)).join('')}</div>
+        <select id="sights" aria-label="Explore landmarks">
+          <option value="">Explore landmarks…</option>
+          ${sights.map(s=>`<option value="${s.id}">${s.name}</option>`).join('')}
+        </select>
         <div aria-live="polite" id="destination"></div>
         <div id="passage" hidden><button id="waypoint">Plot Course</button><button id="travel">Travel here</button></div>
         <p id="passage-status" role="status"></p>
@@ -83,8 +87,11 @@ export function bindChart(canvas: HTMLCanvasElement, signal: AbortSignal, naviga
   }
   const ports = [...dialog.querySelectorAll<HTMLButtonElement>('[data-port]')]
   const actions = dialog.querySelectorAll<HTMLButtonElement>('button:not(#chart-close)')
-  let selected: Destination | undefined
-  let waypoint: Destination | undefined
+  type Stop = Destination | typeof sights[number]
+  const scenery=dialog.querySelector<HTMLSelectElement>('#sights')!
+  scenery.onchange=()=>select(sights.find(s=>s.id===scenery.value))
+  let selected: Stop | undefined
+  let waypoint: Stop | undefined
   let route: ReturnType<typeof planPassage> = []
   let leg = 0
   let generation = 0
@@ -96,7 +103,9 @@ export function bindChart(canvas: HTMLCanvasElement, signal: AbortSignal, naviga
     host.dataset.chart = value
     onMode()
   }
-  function select(d?: Destination) {
+  function select(d?: Stop) {
+    const scenic=d && 'anchor' in d
+    scenery.value=scenic?d.id:''
     dirty=true
     selected = d
     mode(d ? 'destination-selected' : 'chart')
@@ -104,12 +113,13 @@ export function bindChart(canvas: HTMLCanvasElement, signal: AbortSignal, naviga
     find('passage').hidden = !d
     travelButton.hidden=!d || !visited.has(d.id)
     const preview=d?planPassage(pose,d.id,bounds):[]
-    overlay.innerHTML=preview.length?'<polyline class="course" points="'+[pose,...preview].map(p=>p.x+','+p.z).join(' ')+'"/>':''
+    const ring=scenic?`<circle cx="${d.anchor.x}" cy="${d.anchor.z}" r="11" fill="none" stroke="#ffda85" stroke-width="1.2"/>`:''
+    overlay.innerHTML=ring+(preview.length?'<polyline class="course" points="'+[pose,...preview].map(p=>p.x+','+p.z).join(' ')+'"/>':'')
     find('passage-status').textContent = d && !preview.length?'No clear route. Move into open water.':
-      d && !visited.has(d.id)?'Dock here to unlock return travel.':''
+      d && !scenic && !visited.has(d.id)?'Dock here to unlock return travel.':''
     find('travel').textContent = 'Travel here'
     find('destination').innerHTML = d && d.id !== 'secret'
-      ? `<strong>${d.name} · ${Math.round(range(pose,d))} m</strong><br>${symbols[d.id][1]}`
+      ? `<strong>${d.name} · ${Math.round(range(pose,d))} m</strong><br>${scenic?'Sail to the offshore viewpoint.':symbols[d.id][1]}`
       : 'Select a harbour to plan your passage.'
   }
   function cancelGuide() {
@@ -122,6 +132,7 @@ export function bindChart(canvas: HTMLCanvasElement, signal: AbortSignal, naviga
     navigation.chart(false)
   }
   function busy(value: boolean) {
+    scenery.disabled=value
     for (const action of actions) action.disabled = value
     find('chart-close').textContent = value ? 'Cancel' : 'Close ×'
     if (value) find('chart-close').focus()

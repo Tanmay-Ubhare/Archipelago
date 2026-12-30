@@ -7,7 +7,7 @@ import { destinations } from './world'
 import { habitats, vegetationAssets, type VegetationId } from './vegetationAssets'
 
 export type VegetationPlacement = { id: VegetationId; x: number; z: number; matrix: Matrix4 }
-type SiteCoast = Coast & { outline: NonNullable<Coast['outline']> }
+type SiteCoast = Coast & { outline: NonNullable<Coast['outline']>; dx?:number; dz?:number }
 type Specimen = readonly [id: VegetationId, x: number, z: number, scale?: number, yaw?: number]
 type Patch = readonly [x: number, z: number, radius: number, count: number, mix: readonly VegetationId[],
   depth?: number, bearing?: number]
@@ -185,9 +185,17 @@ function shorelineDistance(x: number, z: number, outline: SiteCoast['outline']) 
   return inland ? distance : -distance
 }
 
+export function placePlanting(plan:Planting,dx:number,dz:number):Planting{
+  return {
+    specimens:plan.specimens.map(([id,x,z,...rest])=>[id,x+dx,z+dz,...rest]),
+    patches:plan.patches.map(([x,z,...rest])=>[x+dx,z+dz,...rest]),
+    clear:plan.clear && ((x,z)=>plan.clear!(x-dx,z-dz)),
+  }
+}
+
 export function plantCoast(terrain: Mesh, coast: SiteCoast, planting: Planting, bounds: Boundaries,
     outcrops?: Object3D) {
-  const random = randomSequence(Math.round(64733 + coast.x * 79 + coast.z * 361))
+  const random = randomSequence(Math.round(64733 + (coast.x-(coast.dx??0))*79 + (coast.z-(coast.dz??0))*361))
   const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0))
   const up = new Vector3(0, 1, 0)
   const foot = new Vector3()

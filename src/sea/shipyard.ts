@@ -1,6 +1,6 @@
 import { Group } from 'three'
 import { Geometry, type Point } from './geometry'
-import { world } from './world'
+import { yardSource } from './world'
 
 const wood=0x83502f, dark=0x563a29, gold=0xd3a269, hemp=0xcaa379
 const iron=0x253d40, teal=0x286367, brass=0xcb9859
@@ -189,7 +189,7 @@ export function shipyard() {
   shed.beveledBox([0,3.48,-.07],[6.08,2.82,.18],0x183f66,[-.19,0,0])
   shed.box([0,2.2,.34],[6.21,.12,.24],gold)
   const pavilion=shed.build('Shipwright contribution workbench',true)
-  pavilion.position.set(world['open-source'].focus.x,0,world['open-source'].focus.z)
+  pavilion.position.set(yardSource.focus.x,0,yardSource.focus.z)
   const island=g.build('Western shipyard and building slip',true)
   island.add(pavilion,flag,fan,hook,slip)
   return {island,pavilion,update(time:number){

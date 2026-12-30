@@ -3,18 +3,10 @@ import {
 } from 'three'
 import type { Boundaries } from './collisions'
 import { Geometry, randomSequence, type Point } from './geometry'
-import { pocket, sampleIslandCoast } from './world'
-
-function coastRadiusAt(angle: number) {
-  return .91
-    + .080 * Math.cos(2 * angle - .45)
-    + .050 * Math.sin(3 * angle + .75)
-    - .145 * pocket(angle, 2.35, .52)
-    - .115 * pocket(angle, -.78, .48)
-}
+import { pocket, sampleCoastRadius, sampleIslandCoast } from './world'
 
 function sandPoint(angle: number, t: number): [number, number] {
-  const r = coastRadiusAt(angle) * t
+  const r = sampleCoastRadius(angle) * t
   return [
     sampleIslandCoast.x + sampleIslandCoast.rx * r * Math.cos(angle),
     sampleIslandCoast.z + sampleIslandCoast.rz * r * Math.sin(angle),
@@ -36,14 +28,14 @@ export function sampleHeroSand(x: number, z: number) {
   const dx = (x - sampleIslandCoast.x) / sampleIslandCoast.rx
   const dz = (z - sampleIslandCoast.z) / sampleIslandCoast.rz
   const angle = Math.atan2(dz, dx)
-  const rMax = coastRadiusAt(angle)
+  const rMax = sampleCoastRadius(angle)
   const t = Math.hypot(dx, dz) / rMax
   return { y: sandElevation(angle, t), t, angle }
 }
 
 function grassBoundaryRadius(angle: number) {
   // Asymmetric irregular plateau hugging the north/east shoulder, leaving wide sunlit south/west beach.
-  return coastRadiusAt(angle) * (
+  return sampleCoastRadius(angle) * (
     .60
     + .085 * Math.cos(3 * angle - .65)
     + .055 * Math.sin(2 * angle + .85)

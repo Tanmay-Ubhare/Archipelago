@@ -15,87 +15,89 @@ function bank(name: string, height: number, corners: readonly Vertex[]) {
     rx: (east - west) / 2, rz: (south - north) / 2 } satisfies Coast & { name: string }
 }
 
-const waterfall = bank('Waterfall headland', 5.2, [
-  [31,4],[38,1],[48,2],[57,4],[64,9],[65,17],[60,23],[52,25],
-  [49,16],[43,14],[38,17],[38,22],[30,20],[27,13],
-])
-const mangroves = bank('Mangrove shoals', 1.25, [
-  [77,17],[82,14],[89,16],[93,20],[92,24],[86,28],[79,27],[77,23],[76,21],
-])
-const wreck = bank('Shipwreck headland', 4.6, [
-  [-102,33],[-92,28],[-80,29],[-72,32],[-65,31],[-60,35],[-71,37],
-  [-74,42],[-68,46],[-62,47],[-70,52],[-85,55],[-99,51],[-105,43],
-])
-export const fishingCoast = bank('Fishing Village', 2.5, [
-  [98,-15],[108,-20],[121,-18],[132,-12],[135,0],[130,10],
+// Authored sites share one north-up chart. Reuse the local beach contours and
+// planting plans at their new origins, including the inset for the submarine.
+export const landmarks = {
+  mill: { name:'Windmill Ridge', anchor:{x:36,z:-10} },
+  mine: { name:'Crystal Mine', anchor:{x:-48,z:-120} },
+  base: { name:'Submarine Base', anchor:{x:-117,z:-133} },
+  fire: { name:'Volcano Outpost', anchor:{x:2,z:-174} },
+  atoll: { name:'Turtle Atoll', anchor:{x:-87,z:27} },
+  ruins: { name:'Sunken Ruins', anchor:{x:56,z:24} },
+  cove: { name:'Smuggler’s Cove', anchor:{x:-146,z:-4} },
+  fish: { name:'Fishing Village', anchor:{x:111,z:-36} },
+  falls: { name:'Waterfall Cove', anchor:{x:69,z:-71} },
+  roots: { name:'Mangrove Sanctuary', anchor:{x:-105,z:-26} },
+  race: { name:'Racing Track', anchor:{x:-166,z:-82} },
+} as const
+
+function placed(name:string,height:number,offset:Vertex,corners:Vertex[]){
+  const [dx,dz]=offset
+  return {...bank(name,height,corners.map(([x,z])=>[x+dx,z+dz])),dx,dz}
+}
+export const fishingCoast=placed(landmarks.fish.name,2.5,[3,-40],[
+  [98,-8],[108,-10],[121,-18],[132,-12],[135,0],[130,10],
   [119,14],[109,12],[101,8],[99,2],[93,-3],[94,-10],
 ])
-
 export const explorationSites = {
-  waterfall: { name: 'Waterfall Cove', anchor: { x: 44, z: 21 } },
-  mangroves: { name: 'Mangrove Channel', anchor: { x: 71, z: 23 } },
-  wreck: { name: 'Shipwreck Cove', anchor: { x: -66, z: 41 } },
+  waterfall: { name:landmarks.falls.name, anchor:{x:69,z:-63} },
+  mangroves: { name:'Mangrove Channel', anchor:{x:-106,z:-9} },
+  wreck: { name:landmarks.cove.name, anchor:{x:-134,z:-3} },
   fishing: {
-    name: fishingCoast.name, anchor: { x: 105, z: 1 },
-    dock: { x: 89, z: 5, yaw: Math.PI / 2 },
-    spawn: { x: 88, z: 5, yaw: -Math.PI / 2 },
-    pier: [94, 3.5, 103, 7.5] as const,
+    name:fishingCoast.name, anchor:landmarks.fish.anchor,
+    dock:{x:92,z:-35,yaw:Math.PI/2}, spawn:{x:91,z:-35,yaw:-Math.PI/2},
+    pier:[97,-36.5,106,-32.5] as const,
   },
 } as const
 
 export const geographyCoasts = [
-  bank('West breakwater', 5.9, [
-    [-131,59],[-143,53],[-151,45],[-156,29],[-151,10],[-156,-6],
-    [-158,-31],[-167,-57],[-166,-80],[-174,-108],[-166,-143],[-151,-158],
-    [-139,-155],[-145,-132],[-143,-111],[-149,-87],[-141,-57],[-134,-38],
-    [-133,-14],[-128,5],[-134,26],[-129,42],[-122,55],
+  // A single quarry plateau with a harbour cut into its southwest cliff.
+  placed('Western highlands',5.3,[0,0],[
+    [-144,-141],[-128,-151],[-111,-155],[-97,-168],[-80,-173],[-52,-170],
+    [-32,-158],[-35,-144],[-21,-132],[-22,-117],[-31,-108],[-50,-104],
+    [-77,-110],[-95,-103],[-109,-111],[-112,-122],[-112,-134],[-122,-134],
+    [-123,-119],[-137,-121],[-147,-130],
   ]),
-  bank('Northern outer coast', 6.5, [
-    [-137,-161],[-140,-179],[-125,-187],[-107,-189],[-91,-183],[-77,-178],
-    [-60,-176],[-49,-170],[-39,-175],[-24,-185],[-3,-191],[19,-185],
-    [37,-178],[54,-175],[70,-181],[85,-188],[107,-184],[124,-176],
-    [131,-162],[123,-149],[115,-151],[107,-168],[94,-174],[81,-170],
-    [63,-158],[47,-156],[33,-160],[20,-169],[2,-174],[-14,-172],[-29,-161],
-    [-42,-150],[-55,-151],[-71,-158],[-85,-168],[-103,-173],[-119,-170],
+  placed('Volcano island',3.6,[0,0],[
+    [-22,-177],[-16,-185],[-3,-191],[14,-188],[24,-177],[21,-165],
+    [11,-158],[-4,-159],[-14,-163],[-23,-170],
   ]),
-  bank('Northwest bend island', 4.5, [
-    [-119,-120],[-120,-137],[-110,-150],[-95,-151],[-84,-140],
-    [-87,-129],[-99,-122],[-107,-114],
+  // Northern ridges wrap the inland side of the clock tower and observatory.
+  placed('Eastern highlands',5.6,[0,0],[
+    [36,-136],[46,-150],[70,-158],[83,-166],[109,-165],[130,-154],
+    [136,-140],[129,-124],[117,-130],[99,-135],[83,-126],[77,-111],
+    [71,-106],[70,-127],[57,-132],[44,-129],
   ]),
-  bank('West channel ridge', 3, [
-    [-119,-86],[-115,-79],[-115,-69],[-113,-57],[-113,-47],
-    [-117,-43],[-121,-51],[-120,-64],[-122,-78],
+  placed('Waterfall headland',5.2,[25,-84],[
+    [31,4],[38,1],[48,2],[53,5],[56,12],[57,19],[55,23],[52,25],
+    [49,16],[43,14],[38,17],[38,22],[30,20],[27,13],
   ]),
-  bank('North race islands', 4.8, [
-    [-35,-136],[-24,-145],[-10,-151],[5,-151],[17,-145],[25,-137],
-    [15,-134],[-3,-136],[-19,-131],
+  fishingCoast,
+  placed('Lower harbour cape',3.5,[67,-36],[
+    [-45,22],[-33,19],[-31,10],[-17,8],[-7,19],[4,21],[6,33],
+    [1,42],[-14,44],[-29,39],[-37,34],[-45,32],
   ]),
-  bank('Northeast bend island', 3.7, [
-    [69,-137],[77,-145],[86,-153],[96,-151],[95,-143],[88,-136],[78,-134],
+  placed('Temple beach',1.6,[31,-32],[
+    [4,47],[15,42],[34,42],[39,45],[42,55],[40,66],[36,67],
+    [37,56],[33,53],[25,50],[20,52],[16,64],[9,63],
   ]),
-  bank('Gallery west ridge', 5.8, [
-    [-41,-104],[-41,-115],[-29,-117],[-16,-113],[2,-115],[10,-111],
-    [10,-105],[-8,-104],[-19,-107],[-28,-104],[-33,-96],
+  placed('Mangrove shoals',1.25,[-201,-54],[
+    [77,17],[82,14],[89,16],[93,20],[92,24],[86,28],[79,27],[77,23],[76,21],
   ]),
-  bank('Port Authority peninsula', 2.3, [
-    [109,-128],[123,-130],[137,-123],[145,-108],[141,-92],[132,-78],
-    [117,-72],[109,-77],[115,-90],[108,-98],[105,-111],
+  placed('Eastern mangrove bank',1.15,[-210,-48],[
+    [111,23],[120,20],[127,22],[133,28],[127,35],[119,33],[113,29],
   ]),
-  bank('Observatory and village headland', 2.7, [
-    [77,-44],[91,-49],[107,-44],[124,-45],[136,-35],[139,-21],
-    [130,-14],[117,-15],[106,-22],[97,-25],[90,-22],[81,-22],
-    [78,-28],[80,-34],[74,-38],
+  placed('Sanctuary shoal',.64,[-22,-32],[[-93,9],[-89,2],[-82,1],[-76,5],[-77,9],[-83,7],[-88,12]]),
+  placed('Shipwreck headland',4.6,[-68,-44],[
+    [-102,33],[-92,28],[-80,29],[-72,32],[-65,31],[-60,35],[-71,37],
+    [-74,42],[-68,46],[-62,47],[-70,52],[-85,55],[-99,51],[-105,43],
   ]),
-  bank('Lower harbour cape', 3.5, [
-    [-45,15],[-40,16],[-35,20],[-24,22],[-15,23],[-16,30],[-29,33],
-    [-41,29],[-47,22],
+  placed('Turtle Atoll',.68,[-59,-33],[
+    [-43,64],[-42,55],[-37,50],[-28,48],[-20,50],[-14,56],[-13,62],
+    [-17,63],[-21,56],[-29,54],[-35,56],[-38,65],
   ]),
-  bank('Southwest sandbar', 1.28, [
+  placed('Southwest sandbar',1.28,[0,-29],[
     [-112,68],[-104,70],[-94,71],[-82,71],[-71,69],[-63,70],
     [-65,76],[-76,80],[-97,79],[-108,75],
   ]),
-  bank('Eastern mangrove bank', 1.15, [
-    [111,23],[120,20],[127,22],[133,28],[127,35],[119,33],[113,29],
-  ]),
-  wreck, waterfall, mangroves, fishingCoast,
 ] as const

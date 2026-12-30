@@ -89,18 +89,19 @@ export function buildSculptedIsland(
   const trail = profile.trail && islandTrail(land, profile.trail)
   const margin = (angle: number) => {
     const cove = Math.exp((Math.cos(angle - profile.coveAngle) - 1) / .28)
+    const scallop = .32 * Math.sin(7 * angle + seed) + .18 * Math.cos(11 * angle - seed)
     if (trail) {
       const bay = Math.exp((Math.cos(angle - profile.coveAngle) - 1) / .055)
-      return 1.65 + 1.2 * cove + Math.min(4.6, land.rz * .17) * bay + .5 * Math.sin(angle * 4 + seed)
+      return 1.65 + 1.2 * cove + Math.min(4.6, land.rz * .17) * bay + .5 * Math.sin(angle * 4 + seed) + scallop
     }
-    return 1.85 + 1.65 * cove + .44 * Math.sin(angle * 3 + seed) + .28 * Math.cos(angle * 5)
+    return 1.85 + 1.65 * cove + .44 * Math.sin(angle * 3 + seed) + .28 * Math.cos(angle * 5) + scallop * .6
   }
   const sampleAt = (x: number, z: number) => {
     const d = distanceToRing(x, z, ring)
     const angle = Math.atan2(z - cz, x - cx)
     const cove = Math.exp(-((1 - Math.cos(angle - profile.coveAngle)) / .20))
     const beachWidth = margin(angle)
-    const beach = MathUtils.smoothstep(Math.sqrt(d / beachWidth), 0, .84)
+    const beach = MathUtils.smoothstep((d / beachWidth) ** .72, 0, .88)
     const inland = Math.max(0, d - beachWidth)
     const hx = x - profile.hillX, hz = z - profile.hillZ
     const hill = profile.peak * Math.exp(-(hx * hx + hz * hz) / profile.hillSpread)
@@ -162,7 +163,7 @@ export function buildSculptedIsland(
   loop(lip => lip, 0x32834e, false)
   loop(lip => lip + .17, 0x267349)
   loop(lip => lip + .17, 0xfff4c6, false)
-  for (const t of [.34,.65,.86,.97,1]) {
+  for (const t of [.24,.48,.66,.78,.86,.92,.97,1]) {
     loop((lip,r) => MathUtils.lerp(lip + .17, r, t), t < .85 ? 0xfff4c6 : t < .95 ? 0xffe9bb : 0xf6d2a7)
   }
   const skirtStart = plan.length
@@ -224,6 +225,19 @@ export function buildSculptedIsland(
 }
 
 export function islandProfileFor(land: Coast): IslandProfile {
+  const profile=localProfile(land)
+  const dx=land===originalCoasts[5]?land.x-56:0
+  const dz=land===originalCoasts[5]?land.z+52:land===originalCoasts[6]?land.z+47:0
+  if(!dx&&!dz)return profile
+  const {spur,pad,clearZone}=profile
+  return {...profile,hillX:profile.hillX+dx,hillZ:profile.hillZ+dz,
+    trail:profile.trail?.map(([x,z])=>[x+dx,z+dz]),
+    spur:spur && [spur[0]+dx,spur[1]+dz,spur[2]],
+    pad:pad && ((x,z,y)=>pad(x-dx,z-dz,y)),
+    clearZone:clearZone && ((x,z)=>clearZone(x-dx,z-dz))}
+}
+
+function localProfile(land: Coast): IslandProfile {
   if (land === originalCoasts[1]) {
     return {
       hillX: 21.2, hillZ: 5.8, hillSpread: 22, peak: 2.9,

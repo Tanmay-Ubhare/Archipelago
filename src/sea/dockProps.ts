@@ -88,7 +88,7 @@ export function createDockProps(scene: Scene, signal: AbortSignal) {
     // mast from above, including when the launch faces out of the berth.
     const { x, z } = dock.id === 'home' ? { x: -4.75, z: 1.5 }
       : dock.id === 'projects' ? { x: -7.65, z: -61.55 }
-      : dock.id === 'lighthouse' ? { x: 77.2, z: 42.1 }
+      : dock.id === 'lighthouse' ? { x: dock.dock.x+5.2, z: dock.dock.z+.1 }
       : dock.marker
     const y = deckHeights[dock.id]
     group.position.set(x, y, z)

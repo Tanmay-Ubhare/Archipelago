@@ -10,7 +10,7 @@ import { coastWind } from './coastWind'
 import { TreeGroveBuilder, type TreeType } from './treeKit'
 import { GroundCoverBuilder, patchDensity } from './groundCover'
 import { oliveGrassPalette } from './grass'
-import { palm } from './tropical'
+import { palm, PalmGrove } from './tropical'
 import { homeCoast } from './world'
 
 type Height = (x: number, z: number) => number
@@ -28,7 +28,7 @@ function vegetation(ground: Ground, low: boolean) {
   const wind = { value: 0 }
   const random = randomSequence(17026)
 
-  const palms = new Geometry()
+  const palms = new PalmGrove(wind)
   const homeTrees: readonly [number, number, number, TreeType, number][] = [
     [-14.3, 11.1, 6.2, 'tall', 0],
     [-19.8, 3.3, 5.8, 'wide', 1],

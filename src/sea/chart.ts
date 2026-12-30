@@ -1,7 +1,7 @@
 import { limits, safeSpawn, type Boundaries } from './collisions'
 import { coasts, destinations, radius, type Destination } from './world'
 import { buoyStations, geographicRoutes, passages, raceMark } from './routes'
-import { explorationSites } from './geography'
+import { explorationSites, landmarks } from './geography'
 import type { Pose } from './simulation'
 
 // One SVG unit per metre. Include the northern ridge beyond the sailing limit.
@@ -13,7 +13,7 @@ export function project({ x, z }: Pick<Pose, 'x' | 'z'>) {
   return { left: (x - frame.x) / frame.width * 100, top: (z - frame.z) / frame.height * 100 }
 }
 
-export function range(p: Pose, d: Destination) {
+export function range(p: Pose, d: {dock: Pick<Pose,'x'|'z'>}) {
   return Math.hypot(d.dock.x - p.x, d.dock.z - p.z)
 }
 
@@ -46,7 +46,7 @@ export function seascape() {
     `<polyline points="${points.map(({x,z})=>x+','+z).join(' ')}"/>`
   const tracks = passages.filter(p=>available(p.id)).map(p=>track(p.points)).join('')
   const geographicTracks = geographicRoutes.map(p=>track(p.points)).join('')
-  const sites = Object.values(explorationSites).map(({name,anchor})=>
+  const sites = [...Object.values(landmarks),explorationSites.mangroves].map(({name,anchor})=>
     `<text x="${anchor.x}" y="${anchor.z}" text-anchor="middle">${name}</text>`).join('')
   return `<svg class="waters" viewBox="${frame.x} ${frame.z} ${frame.width} ${frame.height}" aria-hidden="true">
     <defs>
@@ -66,13 +66,13 @@ export function seascape() {
     <g fill="#174955" stroke="#afd5ce" stroke-width=".65" paint-order="stroke" font-size="3.8">${sites}</g>
     <path d="M${raceMark.x-6.3} ${raceMark.z}h12.6" stroke="#a4422d" stroke-width="1" stroke-dasharray="1.3 1.3"/>
     ${gates}
-    <g transform="translate(-94 48)" fill="#174955" text-anchor="middle">
+    <g transform="translate(-151 47)" fill="#174955" text-anchor="middle">
       <circle r="10" fill="none" stroke="currentColor" stroke-width=".3"/>
       <path d="M0 -14L2 -2L14 0L2 2L0 14L-2 2L-14 0L-2 -2Z"/>
       <path d="M0 0V-14L2 -2Z" fill="#bf4424"/>
       <text y="-15" font-size="5" font-weight="bold">N</text>
     </g>
-    <g transform="translate(12 54)" fill="#144755" font-size="5">
+    <g transform="translate(81 63)" fill="#144755" font-size="5">
       <path d="M0 -2V0H40V-2M20 0V-2" stroke="#144755" stroke-width=".65" fill="none"/>
       <text y="6">0</text><text x="40" y="6" text-anchor="end">40 m</text>
     </g>

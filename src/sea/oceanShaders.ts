@@ -1,3 +1,4 @@
+import { shoreBreak } from './shoreBreak'
 import { bedProfile } from './oceanFields'
 import { waveGLSL } from './waves'
 
@@ -93,6 +94,8 @@ uniform mat4 worldToBoat;
 uniform float seconds;
 
 
+${shoreBreak}
+
 // Rounded transom and a tapered stem at the waterline.
 float hullDistance(vec2 p) {
   float bow = max(0., .12 - p.y);
@@ -151,18 +154,13 @@ void main() {
   float light = arc * (.04 + .95 * chop.b) + glint * (.22 + .68 * arc);
   tint += vec3(.12,.25,.23) * light * pool * smoothstep(.13,.59,swell.b);
 
-  // Scallops share a continuous inner edge with the beach, splitting into
-  // occasional little islands of foam beyond the leading edge.
+  Wash surf = shoreWash(p,d,seconds,ripples);
   float aa = clamp(fwidth(d) * .62, .014, .09);
-  float pulse = sin(seconds * 1.7 + p.x * .68 + p.y * .37);
-  float breaker = smoothstep(.32,.75, swell.b + .13 * pulse);
-  float froth = texture2D(ripples, p / 22. + .008 * swell.rg).b;
-  float front = .12 + breaker * (.53 + 1.85 * (froth - .45)) + .075 * pulse;
-  float foam = 1. - smoothstep(front, front + aa, d);
-  float drops = length(vec2((d - front - .31) * 1.55, (1. - chop.b) * .91));
-  foam = max(foam, (1. - smoothstep(.26,.26 + aa,drops)) * breaker);
+  float hullRipple = smoothstep(.32,.75, swell.b + .13 * sin(seconds * 1.7 + p.x * .68 + p.y * .37));
+  float foam = surf.foam;
+  tint = mix(tint, vec3(.16,.88,.82), .47 * surf.crest);
   float contact = texture2D(contacts,uv).r - .5;
-  float edge = .075 + .12 * chop.b + .03 * pulse;
+  float edge = .06 + .13 * chop.b + .04 * surf.crest;
   foam = max(foam, 1. - smoothstep(edge,edge + aa,contact));
 
   vec2 delta = p - hull.xy;
@@ -177,11 +175,13 @@ void main() {
   tint *= .88 + .12 * smoothstep(-.04,.36,side);
   float hullAA = clamp(fwidth(side) * .80,.016,.048);
   float film = crestBand(side,.06 + .08*chop.b,.042,hullAA) * smoothstep(-.03,.03,side);
-  foam = max(foam, film * (.48 + .52 * breaker));
+  foam = max(foam, film * (.48 + .52 * hullRipple));
   float shade = getShadowMask();
   tint *= mix(vec3(.42,.61,.71),vec3(1.),shade);
   tint = mix(tint, oceanPalette[4] * 1.22, foam);
-  float clearWater = (.64 - .62 * smoothstep(1.25,4.6,path)) *
+  // Soften the submerged edge of the beach mesh as it meets the sand bed.
+  float transmission = .17 + .83 * smoothstep(.45,2.35,d);
+  float clearWater = transmission * (.64 - .62 * smoothstep(1.25,4.6,path)) *
     smoothstep(.16,.56,normalize(cameraPosition - surface).y);
   gl_FragColor = vec4(tint, 1. - clearWater * (1. - foam));
   #include <tonemapping_fragment>

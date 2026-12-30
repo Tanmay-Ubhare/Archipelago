@@ -47,7 +47,7 @@ export function bakeWaterContacts(objects:readonly Object3D[], low:boolean){
   for(const object of objects){
     object.updateWorldMatrix(true,true)
     object.traverse(mesh=>{
-      if(!(mesh instanceof InstancedMesh))return
+      if(!(mesh instanceof InstancedMesh)||mesh.userData.moving)return
       const type=mesh.geometry.type
       if(type!=='CylinderGeometry'&&type!=='DodecahedronGeometry'&&!mesh.userData.isRock)return
       for(let i=0;i<mesh.count;i++){

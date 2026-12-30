@@ -7,13 +7,25 @@ test('marked passages clear the hull and cached scenery survives repeated travel
   const vite=await createServer({server:{middlewareMode:true,watch:null,hmr:false,ws:false},optimizeDeps:{noDiscovery:true}})
   t.after(()=>vite.close())
   const {addHarbour}=await vite.ssrLoadModule('/src/sea/harbour.ts')
-  const {clearLeg,geographicRoutes,passages,raceCircuit,routeGates,planPassage}=await vite.ssrLoadModule('/src/sea/routes.ts')
+  const {sights,clearLeg,geographicRoutes,passages,raceCircuit,routeGates,planPassage}=await vite.ssrLoadModule('/src/sea/routes.ts')
   const {explorationSites}=await vite.ssrLoadModule('/src/sea/geography.ts')
   const {hull}=await vite.ssrLoadModule('/src/sea/collisions.ts')
   const {destinations,world}=await vite.ssrLoadModule('/src/sea/world.ts')
   const {prepareTravel}=await vite.ssrLoadModule('/src/sea/chart.ts')
   const scene=new Scene()
   const harbour=addHarbour(scene)
+  await t.test('every scenic viewpoint has a clear course from Home',()=>{
+    for(const sight of sights){
+      assert.ok(scene.getObjectByName(sight.name),sight.name)
+      const path=planPassage(world.home.spawn,sight.id,harbour.bounds)
+      assert.deepEqual(path.at(-1),sight.dock,sight.name)
+      let start=world.home.spawn
+      for(const end of path){
+        assert.ok(clearLeg(start,end,harbour.bounds),sight.name)
+        start=end
+      }
+    }
+  })
   const fishing=explorationSites.fishing
   assert.equal(raceCircuit[0],raceCircuit.at(-1))
   assert.ok(harbour.bounds.clear(fishing.spawn,.24))

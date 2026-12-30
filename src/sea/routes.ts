@@ -1,71 +1,69 @@
 import type { Boundaries } from './collisions'
 import type { Pose } from './simulation'
-import { destinations, world, type DestinationId } from './world'
-import { explorationSites } from './geography'
+import { destinations, world } from './world'
+import { explorationSites, landmarks } from './geography'
 
 type Point = Readonly<Pick<Pose,'x'|'z'>>
 const point = (x:number,z:number):Point => ({x,z})
-const south = point(0,23)
-const westernBend = point(-64,23)
-const east = point(0,-9)
-const observatoryBend = point(52,-9)
-const basinNorth = point(0,-50)
-const projectEast = point(29,-76)
-const authorityApproach = point(61,-108)
-const lighthouseBend = point(52,42)
-const northReturn = point(58,-124)
-const raceGate = point(-119,16)
-const wreckMouth = point(-49,38)
-const fishingMouth = point(79,5)
-const mangroveSouth = explorationSites.mangroves.anchor
+const south=point(0,24)
+const basinNorth=point(0,-54)
+const west=point(-63,1)
+const east=point(43,-45)
+const inlet=point(82,-47)
+const authorityApproach=point(32,-98)
+const raceGate=point(-166,-69)
+const channel=explorationSites.mangroves.anchor
 export const passages = [
-  {id:'projects', points:[world.home.dock,basinNorth,world.projects.dock]},
-  {id:'technology', points:[world.home.dock,east,observatoryBend,world.technology.dock]},
-  {id:'experience', points:[basinNorth,projectEast,point(43,-94),authorityApproach,world.experience.dock]},
-  {id:'open-source', points:[world.home.dock,south,point(-8,39),wreckMouth,westernBend,world['open-source'].dock]},
-  {id:'lighthouse', points:[world.home.dock,south,point(28,29),lighthouseBend,world.lighthouse.dock]},
+  {id:'projects',points:[world.home.dock,basinNorth,world.projects.dock]},
+  {id:'technology',points:[basinNorth,east,inlet,point(91,-62),point(101,-61),world.technology.dock]},
+  {id:'experience',points:[basinNorth,point(32,-72),authorityApproach,world.experience.dock]},
+  {id:'open-source',points:[world.home.dock,south,point(-42,24),west,world['open-source'].dock]},
+  {id:'lighthouse',points:[basinNorth,east,inlet,point(82,-6),world.lighthouse.dock]},
 ] as const
 
-// The closed water circuit runs around the northern barriers and returns south
-// between the west coast and the Shipyard ridge. Timed racing uses a later stage.
+// Independent western lagoon, with the grandstand inside the return bend.
 export const raceCircuit = [
-  raceGate, point(-120,-18), point(-127,-56), point(-132,-105), point(-131,-140),
-  point(-124,-153), point(-107,-161), point(-88,-160), point(-72,-149), point(-55,-141),
-  point(-42,-142), point(-29,-153), point(-12,-162), point(9,-162), point(28,-154),
-  point(48,-147), point(62,-149), point(77,-159), point(94,-162), point(106,-157),
-  point(109,-146), point(101,-133), point(83,-126), northReturn, point(24,-125),
-  point(-14,-124), point(-43,-125), point(-64,-116), point(-93,-110), point(-106,-101),
-  point(-107,-73), point(-105,-41), point(-103,-10), point(-100,20), westernBend,
-  point(-52,37), point(-52,50), point(-60,59), point(-81,64), point(-101,62),
-  point(-112,54), point(-115,38), raceGate,
+  raceGate,point(-166,-89),point(-162,-96),point(-151,-98),point(-141,-94),
+  point(-130,-82),point(-126,-73),point(-130,-65),point(-140,-61),
+  point(-153,-62),point(-161,-64),raceGate,
 ] as const
-export const raceMark = point(-119.6,-4)
+export const raceMark=point(-166,-79)
 
 export const geographicRoutes = [
   {id:'race',points:raceCircuit},
-  {id:'northern-connection',points:[authorityApproach,northReturn]},
-  {id:'shipyard-connection',points:[westernBend,raceGate]},
-  {id:'wreck',points:[westernBend,wreckMouth,explorationSites.wreck.anchor]},
-  {id:'waterfall',points:[lighthouseBend,point(44,33),explorationSites.waterfall.anchor]},
-  {id:'fishing',points:[observatoryBend,point(70,-8),fishingMouth,explorationSites.fishing.dock]},
-  {id:'mangrove-shortcut',points:[fishingMouth,point(71,12),mangroveSouth,point(65,32),world.lighthouse.dock]},
+  {id:'race-connection',points:[channel,point(-121,-14),point(-133,-28),point(-146,-48),raceGate]},
+  {id:'wreck',points:[channel,explorationSites.wreck.anchor]},
+  {id:'waterfall',points:[inlet,point(69,-50),explorationSites.waterfall.anchor]},
+  {id:'fishing',points:[inlet,point(86,-35),explorationSites.fishing.dock]},
+  {id:'mangrove-shortcut',points:[west,point(-87,-5),channel]},
+  {id:'northern-connection',points:[world.experience.dock,point(22,-118),point(18,-140),point(-12,-144)]},
 ] as const
 
-// Orient red on port and green on starboard when inbound to the named harbour.
 export const routeGates = [
-  { id:'projects', x:0,z:-18,dx:0,dz:-1,span:6 },
-  { id:'projects', x:0,z:-46,dx:0,dz:-1,span:6 },
-  { id:'technology', x:34,z:-9,dx:1,dz:0,span:5.2 },
-  { id:'experience', x:51,z:-100,dx:.8,dz:-.6,span:5.2 },
-  { id:'open-source', x:-64,z:16,dx:0,dz:-1,span:5 },
-  { id:'lighthouse', x:54,z:42,dx:1,dz:0,span:6.2 },
+  {id:'projects',x:0,z:-18,dx:0,dz:-1,span:6},
+  {id:'projects',x:0,z:-46,dx:0,dz:-1,span:6},
+  {id:'technology',x:46,z:-45,dx:1,dz:0,span:5.2},
+  {id:'experience',x:32,z:-94,dx:0,dz:-1,span:6},
+  {id:'open-source',x:-64,z:-11,dx:0,dz:-1,span:5.5},
+  {id:'lighthouse',x:82,z:-11,dx:0,dz:1,span:5.4},
 ] as const
 
 export const buoyStations = routeGates.flatMap(gate=>[-1,1].map(side=>({
   id:gate.id, x:gate.x-gate.dz*gate.span*side, z:gate.z+gate.dx*gate.span*side, port:side<0,
 })))
 
-const markedRoutes = [...passages,...geographicRoutes].map(route=>route.points)
+const markedRoutes: (readonly Point[])[] = [...passages,...geographicRoutes].map(route=>route.points)
+// Sightseeing stops are open-water viewpoints, never interactive berths.
+const viewpoints = {
+  mill:point(38,-35), mine:point(-36,-99), base:point(-117,-106),
+  fire:point(2,-147), atoll:point(-87,9), ruins:point(56,40),
+  cove:explorationSites.wreck.anchor, fish:explorationSites.fishing.dock,
+  falls:explorationSites.waterfall.anchor, roots:channel, race:raceGate,
+} satisfies Record<keyof typeof landmarks,Point>
+export const sights=Object.entries(landmarks).map(([id,site])=>({
+  ...site,id,dock:viewpoints[id as keyof typeof viewpoints],interactionRadius:4,
+}))
+markedRoutes.push([south,point(13,44),viewpoints.ruins],[raceCircuit[4],viewpoints.base])
 const nodes = [...new Set<Point>(markedRoutes.flat())]
 const distance=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z)
 const lanes=markedRoutes.flatMap(points=>points.slice(1).map((b,i)=>[points[i],b] as const))
@@ -83,8 +81,8 @@ export function clearLeg(a:Point,b:Point,bounds:Boundaries,margin=.24) {
 }
 
 // An offshore boat can join any visible station. Built passages connect the rest.
-export function planPassage(start:Point,id:DestinationId,bounds:Boundaries):readonly Point[] {
-  const dock=destinations.find(d=>d.id===id&&d.enabled)
+export function planPassage(start:Point,id:string,bounds:Boundaries):readonly Point[] {
+  const dock=destinations.find(d=>d.id===id&&d.enabled) ?? sights.find(s=>s.id===id)
   if(!dock)return []
   if(clearLeg(start,dock.dock,bounds))return [dock.dock]
   const enabledDocks = new Set<Point>(destinations.filter(d=>d.enabled).map(d=>d.dock))
@@ -93,6 +91,13 @@ export function planPassage(start:Point,id:DestinationId,bounds:Boundaries):read
   const costs=new Map<Point,number>()
   const next=new Map<Point,Point>()
   costs.set(dock.dock,0)
+  if(!remaining.has(dock.dock)){
+    for(const node of accessible){
+      if(!clearLeg(node,dock.dock,bounds))continue
+      costs.set(node,distance(node,dock.dock))
+      next.set(node,dock.dock)
+    }
+  }
   while(remaining.size) {
     let here:Point|undefined
     let cost=Infinity

@@ -4,6 +4,8 @@ import { Geometry, randomSequence } from './geometry'
 import { coasts, destinations, radius } from './world'
 import { frame, available } from './chart'
 import { raceCircuit } from './routes'
+import { buildLandmarks } from './landmarks'
+import { landmarks } from './geography'
 import type { Pose } from './simulation'
 
 // One metre in the ocean is one unit on the chart. Compensate the inclined
@@ -42,12 +44,16 @@ export function relief(signal:AbortSignal){
         const [u,v]=points[j],[a,b]=points[k]
         if((v>z)!==(b>z)&&x<(a-u)*(z-v)/(b-v)+u)inside=!inside
       }
-      if(!inside)continue
+      if(!inside || Object.values(landmarks).some(({anchor})=>Math.hypot(anchor.x-x,anchor.z-z)<10))continue
       const r=.8+random()*1.86
       miniature.rock([x,2.5,z],[r,r*1.27,r],[0x366138,0x537f33,0xacc644,0x217563,0xd77643][i%5],[0,i,.1])
     }
   }
   const pins=new Map<string,ReturnType<Geometry['build']>>()
+  const sights=buildLandmarks()
+  sights.update(0)
+  sights.coast.position.y=2.5
+  stage.add(sights.coast)
   for(const d of destinations){
     if(!available(d.id))continue
     for(const [a,b,c,e] of d.boundaries.piers)miniature.box([(a+c)/2,2,(b+e)/2],[c-a,1,e-b],0xad7241)
@@ -99,11 +105,11 @@ export function relief(signal:AbortSignal){
   return (renderer:WebGLRenderer,plot:HTMLElement,pose:Pose,selection:string|undefined,zoom:number)=>{
     const r=plot.getBoundingClientRect(),canvas=renderer.domElement
     const x=frame.x+frame.width/2,z=frame.z+frame.height/2
-    camera.position.set(x,360,z+150)
+    camera.position.set(x,300,z+289)
     camera.lookAt(x,0,z)
     camera.right=frame.width/(2*zoom)
     camera.left=-camera.right
-    camera.top=frame.height*12/(26*zoom)
+    camera.top=frame.height*.72/(2*zoom)
     camera.bottom=-camera.top
     camera.updateProjectionMatrix()
     for(const [id,pin] of pins)pin.position.y=id===selection?7:2

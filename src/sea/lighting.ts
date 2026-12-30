@@ -3,7 +3,7 @@ import { coastalPalette } from './coastalPalette'
 import { coastalBackdrop } from './backdrop'
 
 // Bright high daylight sun casts soft blue-tinted shadows across clear shallow water.
-const elevation = MathUtils.degToRad(56), bearing = MathUtils.degToRad(216)
+const elevation = MathUtils.degToRad(49), bearing = MathUtils.degToRad(216)
 export const sunDirection = new Vector3(Math.cos(elevation)*Math.cos(bearing),
   Math.sin(elevation), Math.cos(elevation)*Math.sin(bearing))
 export const sunTint = new Color(coastalPalette.sun)
@@ -83,7 +83,7 @@ export function lightHarbour(scene: Scene, low: boolean) {
   sky.frustumCulled = false
   sky.renderOrder = 900
 
-  const sun = new DirectionalLight(sunTint, 2.62)
+  const sun = new DirectionalLight(sunTint, 2.88)
   sun.castShadow = true
   const size = low ? 2048 : 4096
   const width = 126, height = 116
@@ -92,19 +92,19 @@ export function lightHarbour(scene: Scene, low: boolean) {
     left: -width / 2, right: width / 2, top: height / 2, bottom: -height / 2, near: 1, far: 175,
   })
   sun.shadow.camera.updateProjectionMatrix()
-  sun.shadow.radius = low ? 1 : .85
+  sun.shadow.radius = low ? 2 : 3.85
   // The shore has double-sided, faceted bands. Prefer a small depth
   // offset so their back-facing vertex normals do not pull the bias
   // into the surface. Baked deck contacts cover the nearest joins.
-  sun.shadow.bias = -.00024
+  sun.shadow.bias = -.00032
   sun.shadow.normalBias = .035
-  sun.shadow.intensity = .96
+  sun.shadow.intensity = .91
   sun.shadow.autoUpdate = false
 
-  // Warm overhead fill and lagoon bounce keep shaded planes readable.
+  // Cool sky fill and lagoon bounce keep shaded planes readable.
   scene.add(sky, coastalBackdrop(), sun, sun.target,
-    new HemisphereLight(coastalPalette.skylight, coastalPalette.bounce, 1.46),
-    new AmbientLight(coastalPalette.shadow, .43))
+    new HemisphereLight(coastalPalette.skylight, coastalPalette.bounce, 1.53),
+    new AmbientLight(coastalPalette.shadow, .34))
 
   const right = new Vector3(0, 1, 0).cross(sunDirection).normalize()
   const up = new Vector3().crossVectors(sunDirection, right)

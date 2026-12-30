@@ -69,16 +69,18 @@ export const lightCoast = {
   }),
 } satisfies Coast
 
+// Share the scalloped waterline with the beach mesh, mask and hull boundary.
+export function sampleCoastRadius(a: number) {
+  return .91 + .080 * Math.cos(2*a - .45) + .050 * Math.sin(3*a + .75)
+    - .145 * pocket(a,2.35,.52) - .115 * pocket(a,-.78,.48)
+    + .029 * Math.cos(7*a + .64) + .018 * Math.sin(11*a - .36) + .01 * Math.cos(17*a)
+}
+
 export const sampleIslandCoast = {
   x: 22.0, z: -25.4, rx: 12.2, rz: 11.0, height: 3.4,
   outline: Array.from({ length: 128 }, (_, i) => {
     const a = i * Math.PI * 2 / 128
-    // Twice-scale smooth double-cove organic silhouette with rounded points.
-    const r = .91
-      + .080 * Math.cos(2 * a - .45)
-      + .050 * Math.sin(3 * a + .75)
-      - .145 * pocket(a, 2.35, .52)
-      - .115 * pocket(a, -.78, .48)
+    const r = sampleCoastRadius(a)
     return [22.0 + 12.2 * r * Math.cos(a), -25.4 + 11.0 * r * Math.sin(a)]
   }),
 } satisfies Coast
@@ -102,14 +104,16 @@ export const nwChannelCoast = {
 } satisfies Coast
 
 // Keep the construction order fixed for the seeded shoreline and rock meshes.
+export const labFrame=siteFrame(49,-52)
+export const yardFrame=siteFrame(0,-19)
 export const originalCoasts: Coast[] = [
   homeCoast,
   nearRightCoast,
   sampleIslandCoast,
   nwChannelCoast,
   { x: -3, z: -90, rx: 26, rz: 17, height: 2.1 },
-  { x: 56, z: -52, rx: 27, rz: 27, height: 6 },
-  { x: -68, z: -47, rx: 26, rz: 32, height: 8 },
+  { ...labFrame.point(56,-52), rx: 27, rz: 27, height: 6 },
+  { ...yardFrame.point(-68,-47), rx: 26, rz: 32, height: 8 },
 ]
 export const authorityCoast = {
   x:86,z:35,rx:13,rz:11,height:2.45,
@@ -119,8 +123,8 @@ export const authorityCoast = {
     return [86+13*r*Math.cos(a),35+11*r*Math.sin(a)]
   }),
 } satisfies Coast
-export const authorityFrame = siteFrame(9, -143)
-export const lighthouseFrame = siteFrame(20, 88, -1)
+export const authorityFrame = siteFrame(-31, -151)
+export const lighthouseFrame = siteFrame(35, 69, -1)
 const placedLightCoast = lighthouseFrame.coast(lightCoast)
 const placedAuthorityCoast = authorityFrame.coast(authorityCoast)
 export const coasts: Coast[] = [...originalCoasts, placedLightCoast, placedAuthorityCoast, ...geographyCoasts]
@@ -166,6 +170,20 @@ export const lighthouseSource = {
   camera:{eye:[0,2.96,3.65],target:[0,2.96,0]},
   boundaries:{land:lightCoast,piers:[[-65,42.5,-56.5,49.5],[-58,49.5,-56.5,55]]},
 } as const satisfies Destination
+export const labSource = {
+    ...berth('technology', 'Technology Observatory', 'skills', 52, -15, 0, -1),
+    enabled: true, spawn: { x: 52, z: -12.5, yaw: 0 },
+    focus: { x: 49.1, z: -23.5 }, marker: { x: 48, z: -20 },
+    camera: consoleFrame,
+    boundaries: { land: coasts[5], piers: [[46,-31,58,-19.5]] },
+} as const satisfies Destination
+export const yardSource = {
+    ...berth('open-source','Open Source Shipyard','open-source',-64,-4,0,-1),
+    enabled:content.contributions.length>0, spawn:{x:-64,z:-1.5,yaw:0},
+    focus:{x:-65.15,z:-13}, marker:{x:-59.7,z:-9.2},
+    camera:consoleFrame,
+    boundaries:{land:coasts[6],piers:[[-71,-24,-57,-8.5],[-57,-13.4,-53,-11.3],[-84,-22,-71,-10.4]]},
+} as const satisfies Destination
 export const world = {
   home: {
     ...berth('home', 'Home Harbour', 'about', 0, 0, 0, 1),
@@ -200,22 +218,9 @@ export const world = {
       ],
     },
   },
-  // The draft eastern and western berths were inside the existing headlands.
-  technology: {
-    ...berth('technology', 'Technology Observatory', 'skills', 52, -15, 0, -1),
-    enabled: true, spawn: { x: 52, z: -12.5, yaw: 0 },
-    focus: { x: 49.1, z: -23.5 }, marker: { x: 48, z: -20 },
-    camera: consoleFrame,
-    boundaries: { land: coasts[5], piers: [[46,-31,58,-19.5]] },
-  },
+  technology: placeDestination(labSource, labFrame, coasts[5]),
   experience: placeDestination(authoritySource, authorityFrame, placedAuthorityCoast),
-  'open-source': {
-    ...berth('open-source','Open Source Shipyard','open-source',-64,-4,0,-1),
-    enabled:content.contributions.length>0, spawn:{x:-64,z:-1.5,yaw:0},
-    focus:{x:-65.15,z:-13}, marker:{x:-59.7,z:-9.2},
-    camera:consoleFrame,
-    boundaries:{land:coasts[6],piers:[[-71,-24,-57,-8.5],[-57,-13.4,-53,-11.3],[-84,-22,-71,-10.4]]},
-  },
+  'open-source': placeDestination(yardSource, yardFrame, coasts[6]),
   lighthouse: placeDestination(lighthouseSource, lighthouseFrame, placedLightCoast),
   // Reserve water inside the existing western and southern world limits.
   secret: berth('secret', 'Secret Island', 'exploration', -99, 55, -1, 0),

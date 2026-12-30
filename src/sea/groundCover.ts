@@ -1,15 +1,15 @@
 import {
   BufferAttribute, BufferGeometry, Color, DoubleSide, Euler, Group,
-  InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3,
+  IcosahedronGeometry, InstancedMesh, Matrix4, MeshDepthMaterial, MeshStandardMaterial, Quaternion, Vector3,
 } from 'three'
 import { coastWind } from './coastWind'
 import type { Point } from './geometry'
 import type { WindUniform } from './foliage'
 import { GrassTuftBuilder } from './grass'
 
-const fernPalette = [0x4b6223, 0x5c742b, 0x6c8433, 0x556b28] as const
-const flowerHeadPalette = [0xfff0c8, 0xf47a78, 0xf2b138, 0xffd27a] as const
-const bushPalette = [0x7a0c28, 0xf47a78, 0xd9a525, 0xe8732a, 0x6b7c32] as const
+const fernPalette = [0x1a8251, 0x4caa46, 0x86c847, 0x219254] as const
+const flowerHeadPalette = [0xfff4cf, 0xff425f, 0xff8036, 0xffc429, 0xf22a85] as const
+const bushPalette = [0x14754c, 0x3ab451, 0x8acb42, 0x36aa73, 0x1b9051] as const
 
 let sharedFernGeo: BufferGeometry | undefined
 function fernGeometry() {
@@ -48,36 +48,41 @@ function fernGeometry() {
 let sharedFlowerGeo: BufferGeometry | undefined
 function flowerGeometry() {
   if (sharedFlowerGeo) return sharedFlowerGeo
-  // Small cluster of 3 angled tiny blossoms on slender stems.
-  const positions: number[] = []
-  const indices: number[] = []
-  const stems = [
-    [0, .28, 0, .065],
-    [-.09, .22, .07, .055],
-    [.08, .24, -.06, .055],
-  ] as const
-  for (let s = 0; s < stems.length; s++) {
-    const [bx, by, bz, r] = stems[s]
-    const base = s * 5
-    // Inverted tiny pyramid blossom head catching warm light.
-    positions.push(
-      bx, by - .04, bz,
-      bx - r, by + .02, bz - r,
-      bx + r, by + .02, bz - r,
-      bx + r, by + .02, bz + r,
-      bx - r, by + .02, bz + r,
-    )
-    indices.push(
-      base, base + 1, base + 2,
-      base, base + 2, base + 3,
-      base, base + 3, base + 4,
-      base, base + 4, base + 1,
-      base + 1, base + 4, base + 3,
-      base + 1, base + 3, base + 2,
-    )
+  // Three cupped, five-petal blooms. The stem and pollen retain their
+  // own colours while petals take the tint of the surrounding patch.
+  const positions: number[] = [], colors: number[] = [], indices: number[] = []
+  function vertex(x: number,y: number,z: number,tint: number) {
+    positions.push(x,y,z)
+    const c = new Color(tint)
+    colors.push(c.r,c.g,c.b)
+    return positions.length / 3 - 1
+  }
+  for (const [x,y,z,r] of [[0,.59,0,.236],[-.28,.46,.14,.19],[.24,.38,-.18,.205]]) {
+    const base = vertex(-.018,0,0,0x23713d)
+    vertex(.018,0,0,0x23713d)
+    vertex(x+.015,y,z,0x61a447)
+    vertex(x-.015,y,z,0x61a447)
+    indices.push(base,base+1,base+2,base,base+2,base+3)
+    const heart = vertex(x,y+.09,z,0xffcf32)
+    for (let j = 0; j < 5; j++) {
+      const a = j*Math.PI*.4 + y*7, dx = Math.cos(a)*r, dz = Math.sin(a)*r
+      const petal = (t: number,w: number,h: number,c = 0xffffff) =>
+        vertex(x+dx*t-dz*w,y+r*h+dz*t*.24,z+dz*t+dx*w,c)
+      const start = petal(0,0,0)
+      petal(.66,-.46,.21)
+      petal(1,-.23,.32)
+      petal(1,.23,.36)
+      petal(.66,.46,.17)
+      petal(.64,0,.12)
+      for (let k=0;k<5;k++) indices.push(start+5,start+(k+1)%5,start+k)
+      const core = petal(.22,-.16,.075,0xffa819)
+      petal(.22,.16,.075,0xffbf21)
+      indices.push(heart,core+1,core)
+    }
   }
   const geo = new BufferGeometry()
   geo.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3))
+  geo.setAttribute('color', new BufferAttribute(new Float32Array(colors), 3))
   geo.setIndex(indices)
   geo.computeVertexNormals()
   sharedFlowerGeo = geo
@@ -113,6 +118,7 @@ export class GroundCoverBuilder {
   readonly grass = new GrassTuftBuilder()
   private ferns: { matrix: Matrix4; color: number }[] = []
   private flowers: { matrix: Matrix4; color: number }[] = []
+  private cores: { matrix: Matrix4; color: number }[] = []
   private bushCards: { matrix: Matrix4; color: number }[] = []
   private readonly low: boolean
   private readonly pos = new Vector3()
@@ -166,6 +172,22 @@ export class GroundCoverBuilder {
       const cy = y + r * (.54 + (l === 0 ? .10 : 0))
       const cz = z + Math.sin(a) * dist
 
+      // A dark inner mass grounds the outer sprays of leaves.
+      this.cores.push({
+        matrix: new Matrix4().makeScale(r*.89,r*.79,r*.86).setPosition(cx,cy,cz),
+        color: this.tint.setHex(primary).multiplyScalar(.56).getHex(),
+      })
+      if (paletteIndex % 3 !== 2 && l < 2) {
+        const bloom = flowerHeadPalette[Math.abs(paletteIndex) % flowerHeadPalette.length]
+        for (let j=0;j<3;j++) {
+          const angle = a + j*2.4
+          const size = Math.min(1.32,r * (1.48 + j*.17))
+          const matrix = new Matrix4().makeRotationY(angle).scale(this.scl.setScalar(size))
+          matrix.setPosition(cx + .53*r*Math.cos(angle),cy+.15*r,cz+.53*r*Math.sin(angle))
+          this.flowers.push({matrix,color:bloom})
+        }
+      }
+
       for (let i = 0; i < cardsPerLobe; i++) {
         const t = (i + .5) / cardsPerLobe
         const ny = 1 - 2 * t
@@ -180,7 +202,7 @@ export class GroundCoverBuilder {
         this.align.setFromUnitVectors(this.up, this.outward)
         this.euler.set((random() - .5) * .75, random() * Math.PI * 2, (random() - .5) * .7)
         this.quat.setFromEuler(this.euler).premultiply(this.align)
-        const cs = Math.max(.42, r * (.86 + .32 * random()))
+        const cs = Math.max(.42, r * (1.48 + .69 * random()))
         this.scl.setScalar(cs)
         const matrix = new Matrix4().compose(this.pos, this.quat, this.scl)
         this.tint.setHex(random() < .62 ? primary : secondary)
@@ -211,8 +233,12 @@ export class GroundCoverBuilder {
       castShadow: boolean,
     ) => {
       if (!items.length) return
-      const mat = new MeshStandardMaterial({ roughness: .82, flatShading: true, side: DoubleSide })
-      mat.onBeforeCompile = shader => {
+      const blooms = geo === sharedFlowerGeo
+      const mat = new MeshStandardMaterial({ roughness: .82, flatShading: true, side: DoubleSide, vertexColors: blooms })
+      const animate: MeshStandardMaterial['onBeforeCompile'] = shader => {
+        if (blooms) shader.vertexShader = shader.vertexShader.replace('#include <color_vertex>', `#include <color_vertex>
+          // Only the white petal vertices inherit the instance tint.
+          if (color.b < .99) vColor.rgb = color;`)
         shader.uniforms.coverWind = wind
         shader.vertexShader = shader.vertexShader
           .replace('#include <common>', '#include <common>\nuniform float coverWind;')
@@ -223,13 +249,21 @@ export class GroundCoverBuilder {
               pivot = instanceMatrix * pivot;
             #endif
             pivot = modelMatrix * pivot;
-            float tip = smoothstep(-.05, .30, position.y);
-            float gust = sin(coverWind * 1.5 + pivot.x * .6 + pivot.z * .5);
-            transformed.x += tip * gust * ${swayAmp.toFixed(3)} * ${coastWind.x};
-            transformed.z += tip * gust * ${swayAmp.toFixed(3)} * ${coastWind.z};
+            float tip = smoothstep(.0, .44, position.y);
+            float phase = coverWind * 1.34 - dot(pivot.xz,vec2(${coastWind.x},${coastWind.z}))*.39;
+            float gust = .78*sin(phase) + .22*sin(phase*2.2);
+            vec3 bend = vec3(${coastWind.x},.09,${coastWind.z}) * tip * gust * ${swayAmp.toFixed(3)};
+            transformed += transpose(mat3(instanceMatrix)) * bend / dot(instanceMatrix[0].xyz,instanceMatrix[0].xyz);
           `)
       }
+      mat.onBeforeCompile = animate
+      mat.customProgramCacheKey = () => 'cover/' + swayAmp
       const mesh = new InstancedMesh(geo, mat, items.length)
+      if (castShadow) {
+        mesh.customDepthMaterial = new MeshDepthMaterial()
+        mesh.customDepthMaterial.onBeforeCompile = animate
+        mesh.customDepthMaterial.customProgramCacheKey = mat.customProgramCacheKey
+      }
       mesh.name = partName
       mesh.castShadow = castShadow
       mesh.receiveShadow = shadows
@@ -243,8 +277,9 @@ export class GroundCoverBuilder {
     }
 
     buildPart(name + ' · ferns', fernGeometry(), this.ferns, .032, false)
-    buildPart(name + ' · flowers', flowerGeometry(), this.flowers, .024, false)
-    buildPart(name + ' · bushes', bushCardGeometry(), this.bushCards, .028, shadows)
+    buildPart(name + ' · flowers', flowerGeometry(), this.flowers, .072, false)
+    if (this.cores.length) buildPart(name + ' · shrub cores', new IcosahedronGeometry(1,0),this.cores,.012,shadows)
+    buildPart(name + ' · bushes', bushCardGeometry(), this.bushCards, .06, shadows)
 
     return group
   }

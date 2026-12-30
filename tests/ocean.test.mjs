@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { DataUtils, Group, LinearFilter, NoColorSpace, ShapeUtils, Vector2 } from 'three'
+import { DataUtils, Group, LinearFilter, Mesh, MeshStandardMaterial, NoColorSpace, ShaderLib, ShapeUtils, Vector2 } from 'three'
 import { createServer } from 'vite'
 
 test('shore field follows the island outlines and stays fixed while the water grid snaps', async t => {
@@ -10,6 +10,11 @@ test('shore field follows the island outlines and stays fixed while the water gr
   })
   t.after(() => vite.close())
   const { coasts } = await vite.ssrLoadModule('/src/sea/islands.ts')
+  const { sampleIslandCoast } = await vite.ssrLoadModule('/src/sea/world.ts')
+  const { sampleHeroSand } = await vite.ssrLoadModule('/src/sea/sampleIsland.ts')
+  for (const [x,z] of sampleIslandCoast.outline) {
+    assert.ok(Math.abs(sampleHeroSand(x,z).t - 1) < 1e-6, 'sand must follow the collision ring')
+  }
   const { createWater, radius } = await vite.ssrLoadModule('/src/sea/water.ts')
   const { Geometry } = await vite.ssrLoadModule('/src/sea/geometry.ts')
   const fixtures = new Geometry()
@@ -24,6 +29,14 @@ test('shore field follows the island outlines and stays fixed while the water gr
     const surface = water.mesh.getObjectByName('Lagoon')
     const bed = water.mesh.getObjectByName('Submerged sand')
     const uniforms = surface.material.uniforms
+    const beach = new Mesh(undefined, new MeshStandardMaterial({ vertexColors: true }))
+    const shader = { ...ShaderLib.standard, uniforms: {} }
+    water.bindBeach([beach])
+    beach.material.onBeforeCompile(shader)
+    assert.equal(shader.uniforms.beachTime, uniforms.seconds)
+    assert.equal(shader.uniforms.beachNoise, uniforms.ripples)
+    assert.equal(shader.uniforms.beachMask, uniforms.shore)
+    assert.equal(shader.uniforms.beachRegion, uniforms.region)
     const mask = uniforms.shore.value
     const region = uniforms.region.value
     assert.equal(water.shoreline.texture, mask)

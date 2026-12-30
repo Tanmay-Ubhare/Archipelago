@@ -6,6 +6,7 @@ import { components, offsets, waveHeight } from './waves'
 import { sunDirection } from './lighting'
 import { Geometry, randomSequence, type Point } from './geometry'
 import { limestoneStart } from './rockKit'
+import { bindBeach } from './shoreBreak'
 import { bakeWaterContacts } from './waterContacts'
 
 export { radius, type Coast } from './oceanFields'
@@ -140,6 +141,7 @@ export function createWater(coasts: Coast[], low = typeof navigator !== 'undefin
   const mesh = new Group()
   mesh.add(sand, reefShelves(coasts, shoreDistance), water)
   return {
+    bindBeach: (objects: readonly Object3D[]) => bindBeach(objects, surface.uniforms),
     mesh, sample, shoreline: { texture: mask, region: shoreRegion, distance: shoreDistance },
     heightAt(x: number, z: number) {
       const distance = Math.hypot(x - hull.value.x, z - hull.value.y)

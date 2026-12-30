@@ -1,6 +1,6 @@
 import { CylinderGeometry, Group, Mesh, MeshStandardMaterial } from 'three'
 import { Geometry, type Point } from './geometry'
-import { world } from './world'
+import { labSource } from './world'
 
 const teal = 0x22545a, iron = 0x193940, plaster = 0xffead0
 const copper = 0xb37548, brass = 0xd7a358, wood = 0x835332
@@ -72,7 +72,7 @@ export function observatory() {
   }
   mount.add(optic.build('Survey telescope',true,.4))
   // Landing and stepped, laterite-faced ramp from the headland terrace.
-  const [west,north,east,south]=world.technology.boundaries.piers[0]
+  const [west,north,east,south]=labSource.boundaries.piers[0]
   for(let i=0;i<43;i++) {
     const v=north+(south-north)*(i+.5)/43
     build.box([52,1.27,v],[east-west,.2,(south-north)/43-.014],[0x97633d,0xb17a4d,0xa36b45][i%3])
@@ -186,7 +186,7 @@ export function observatory() {
   }
   const landing=shed.build('Waterfront survey pavilion',true)
   landing.scale.setScalar(.54)
-  landing.position.set(world.technology.focus.x,.67,world.technology.focus.z)
+  landing.position.set(labSource.focus.x,.67,labSource.focus.z)
   const desk=new Geometry()
   desk.beveledBox([0,3.46,-.57],[6.6,3.26,.38],wood)
   desk.beveledBox([0,3.46,-.38],[6.36,3.04,.1],brass)

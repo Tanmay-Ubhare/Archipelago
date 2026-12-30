@@ -1,10 +1,11 @@
 import { type Group, type Scene } from 'three'
 import { Boundaries } from './collisions'
-import { authorityFrame, channel, destinations, lighthouseFrame, world, type Destination } from './world'
+import { authorityFrame, labFrame, yardFrame, channel, destinations, lighthouseFrame, world, type Destination } from './world'
 import { Geometry } from './geometry'
 import { addIslands, coasts } from './islands'
 import { shapeCoastalBanks } from './coastalBanks'
 import { explorationSites } from './geography'
+import { buildLandmarks } from './landmarks'
 import { createWater } from './water'
 import { addHomeJetty, homeDockCorner } from './homeJetty'
 import { homeContactShading, shadeHomeDetail } from './homeShading'
@@ -28,6 +29,7 @@ export function addHarbour(scene: Scene, low = false) {
   const foliageWind = { value: 0 }
   const islands = addIslands(near, far, bounds, foliageWind, low)
   const coastalBanks = shapeCoastalBanks(bounds, low)
+  const landmarks = buildLandmarks(bounds)
   const villagePier = new Geometry()
   const [pierWest,pierNorth,pierEast,pierSouth] = explorationSites.fishing.pier
   bounds.rectangle(pierWest,pierNorth,pierEast,pierSouth)
@@ -43,12 +45,17 @@ export function addHarbour(scene: Scene, low = false) {
   const light = lighthouse(lighthouseFrame.collision(bounds), foliageWind, low)
   lighthouseFrame.mount(light.island)
   const lab = observatory()
+  labFrame.mount(lab.island)
   const authority = portAuthority(authorityFrame.collision(bounds), foliageWind, low)
   authorityFrame.mount(authority.island)
   const yard = shipyard()
+  yardFrame.mount(yard.island)
   const service = authorityFrame.point(67.9,42.3)
   const serviceBoat = fishingSkiff(bounds,service.x,service.z,1.55)
-  const yardBoat = fishingSkiff(bounds,-57.9,-13,1.55)
+  const yardBoat = fishingSkiff(bounds,-57.9,-32,1.55)
+  const fishingBoats = [fishingSkiff(bounds,109.91,-26.6,1.36),fishingSkiff(bounds,119.94,-25,1.28,true),
+    fishingSkiff(bounds,-90.43,31.86,1.14,true),fishingSkiff(bounds,-83.57,31.3,1.14)]
+  for(const skiff of fishingBoats)scene.add(skiff.boat,skiff.lines)
   const coastalSkiff = lighthouseFrame.point(-59,52)
   const dinghy = fishingSkiff(bounds,coastalSkiff.x,coastalSkiff.z,1.54,true)
   for (const dock of destinations) {
@@ -100,6 +107,7 @@ export function addHarbour(scene: Scene, low = false) {
     homeJetty, gate.build('Chequered race gate',false),
     far.build('Distant coast', true, .90),
     coastalBanks.terrain,
+    landmarks.coast,
     villagePier.build('Fishing Village landing', true, .68),
     port.quay,
     light.island,
@@ -110,6 +118,8 @@ export function addHarbour(scene: Scene, low = false) {
     ...life.obstacles,
   ]
   const water = createWater(coasts, low, obstacles)
+  water.bindBeach([...islands.trunks, ...coastalBanks.terrain.children, ...shore.children,
+    ...light.island.children, ...authority.island.children])
   scene.add(water.mesh, ...obstacles, coastalBanks.planting, ...islands.trunks, islands.canopies, ...life.objects, ...port.details, tender.boat, tender.lines)
   scene.add(dinghy.boat,dinghy.lines)
   scene.add(serviceBoat.boat,serviceBoat.lines)
@@ -119,7 +129,7 @@ export function addHarbour(scene: Scene, low = false) {
   function detail(spot: typeof nearDetails[number], visible: boolean) {
     if (spot.model) spot.model.visible = visible
   }
-  const skiffs=[tender,dinghy,serviceBoat,yardBoat]
+  const skiffs=[tender,dinghy,serviceBoat,yardBoat,...fishingBoats]
   const fallback:Pose={x:0,z:0,yaw:0}
   return {
     floating,
@@ -143,14 +153,15 @@ export function addHarbour(scene: Scene, low = false) {
       const near=(x:number,z:number)=>Math.hypot(x-pose.x,z-pose.z)<59
       const seconds=reduced?0:time
       foliageWind.value=seconds
+      landmarks.update(seconds)
       coastalBanks.update(pose.x,pose.z,seconds)
       if(near(0,-64))port.update(seconds)
       const beacon = world.lighthouse.boundaries.land
       if(near(beacon.x,beacon.z))light.update(seconds)
-      if(near(56,-42))lab.update(seconds)
+      if(near(world.technology.focus.x,world.technology.focus.z))lab.update(seconds)
       const clock = world.experience.boundaries.land
       if(near(clock.x,clock.z))authority.update(seconds)
-      if(near(-64,-10))yard.update(seconds)
+      if(near(world['open-source'].focus.x,world['open-source'].focus.z))yard.update(seconds)
       for(const skiff of skiffs){
         const {x,z}=skiff.boat.position
         if(near(x,z))skiff.update(water.heightAt,reduced,time,dt,wakeStrength(pose,speed,x,z))

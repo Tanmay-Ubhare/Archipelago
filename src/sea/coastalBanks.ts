@@ -1,6 +1,6 @@
 import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshDepthMaterial,
   MeshStandardMaterial, Raycaster, ShapeUtils, Vector2, Vector3 } from 'three'
-import { beachClub, dressIsland, palm } from './tropical'
+import { beachClub, dressIsland, palm, PalmGrove } from './tropical'
 import { coastalPalette } from './coastalPalette'
 import { explorationSites, geographyCoasts } from './geography'
 import { Geometry, randomSequence, type Point } from './geometry'
@@ -11,7 +11,7 @@ import { coastalFoliage } from './foliage'
 import { TreeGroveBuilder, type TreeType } from './treeKit'
 import { GroundCoverBuilder, patchDensity } from './groundCover'
 import { oliveGrassPalette } from './grass'
-import { bankPlanting, plantCoast, type VegetationPlacement } from './vegetationLayout'
+import { bankPlanting, placePlanting, plantCoast, type VegetationPlacement } from './vegetationLayout'
 
 export const shoreSeed = 481307
 type Bank = typeof geographyCoasts[number]
@@ -66,15 +66,15 @@ function defineBank(bank: Bank, bounds: Boundaries) {
   const narrow=Math.min(bank.rx,bank.rz)
   for(const {x,y:z} of plan){
     const d=distanceToBank(x,z,ring)
-    const relief=.5+.5*Math.sin(.23*x+Math.cos(z*.33)*.8)
+    const relief=.5+.5*Math.sin(.23*(x-bank.dx)+Math.cos((z-bank.dz)*.33)*.8)
     const stepWidth=Math.min(narrow*.37,2.95)*(.73+.49*relief)
     const beach=Math.min(d/Math.max(.65,stepWidth*.47),1)
     const ledge=Math.min(Math.max(0,d/Math.max(1,stepWidth)-.43),.65)/.65
     const inland=Math.min(Math.max(0,d/Math.max(1.65,stepWidth)-1),1)
     let height=-.075+.34*beach+bank.height*(.62*ledge+.22*inland)
       +inland*relief*bank.height*.16
-    if(bank.name===explorationSites.fishing.name && Math.abs(z-5.5)<2.7 && x<105.5){
-      const fit=Math.min(Math.max(0,(2.7-Math.abs(z-5.5))/.65),1)
+    if(bank.name===explorationSites.fishing.name && Math.abs(z-bank.dz-5.5)<2.7 && x-bank.dx<105.5){
+      const fit=Math.min(Math.max(0,(2.7-Math.abs(z-bank.dz-5.5))/.65),1)
       const terrace=Math.min(height,.98)
       height+=(terrace-height)*fit
     }
@@ -221,18 +221,31 @@ export function shapeCoastalBanks(bounds:Boundaries, low = false) {
   const ray=new Raycaster(new Vector3(),new Vector3(0,-1,0))
   const testPoint=new Vector3()
   for(const [index,bank] of geographyCoasts.entries()){
+    const {dx,dz}=bank
     const mesh=defineBank(bank,bounds)
     terrain.add(mesh)
     mesh.updateMatrixWorld()
+    // Frame the built terraces and the open side of the lagoon with palms.
+    const groves:Partial<Record<Bank['name'],number[][]>>={
+      'Turtle Atoll':[[-40,61,5,2,2],[-39,55,4,2.6,1.8],[-36,52,6,3.3,2],[-29,51,4.8,.3,2],
+        [-24,51,5.2,-.3,1.2],[-19,54,5.9,-1,2],[-16,60,4,-.5,1.6]],
+      'Temple beach':[[18,52,4.5,2,2],[20,49,6,1.4,1.5],[29,48,4.7,2,1.8],[33,50,5.8,.3,2]],
+      'Fishing Village':[[99,0,4.7,2.7,1.7],[109,-7,6,1,2],[112,-6,5,2,1],[120,4,5,.3,2],[119,8,4,.8,2]],
+      'Shipwreck headland':[[-86,38,6,2,2],[-83,33,6,1.6,1.6],[-78,31,5,.3,2],[-78,49,5,.3,1.5]],
+      'Lower harbour cape':[[-43,22,5.2,2.7,1.6],[-40,25,4.2,2.3,1.5],[-18,25,4.7,.3,1.8]],
+      'Western highlands':[[-38,-116,5,.7,2],[-59,-117,5,2,2],[-129,-129,5,2.3,1]],
+    }
+    const palms=groves[bank.name]?.map(([x,z,...rest])=>[x+dx,z+dz,...rest])
+    if(palms)terrain.add(dressIsland(mesh,time,palms,palms.flatMap(([x,z])=>
+      [[x+.7,z+.55,1.2],[x-.65,z+.24,.88],[x+.15,z-.92,1.07]])))
     if (bank.name === 'Waterfall headland') {
-      terrain.add(dressIsland(mesh, [[32,10,5.4,2,2],[34,6,4.7,4,1.3],[37,5,6,3.7,2.2],
-        [40,8,4,3.1,1.2],[56,9,6.1,.1,1.7],[59,12,4.6,.3,2]],
-        [[32,9,1.4],[33,10,1],[34,5,1.2],[36,4,1.3],[38,5,1.1],[39,6,1.3],[33,6,1.25]]))
+      terrain.add(dressIsland(mesh, time, [[32,10,5.4,2,2],[34,6,4.7,4,1.3],[37,5,6,3.7,2.2],
+        [40,8,4,3.1,1.2],[56,9,6.1,.1,1.7],[59,12,4.6,.3,2]].map(([x,z,...rest])=>[x+dx,z+dz,...rest]),
+        [[32,9,1.4],[33,10,1],[34,5,1.2],[36,4,1.3],[38,5,1.1],[39,6,1.3],[33,6,1.25]].map(([x,z,r])=>[x+dx,z+dz,r])))
     }
     const composition = bankPlanting[bank.name]
-    if (composition) vegetation.push(plantCoast(mesh, bank, composition, bounds))
+    if (composition) vegetation.push(plantCoast(mesh, bank, placePlanting(composition,dx,dz), bounds))
     const random=randomSequence(shoreSeed+index*1973)
-    const offsite=/peninsula|Observatory|Gallery/.test(bank.name)
     const mangrove=/mangrove/i.test(bank.name)
     const sandbar=/sandbar/i.test(bank.name)
     const cell=mangrove?2.85:3.6, sectorSize=64
@@ -243,11 +256,27 @@ export function shapeCoastalBanks(bounds:Boundaries, low = false) {
       testPoint.copy(hit.face.normal)
       return { y:hit.point.y, slope:Math.abs(testPoint.y) }
     }
-    if (bank.name === 'Southwest sandbar') terrain.add(beachClub(sample))
+    if(bank.name==='Lower harbour cape'){
+      const hedges=new GroundCoverBuilder(low)
+      for(const [x,z] of [[-39,25],[-37,29],[-33,30],[-30,30],[-25,31],[-21,30]]){
+        for(let i=-2;i<=2;i++){
+          const u=x+dx+i*.58,y=sample(u,z+dz)?.y
+          if(y===undefined||y<.4)continue
+          hedges.bush([u,y-.1,z+dz],1.25,i+2,random)
+          hedges.flower([u,y+.21,z+dz+.25],1.07,random)
+        }
+      }
+      planting.add(hedges.build('Field hedges',time,true))
+    }
+    if(bank.name==='Southwest sandbar'){
+      const club=beachClub((x,z)=>sample(x+dx,z+dz))
+      club.position.set(dx,0,dz)
+      terrain.add(club)
+    }
     if(bank.name===explorationSites.fishing.name){
       const landing=new Geometry()
       const east=explorationSites.fishing.pier[2]
-      const tread=.53, z=5.5, end=sample(east+tread*5,z)?.y??1.45
+      const tread=.53, z=5.5+dz, end=sample(east+tread*5,z)?.y??1.45
       for(let i=0;i<5;i++){
         const x=east+(i+.5)*tread, soil=sample(x,z)
         if(!soil)continue
@@ -263,7 +292,7 @@ export function shapeCoastalBanks(bounds:Boundaries, low = false) {
     }
     for(let x0=Math.floor(bank.x-bank.rx);x0<bank.x+bank.rx;x0+=sectorSize){
       for(let z0=Math.floor(bank.z-bank.rz);z0<bank.z+bank.rz;z0+=sectorSize){
-        const rocks=new Geometry()
+        const rocks=new PalmGrove(time)
         const silhouette=new Geometry()
         const grove=new TreeGroveBuilder(true)
         const edgeCover=new GroundCoverBuilder(true)
@@ -276,21 +305,20 @@ export function shapeCoastalBanks(bounds:Boundaries, low = false) {
           const hit=sample(x,z)
           if(!hit)continue
           const d=distanceToBank(x,z,bank.outline), seed=random()
-          // The approved exhibit and building footprints border these extensions.
-          if (offsite && ((bank.name.includes('Gallery') && z > -110 && x > -27)
-            || (bank.name.includes('Authority') && x < 115 && z > -118 && z < -96)
-            || (bank.name.includes('Observatory') && x < 92))) {
-            if (d > 2.8 && seed < .4 && hit.y > .56) palm(rocks,[x,hit.y,z],3 + random() * 2.3,seed * 14,1.3)
-            continue
-          }
-          if(bank.name===explorationSites.fishing.name && x<108 && Math.abs(z-5.5)<3.6)continue
-          if(/waterfall/i.test(bank.name)&&Math.abs(x-44)<4&&z>11)continue
-          if(/shipwreck/i.test(bank.name)&&x>-81&&z>34&&z<47)continue
+          const localX=x-dx,localZ=z-dz
+          if ((bank.name==='Fishing Village' && localX<119 && localZ>-5 && localZ<8) ||
+              (bank.name==='Western highlands' && (Math.hypot(x+117,z+133)<12 || Math.hypot(x+48,z+120)<9)) ||
+              (bank.name==='Volcano island' && Math.hypot(x-2,z+174)<18) ||
+              (bank.name==='Lower harbour cape' && Math.abs(localX+31)<13 && localZ>19) ||
+              (bank.name==='Shipwreck headland' && Math.abs(localX+78)<6 && Math.abs(localZ-40)<8))continue
+          if(bank.name===explorationSites.fishing.name && localX<108 && Math.abs(localZ-5.5)<3.6)continue
+          if(/waterfall/i.test(bank.name)&&Math.abs(localX-44)<4&&localZ>11)continue
+          if(/shipwreck/i.test(bank.name)&&localX>-81&&localZ>34&&localZ<47)continue
           if(!sandbar&&d>1.25&&seed<.20&&hit.y>.08){
             const r=Math.min(d*.45,.55+random()*.85)
             addRockCluster(rocks,x,hit.y-.10,z,r,random,hit.y<.28?[0x81afbd,0x91bbc1,0xb2d6d7]:coastalRockPalette,low)
           }
-          if (composition && (bank.name !== explorationSites.fishing.name || x < 115)) continue
+          if (composition && (bank.name !== explorationSites.fishing.name || localX < 115)) continue
           const phase=random()*Math.PI*2
           if(d>1.3&&d<3.5&&hit.y>.48&&hit.slope>.70){
             edgeCover.grass.clump([x,hit.y-.02,z],.85+random()*.5,random,low?1:2)

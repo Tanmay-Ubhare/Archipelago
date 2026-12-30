@@ -8,9 +8,9 @@ export const coastalPalette = {
   timber: 0x8a5a36,
   tile: 0xc4512d,
   horizon: 0xb6edf6,
-  sun: 0xfff5df,
-  shadow: 0xffddd4,
-  skylight: 0xfffaff,
+  sun: 0xffdba9,
+  shadow: 0xffe1d1,
+  skylight: 0xe4f3ff,
   bounce: 0x7acde9,
   contact: 0x352559,
 } as const

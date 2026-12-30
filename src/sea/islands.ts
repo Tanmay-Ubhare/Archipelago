@@ -2,7 +2,7 @@ import { Group, Object3D } from 'three'
 import type { Boundaries } from './collisions'
 import { Geometry, randomSequence } from './geometry'
 import { radius } from './water'
-import { nearRightCoast, nwChannelCoast, originalCoasts as coasts, sampleIslandCoast } from './world'
+import { labFrame, yardFrame, nearRightCoast, nwChannelCoast, originalCoasts as coasts, sampleIslandCoast } from './world'
 import { addHomeShore } from './homeShore'
 import { type WindUniform } from './foliage'
 import { TreeGroveBuilder } from './treeKit'
@@ -54,7 +54,7 @@ export function addIslands(near: Geometry, far: Geometry, bounds: Boundaries,
     cover.bush([x, 2.18, z], .75 + random() * .35, idx, random)
   }
   trunks.push(
-    dressIsland(island1.mesh, [
+    dressIsland(island1.mesh, wind, [
       [19.2,3.7,5.6,3.9,1.6], [21.65,6.9,5.3,.42,1.8], [18.35,8.3,3.9,2.22,1.3],
       [22,3.4,4.4,-.67,1.7], [15.5,7.3,3.6,2.7,1.8],
     ], [
@@ -62,7 +62,7 @@ export function addIslands(near: Geometry, far: Geometry, bounds: Boundaries,
       [18.5,4.1,1],[20.3,3.2,.86],[23.75,5.24,1.2],[24.4,5.9,.83],[17.6,2.5,.8],
       [15.2,8.3,.83],[22.7,9.4,.92],[21.6,9.8,.61],[19.2,9.7,.78],[16.4,10.5,.6],
     ], [[12.8,2.7],[14.2,2.3],[15.75,3.15],[16.7,4.4]]),
-    dressIsland(island3.mesh, [
+    dressIsland(island3.mesh, wind, [
       [-19,-37,5.2,.48,1.4],[-22,-33.4,4.8,2.1,1.6],[-25.4,-31.5,5,2.9,2.2],
       [-28,-34,4.7,2.25,1.6],[-18.9,-31.9,3.4,.53,1.4],
     ], [
@@ -70,7 +70,7 @@ export function addIslands(near: Geometry, far: Geometry, bounds: Boundaries,
       [-24.6,-32.2,1.05],[-26.4,-31.4,1.1],[-27.2,-30.6,.7],[-29,-32,1.1],
       [-30.4,-34.1,1.24],[-19.2,-35.4,.92],[-15.7,-35.6,1.03],
     ]),
-    dressIsland(sampleIsland.obstacle, [
+    dressIsland(sampleIsland.obstacle, wind, [
       [17,-25.4,4.3,2.58,1.45],[24.7,-29.6,4.4,-1.65,1.85],[25.9,-21.4,3.5,.38,1.52],
     ], [
       [16.1,-24.4,1.02],[17.55,-24.35,.69],[19.1,-24.3,1.12],[20.8,-24,.74],
@@ -110,6 +110,32 @@ export function addIslands(near: Geometry, far: Geometry, bounds: Boundaries,
       else cover.fern([u,h-.05,v],1.28,understory)
     }
   }
+  // Low flowering drifts follow the grass lip. Step down towards the
+  // sand, leaving the landing, plank trail and lookout entrances clear.
+  const borders: [typeof island1.mesh, number, number, number, number][] = [
+    [sampleIsland.obstacle,17.6,-24.4,1.16,1], [sampleIsland.obstacle,19,-23.9,.92,1],
+    [sampleIsland.obstacle,22.8,-23.5,1.25,4], [sampleIsland.obstacle,24,-22.8,.94,4],
+    [sampleIsland.obstacle,26.5,-22.7,1.12,3], [sampleIsland.obstacle,27.9,-24,1.28,0],
+    [island1.mesh,16.1,6.7,1.03,3], [island1.mesh,18,7.8,1.3,1],
+    [island1.mesh,20.2,8.6,1.09,1], [island1.mesh,22.7,6,1.12,4],
+    [island3.mesh,-21.7,-32,1.32,1], [island3.mesh,-24.3,-32.6,1.4,3],
+    [island3.mesh,-27,-32.7,1.16,4], [island3.mesh,-29,-32.8,1.04,4],
+    [island3.mesh,-18.7,-36.4,1.22,3], [island3.mesh,-19.8,-37.5,.94,3],
+    [sampleIsland.obstacle,24.3,-25.3,1.3,0], [sampleIsland.obstacle,21.8,-25.7,1.14,3],
+    [sampleIsland.obstacle,17.3,-26.2,.92,0], [island1.mesh,19.4,3.5,1.15,4],
+  ]
+  const garden = randomSequence(92273)
+  for (const [terrain,x,z,size,palette] of borders) {
+    const height = islandGround(terrain)
+    for (let i = 0; i < 5; i++) {
+      const u = x + (garden()-.5)*1.54, v = z + i*.19
+      const y = height(u,v)
+      if (y === undefined || y < .36 || (terrain === island3.mesh && island3.trail!.distance(u,v)<1.1)) continue
+      if (i < 2) cover.bush([u,y-.08,v],size*(1-i*.28),palette,garden)
+      else if (i === 2) cover.flower([u,y-.03,v],size,garden)
+      else cover.fern([u,y-.05,v],size*1.24,garden)
+    }
+  }
   // Plant asymmetric groups on the two shoulders of each trail, with
   // smaller trees and low fans toward the sheltered sand.
   const clusters = [
@@ -126,7 +152,8 @@ export function addIslands(near: Geometry, far: Geometry, bounds: Boundaries,
       !profile.clearZone?.(x,z) && built.trail!.distance(x,z) > space &&
       !(index === 0 && x > -12 && x < 4.5 && z > -90)
     const clear = (x: number,z: number) => !trees.some(([u,v]) => Math.hypot(x-u,z-v) < 3.1)
-    for (const [cx,cz] of clusters[index]) {
+    for (const [u0,v0] of clusters[index]) {
+      const {x:cx,z:cz}=index===0?{x:u0,z:v0}:(index===1?labFrame:yardFrame).point(u0,v0)
       for (let j = 0; j < 30; j++) {
         const angle = j * 2.4 + cx, r = j === 0 ? 0 : 1.4 + random() * 4.1
         const x = cx + Math.cos(angle)*r, z = cz + Math.sin(angle)*r
@@ -186,7 +213,7 @@ export function addIslands(near: Geometry, far: Geometry, bounds: Boundaries,
         if (free(u,v,1.5) && built.sampleAt(u,v).y > .8) fans.push([u,v,.72 + random()*.72])
       }
     }
-    trunks.push(dressIsland(built.mesh, palms, fans))
+    trunks.push(dressIsland(built.mesh, wind, palms, fans))
   }
   canopies.add(sampleIsland.group, cover.build('Island ground cover', wind, true),
     grove.build('Ridge groves',wind).group)
