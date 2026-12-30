@@ -251,22 +251,22 @@ export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () =
         view.lookAt(13.6, 4.4, 3.6)
       } else if (inspect === 'island' && view instanceof PerspectiveCamera) {
         view.clearViewOffset()
-        view.fov = 48
+        view.fov = 46
         view.updateProjectionMatrix()
-        view.position.set(4.5, 9.5, -10.5)
-        view.lookAt(17.5, 2.2, -23.5)
+        view.position.set(5.5, 18.2, -3.5)
+        view.lookAt(22.0, 1.4, -25.4)
       } else if (inspect === 'island-back' && view instanceof PerspectiveCamera) {
         view.clearViewOffset()
-        view.fov = 48
+        view.fov = 46
         view.updateProjectionMatrix()
-        view.position.set(31.5, 10.5, -35.5)
-        view.lookAt(17.5, 2.2, -23.5)
+        view.position.set(39.0, 18.5, -45.5)
+        view.lookAt(22.0, 1.4, -25.4)
       } else if (inspect === 'island-cove' && view instanceof PerspectiveCamera) {
         view.clearViewOffset()
         view.fov = 46
         view.updateProjectionMatrix()
-        view.position.set(8.2, 4.4, -14.2)
-        view.lookAt(16.8, 1.8, -22.6)
+        view.position.set(9.0, 7.2, -13.0)
+        view.lookAt(21.2, 1.5, -24.5)
       } else if (inspect === 'palm' && view instanceof PerspectiveCamera) {
         view.clearViewOffset()
         view.fov = 46

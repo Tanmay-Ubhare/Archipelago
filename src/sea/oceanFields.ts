@@ -107,6 +107,11 @@ export function seabed(mask: DataTexture) {
       }
     }
   }
+  const deep = points.length / 3
+  for (const [fx, fz] of [[-450, -450], [-450, 450], [450, 450], [450, -450]] as const) {
+    points.push(fx, -8.2, fz)
+  }
+  indices.push(deep, deep + 1, deep + 2, deep, deep + 2, deep + 3)
   const geometry = new BufferGeometry()
   geometry.setAttribute('position', new Float32BufferAttribute(points, 3))
   geometry.setIndex(indices)

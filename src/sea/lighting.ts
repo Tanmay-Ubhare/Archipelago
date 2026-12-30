@@ -2,8 +2,8 @@ import { AmbientLight, Color, DirectionalLight, Fog, HemisphereLight, Mesh, Shad
 import { coastalPalette } from './coastalPalette'
 import { coastalBackdrop } from './backdrop'
 
-// Low warm southeast sun casts long golden-hour shadows across the landing.
-const elevation = MathUtils.degToRad(21), bearing = MathUtils.degToRad(24)
+// Bright high daylight sun casts soft blue-tinted shadows across clear shallow water.
+const elevation = MathUtils.degToRad(46), bearing = MathUtils.degToRad(28)
 export const sunDirection = new Vector3(Math.cos(elevation)*Math.cos(bearing),
   Math.sin(elevation), Math.cos(elevation)*Math.sin(bearing))
 export const sunTint = new Color(coastalPalette.sun)
@@ -14,11 +14,11 @@ const haze = new Color(coastalPalette.horizon)
 export const skyGradient = /* glsl */ `
 vec3 coastalSky(vec3 ray, vec3 sun) {
   float altitude = max(ray.y, 0.);
-  float horizonBand = exp(-altitude * 6.2);
+  float horizonBand = exp(-altitude * 5.2);
   float towardSun = max(dot(ray, sun), 0.);
-  vec3 blue = mix(vec3(.36,.58,.84), vec3(.18,.38,.70), smoothstep(.10,.86,altitude));
-  vec3 peach = mix(vec3(.88,.72,.63), vec3(.98,.68,.46), .25 + .65 * pow(towardSun, 2.2));
-  return mix(blue, peach, horizonBand) + vec3(.58,.31,.14) * pow(towardSun, 18.);
+  vec3 blue = mix(vec3(.30,.72,.94), vec3(.14,.52,.86), smoothstep(.10,.88,altitude));
+  vec3 mist = mix(vec3(.72,.93,.97), vec3(.86,.97,.98), .30 + .55 * pow(towardSun, 2.0));
+  return mix(blue, mist, horizonBand) + vec3(.22,.20,.14) * pow(towardSun, 18.);
 }
 `
 
@@ -58,11 +58,11 @@ void main() {
     vec2 p = ray.xz / (ray.y + .16) * vec2(2.7,5.4) + vec2(4.4,21.7);
     float body = cloudNoise(p) * .71 + cloudNoise(p * 2.3) * .22 + cloudNoise(p * 5.7) * .07;
     float cloud = smoothstep(.61,.78,body) * smoothstep(.04,.30,ray.y);
-    vec3 cloudColor = mix(vec3(.65,.69,.82),vec3(1.,.84,.69),smoothstep(.68,.86,body));
+    vec3 cloudColor = mix(vec3(.84,.93,.98),vec3(1.,.99,.97),smoothstep(.68,.86,body));
     sky = mix(sky,cloudColor,cloud * .72);
   }
   float disc = smoothstep(.99978,.99993,dot(ray,sun));
-  gl_FragColor = vec4(sky + vec3(.95,.62,.32) * disc, 1.);
+  gl_FragColor = vec4(sky + vec3(.85,.82,.65) * disc, 1.);
   #include <tonemapping_fragment>
   // Fog uses the display color of the authored haze. Blend to that same
   // value in linear space after tone mapping, then encode the result once.
@@ -74,7 +74,7 @@ void main() {
 
 export function lightHarbour(scene: Scene, low: boolean) {
   scene.background = haze.clone()
-  scene.fog = new Fog(haze, 52, 215)
+  scene.fog = new Fog(haze, 92, 305)
   const sky = new Mesh(new SphereGeometry(8, 20, 12), new ShaderMaterial({
     vertexShader: skyVertex, fragmentShader: skyFragment, side: BackSide,
     depthWrite: false, uniforms: { sun: { value: sunDirection }, horizonHaze: { value: haze } },
@@ -83,7 +83,7 @@ export function lightHarbour(scene: Scene, low: boolean) {
   sky.frustumCulled = false
   sky.renderOrder = 900
 
-  const sun = new DirectionalLight(sunTint, 3.65)
+  const sun = new DirectionalLight(sunTint, 2.45)
   sun.castShadow = true
   const size = low ? 1024 : 2048
   const width = 54, height = 48
@@ -104,8 +104,8 @@ export function lightHarbour(scene: Scene, low: boolean) {
   // Cool blue-violet skylight and bounce tint shadowed areas toward #4A2FA8
   // while the low #FFB066 sun dominates lit faces.
   scene.add(sky, coastalBackdrop(), sun, sun.target,
-    new HemisphereLight(coastalPalette.skylight, coastalPalette.bounce, 0.92),
-    new AmbientLight(coastalPalette.shadow, 0.30))
+    new HemisphereLight(coastalPalette.skylight, coastalPalette.bounce, 1.05),
+    new AmbientLight(coastalPalette.shadow, 0.36))
 
   const right = new Vector3(0, 1, 0).cross(sunDirection).normalize()
   const up = new Vector3().crossVectors(sunDirection, right)

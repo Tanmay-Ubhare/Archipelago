@@ -70,18 +70,16 @@ export const lightCoast = {
 } satisfies Coast
 
 export const sampleIslandCoast = {
-  x: 18, z: -24, rx: 8.6, rz: 7.4, height: 4.4,
-  outline: Array.from({ length: 64 }, (_, i) => {
-    const a = i * Math.PI * 2 / 64
-    // Two distinct coves (SW cove near a=2.35 and NE cove near a=-0.75) plus asymmetric spurs.
-    const r = .92
-      + .10 * Math.cos(2 * a - .6)
-      + .07 * Math.sin(3 * a + .9)
-      + .05 * Math.cos(5 * a - 1.1)
-      - .24 * pocket(a, 2.38, .30)
-      - .20 * pocket(a, -.75, .28)
-      + .09 * pocket(a, 1.35, .22)
-    return [18 + 8.6 * r * Math.cos(a), -24 + 7.4 * r * Math.sin(a)]
+  x: 22.0, z: -25.4, rx: 12.2, rz: 11.0, height: 3.4,
+  outline: Array.from({ length: 128 }, (_, i) => {
+    const a = i * Math.PI * 2 / 128
+    // Twice-scale smooth double-cove organic silhouette with rounded points.
+    const r = .91
+      + .080 * Math.cos(2 * a - .45)
+      + .050 * Math.sin(3 * a + .75)
+      - .145 * pocket(a, 2.35, .52)
+      - .115 * pocket(a, -.78, .48)
+    return [22.0 + 12.2 * r * Math.cos(a), -25.4 + 11.0 * r * Math.sin(a)]
   }),
 } satisfies Coast
 

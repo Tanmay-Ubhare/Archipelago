@@ -8,7 +8,7 @@ import { bakeWaterContacts } from './waterContacts'
 
 export { radius, type Coast } from './oceanFields'
 
-const oceanPalette = [0x6ec3b5,0x4e9a92,0x245670,0x14284f,0xf6f1ea].map(hex=>new Color(hex))
+const oceanPalette = [0x60f3e1,0x3fe3d0,0x1fb5c4,0x1598ae,0xffffff].map(hex=>new Color(hex))
 
 export function createWater(coasts: Coast[], low = typeof navigator !== 'undefined' && navigator.hardwareConcurrency <= 4,
     staticContacts:readonly Object3D[] = []) {

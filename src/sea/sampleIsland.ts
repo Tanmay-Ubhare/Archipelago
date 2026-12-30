@@ -1,224 +1,371 @@
 import {
   BufferGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial,
-  ShapeUtils, Vector2, Vector3,
 } from 'three'
 import type { Boundaries } from './collisions'
-import { coastalPalette } from './coastalPalette'
 import { Geometry, randomSequence, type Point } from './geometry'
-import { addRockCluster, coastalRockPalette } from './rockKit'
-import { sampleIslandCoast } from './world'
+import { pocket, sampleIslandCoast } from './world'
 
-type Triangle = readonly [number, number, number]
-
-function distanceToRing(x: number, z: number, ring: readonly (readonly [number, number])[]) {
-  let best = Infinity
-  for (let i = 0; i < ring.length; i++) {
-    const [ax, az] = ring[i]
-    const [bx, bz] = ring[(i + 1) % ring.length]
-    const dx = bx - ax, dz = bz - az
-    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)))
-    best = Math.min(best, (x - ax - dx * t) ** 2 + (z - az - dz * t) ** 2)
-  }
-  return Math.sqrt(best)
+function coastRadiusAt(angle: number) {
+  return .91
+    + .080 * Math.cos(2 * angle - .45)
+    + .050 * Math.sin(3 * angle + .75)
+    - .145 * pocket(angle, 2.35, .52)
+    - .115 * pocket(angle, -.78, .48)
 }
 
-function sampleElevation(x: number, z: number, ring: readonly (readonly [number, number])[]) {
-  const d = distanceToRing(x, z, ring)
-  const cx = sampleIslandCoast.x, cz = sampleIslandCoast.z
-  const dx = x - cx, dz = z - cz
-  const angle = Math.atan2(dz, dx)
-
-  // Gently widen the sand apron inside the southwest and northeast coves.
-  const swCove = Math.exp(-((1 - Math.cos(angle - 2.38)) / .16))
-  const neCove = Math.exp(-((1 - Math.cos(angle + .75)) / .14))
-  const beachWidth = .95 + .85 * swCove + .65 * neCove
-
-  // Smooth sand slope up from the waterline.
-  const beachRise = .42 * Math.min(1, d / beachWidth)
-  const inland = Math.max(0, d - beachWidth * .72)
-
-  // Off-centre hill peaking near (20.1, -25.8).
-  const hx = x - 20.1, hz = z + 25.8
-  const hill = 3.85 * Math.exp(-(hx * hx / 22 + hz * hz / 18))
-  // Secondary lower spur on the northwest side for asymmetric silhouette.
-  const sx = x - 14.2, sz = z + 25.2
-  const spur = 1.65 * Math.exp(-(sx * sx / 14 + sz * sz / 11))
-
-  const rawHeight = beachRise + Math.min(1, inland / 1.4) * (hill + spur) * .95
-  const ripple = .18 * Math.sin(x * .42 + z * .31) + .10 * Math.cos(x * .77 - z * .59)
-
-  // Uneven 3-terrace shaping; stronger cliffs on the west/north sides, gentler slopes into the coves.
-  const cliffMask = Math.max(0, Math.min(1, .72 - .58 * swCove - .32 * neCove + .18 * Math.sin(angle * 2 + .5)))
-  const step = 1.12
-  const level = Math.floor(rawHeight / step)
-  const frac = (rawHeight - level * step) / step
-  const stepped = (level + (frac < .55 ? frac * .45 : .25 + (frac - .55) / .45 * .75)) * step
-  const elevation = rawHeight + (stepped - rawHeight) * cliffMask + Math.min(1, inland / 2) * ripple
-  return { y: elevation, d, swCove, neCove, beachWidth }
-}
-
-function buildRockArch(g: Geometry, x: number, y: number, z: number, yaw: number, random: () => number) {
-  const stones = [0x9a5b45, 0xa8684b, 0x8a4f3b, 0xb27352]
-  const cos = Math.cos(yaw), sin = Math.sin(yaw)
-  const at = (lx: number, ly: number, lz: number): Point => [
-    x + lx * cos - lz * sin,
-    y + ly,
-    z + lx * sin + lz * cos,
+function sandPoint(angle: number, t: number): [number, number] {
+  const r = coastRadiusAt(angle) * t
+  return [
+    sampleIslandCoast.x + sampleIslandCoast.rx * r * Math.cos(angle),
+    sampleIslandCoast.z + sampleIslandCoast.rz * r * Math.sin(angle),
   ]
-  // Two rugged stone piers and a curved keystone span using varied rock kit shapes.
-  for (const side of [-1, 1]) {
-    g.rock(at(side * 1.45, .35, .1 * side), [.95, .95, .88], stones[side > 0 ? 0 : 2], [.15, yaw + side * .4, .12 * side], side > 0 ? 2 : 5)
-    g.rock(at(side * 1.32, 1.32, -.05 * side), [.76, .88, .72], stones[1], [.2 * side, yaw + .9, -.18 * side], 1)
-    g.rock(at(side * 1.05, 2.22, .05), [.64, .72, .62], stones[3], [.1, yaw + 1.5, -.35 * side], side > 0 ? 0 : 3)
-  }
-  const archBlocks = [
-    [-.62, 2.84, 0, .62, .48, .56, -.45, 0],
-    [-.16, 3.12, .04, .58, .44, .58, -.12, 3],
-    [.32, 3.05, -.03, .60, .46, .55, .28, 4],
-    [.74, 2.74, .02, .58, .48, .54, .55, 5],
-  ] as const
-  archBlocks.forEach(([lx, ly, lz, sx, sy, sz, roll, variant], i) => {
-    g.rock(at(lx, ly, lz), [sx, sy, sz], stones[i % stones.length],
-      [(random() - .5) * .25, yaw + random() * .5, roll], variant)
-  })
-  // Small weathered cairn marker perched on the arch shoulder.
-  g.rock(at(-1.25, 2.82, .08), [.26, .20, .24], 0xb97c56, [.1, yaw, .1], 4)
 }
 
-export function createSampleIsland(bounds: Boundaries, low = false) {
-  const random = randomSequence(202602)
-  const ring = sampleIslandCoast.outline
-  bounds.shore(ring.map(([x, z]) => [x, 0, z]))
-
-  // Triangulate interior and refine edges for uneven terraces and cliffs.
-  const plan = ring.map(([x, z]) => new Vector2(x, z))
-  const boundaryCount = plan.length
-  const pending = ShapeUtils.triangulateShape(plan, []).map(([a, b, c]): Triangle => [a, b, c])
-  const faces: Triangle[] = []
-  const midpoints = new Map<number, number>()
-  const maxEdge2 = (low ? 2.1 : 1.45) ** 2
-
-  while (pending.length) {
-    let [a, b, c] = pending.pop()!
-    const ab = plan[a].distanceToSquared(plan[b])
-    const bc = plan[b].distanceToSquared(plan[c])
-    const ca = plan[c].distanceToSquared(plan[a])
-    if (Math.max(ab, bc, ca) <= maxEdge2) {
-      faces.push([a, c, b])
-      continue
-    }
-    if (bc > ab && bc >= ca) [a, b, c] = [b, c, a]
-    else if (ca > ab) [a, b, c] = [c, a, b]
-    const key = Math.min(a, b) * 65536 + Math.max(a, b)
-    let m = midpoints.get(key)
-    if (m === undefined) {
-      m = plan.length
-      midpoints.set(key, m)
-      plan.push(plan[a].clone().lerp(plan[b], .5))
-    }
-    pending.push([a, m, c], [m, b, c])
+function sandElevation(angle: number, t: number) {
+  if (t >= 1) {
+    const off = (t - 1) / .14
+    return -.04 - .62 * Math.pow(off, .82)
   }
+  const inland = 1 - t
+  const coveBroadening = .045 * Math.sin(2 * angle - .85)
+  return -.04 + (.60 + coveBroadening) * Math.sin(Math.PI * .5 * Math.pow(inland, .56))
+}
 
-  // Add an underwater sloping sand skirt outside the coastline ring.
-  const skirtStart = plan.length
-  const cx = sampleIslandCoast.x, cz = sampleIslandCoast.z
-  for (let i = 0; i < boundaryCount; i++) {
-    const p = plan[i]
-    const dir = new Vector2(p.x - cx, p.y - cz).normalize()
-    plan.push(new Vector2(p.x + dir.x * 1.55, p.y + dir.y * 1.55))
-  }
-  for (let i = 0; i < boundaryCount; i++) {
-    const next = (i + 1) % boundaryCount
-    const a = i, b = next, c = skirtStart + next, d = skirtStart + i
-    faces.push([a, b, c], [a, c, d])
-  }
+// Evaluate beach height at an arbitrary (x, z) point so broken planks & props hug the slope.
+export function sampleHeroSand(x: number, z: number) {
+  const dx = (x - sampleIslandCoast.x) / sampleIslandCoast.rx
+  const dz = (z - sampleIslandCoast.z) / sampleIslandCoast.rz
+  const angle = Math.atan2(dz, dx)
+  const rMax = coastRadiusAt(angle)
+  const t = Math.hypot(dx, dz) / rMax
+  return { y: sandElevation(angle, t), t, angle }
+}
 
-  const heights = plan.map((p, idx) => {
-    if (idx >= skirtStart) return { y: -.85, d: -1.55, swCove: 0, neCove: 0, beachWidth: 1 }
-    if (idx < boundaryCount) return { y: .03, d: 0, swCove: 0, neCove: 0, beachWidth: 1 }
-    return sampleElevation(p.x, p.y, ring)
-  })
+function grassBoundaryRadius(angle: number) {
+  // Asymmetric irregular plateau hugging the north/east shoulder, leaving wide sunlit south/west beach.
+  return coastRadiusAt(angle) * (
+    .60
+    + .085 * Math.cos(3 * angle - .65)
+    + .055 * Math.sin(2 * angle + .85)
+    - .110 * pocket(angle, 1.90, .54)
+    + .085 * pocket(angle, -.35, .50)
+  )
+}
 
-  // Emit non-indexed triangles so cliff slopes, sand beaches and olive turf shade cleanly.
+export function heroGrassPoint(angle: number, u: number): [number, number] {
+  const cx = sampleIslandCoast.x + .85
+  const cz = sampleIslandCoast.z - .95
+  const r = grassBoundaryRadius(angle) * u
+  return [
+    cx + sampleIslandCoast.rx * .84 * r * Math.cos(angle),
+    cz + sampleIslandCoast.rz * .84 * r * Math.sin(angle),
+  ]
+}
+
+export function heroGrassElevation(x: number, z: number, u: number) {
+  // Off-center smooth hill cresting northeast of center + gentle organic deck relief.
+  const dx = x - 24.4, dz = z + 27.2
+  const hill = 2.25 * Math.exp(-(dx * dx / 25.0 + dz * dz / 20.0))
+  const deck = .94 + .07 * Math.sin(x * .22 + z * .19) + hill
+  if (u <= .74) return deck
+  // Soft wide bevelled shoulder gently descending into the sand beach.
+  const bevelT = Math.min(1, (u - .74) / .26)
+  const shoulder = .5 * (1 + Math.cos(Math.PI * bevelT))
+  const skirtDip = u > 1 ? (u - 1) * 3.2 : 0
+  return .36 + (deck - .36) * shoulder - skirtDip
+}
+
+function buildRadialMesh(
+  segments: number,
+  tValues: readonly number[],
+  sampleVertex: (angle: number, t: number, color: Color) => [number, number, number],
+) {
   const positions: number[] = []
   const colors: number[] = []
-  const wetSand = new Color(0xc9703c)
-  const drySand = new Color(0xff8c42)
-  const cliffColors = [new Color(0x9a5b45), new Color(0xad684b), new Color(0x884c38)]
-  const oliveColors = [new Color(0x6b7b34), new Color(0x76873a), new Color(0x60702e)]
-  const va = new Vector3(), vb = new Vector3(), vc = new Vector3(), e1 = new Vector3(), e2 = new Vector3(), fn = new Vector3()
+  const indices: number[] = []
   const tint = new Color()
+  const rings = tValues.length
 
-  for (let f = 0; f < faces.length; f++) {
-    const [ia, ib, ic] = faces[f]
-    const pa = plan[ia], pb = plan[ib], pc = plan[ic]
-    const ha = heights[ia].y, hb = heights[ib].y, hc = heights[ic].y
-    va.set(pa.x, ha, pa.y)
-    vb.set(pb.x, hb, pb.y)
-    vc.set(pc.x, hc, pc.y)
-    e1.subVectors(vb, va)
-    e2.subVectors(vc, va)
-    fn.crossVectors(e1, e2).normalize()
-    if (fn.y < 0) {
-      const tmp = vb.clone()
-      vb.copy(vc)
-      vc.copy(tmp)
-      fn.negate()
-    }
+  const [cx, cy, cz] = sampleVertex(0, 0, tint)
+  positions.push(cx, cy, cz)
+  colors.push(tint.r, tint.g, tint.b)
 
-    const avgY = (ha + hb + hc) / 3
-    const avgD = (heights[ia].d + heights[ib].d + heights[ic].d) / 3
-    const slope = Math.abs(fn.y)
-
-    if (avgY < .14) {
-      tint.copy(wetSand).lerp(drySand, Math.max(0, Math.min(1, (avgY + .25) / .4)))
-    } else if (slope < .76 && avgY > .35) {
-      tint.copy(cliffColors[f % cliffColors.length])
-    } else if (avgY < .48 || avgD < 1.15) {
-      tint.copy(drySand)
-    } else {
-      tint.copy(oliveColors[f % oliveColors.length])
-    }
-    tint.multiplyScalar(.95 + .10 * random())
-
-    for (const v of [va, vb, vc]) {
-      positions.push(v.x, v.y, v.z)
+  for (let r = 0; r < rings; r++) {
+    const t = tValues[r]
+    for (let s = 0; s < segments; s++) {
+      const a = s * Math.PI * 2 / segments
+      const [vx, vy, vz] = sampleVertex(a, t, tint)
+      positions.push(vx, vy, vz)
       colors.push(tint.r, tint.g, tint.b)
     }
   }
 
-  const terrainGeo = new BufferGeometry()
-  terrainGeo.setAttribute('position', new Float32BufferAttribute(positions, 3))
-  terrainGeo.setAttribute('color', new Float32BufferAttribute(colors, 3))
-  terrainGeo.computeVertexNormals()
-  const terrain = new Mesh(terrainGeo, new MeshStandardMaterial({
-    vertexColors: true, flatShading: true, roughness: .91,
-  }))
+  for (let s = 0; s < segments; s++) {
+    const next = (s + 1) % segments
+    indices.push(0, 1 + next, 1 + s)
+  }
+
+  for (let r = 1; r < rings; r++) {
+    const inner = 1 + (r - 1) * segments
+    const outer = 1 + r * segments
+    for (let s = 0; s < segments; s++) {
+      const next = (s + 1) % segments
+      const a = inner + s, b = inner + next
+      const c = outer + s, d = outer + next
+      indices.push(a, b, d, a, d, c)
+    }
+  }
+
+  const geo = new BufferGeometry()
+  geo.setAttribute('position', new Float32BufferAttribute(positions, 3))
+  geo.setAttribute('color', new Float32BufferAttribute(colors, 3))
+  geo.setIndex(indices)
+  geo.computeVertexNormals()
+  return geo
+}
+
+function mergeSmoothParts(parts: BufferGeometry[]) {
+  const positions: number[] = []
+  const normals: number[] = []
+  const colors: number[] = []
+  const indices: number[] = []
+  let offset = 0
+
+  for (const part of parts) {
+    const pos = part.getAttribute('position')
+    const norm = part.getAttribute('normal')
+    const col = part.getAttribute('color')
+    const idx = part.getIndex()!
+    for (let i = 0; i < pos.count; i++) {
+      positions.push(pos.getX(i), pos.getY(i), pos.getZ(i))
+      normals.push(norm.getX(i), norm.getY(i), norm.getZ(i))
+      colors.push(col.getX(i), col.getY(i), col.getZ(i))
+    }
+    for (let i = 0; i < idx.count; i++) {
+      indices.push(idx.getX(i) + offset)
+    }
+    offset += pos.count
+    part.dispose()
+  }
+
+  const merged = new BufferGeometry()
+  merged.setAttribute('position', new Float32BufferAttribute(positions, 3))
+  merged.setAttribute('normal', new Float32BufferAttribute(normals, 3))
+  merged.setAttribute('color', new Float32BufferAttribute(colors, 3))
+  merged.setIndex(indices)
+  return merged
+}
+
+const cleanRock = [0xc9dce0, 0xbcd1d7, 0xd8e8eb, 0xb0c6cd] as const
+const mossRock = [0x4fae5a, 0x5cc266, 0x459f50] as const
+const woodPlanks = [0xa86b45, 0x9b603c, 0xb5774f, 0x8f5735] as const
+
+function addRockCluster(
+  g: Geometry,
+  x: number,
+  y: number,
+  z: number,
+  yaw: number,
+  largeScale: number,
+  smallOffsets: readonly (readonly [dx: number, dz: number, s: number, rot: number, v: number])[],
+  mossy: boolean,
+) {
+  const c = Math.cos(yaw), s = Math.sin(yaw)
+  const pt = (lx: number, ly: number, lz: number): Point => [
+    x + lx * c - lz * s, y + ly, z + lx * s + lz * c,
+  ]
+  const rockYaw = (a: number) => -yaw + a
+  // 1 large blocky chamfered pale blue-grey #C9DCE0 slab core (with mossy crest on grass).
+  g.beveledBox(pt(0, largeScale * .30, 0), [largeScale * 1.48, largeScale * .92, largeScale * 1.24],
+    cleanRock[0], [.08, rockYaw(.22), .05])
+  g.beveledBox(pt(.22, largeScale * .62, -.12), [largeScale * .94, largeScale * .58, largeScale * .84],
+    cleanRock[2], [-.06, rockYaw(.75), .07])
+  if (mossy) {
+    // Low mossy turf slabs hugging the top shoulder of the large stone block.
+    g.beveledBox(pt(.14, largeScale * .88, -.08), [largeScale * .84, largeScale * .16, largeScale * .74],
+      mossRock[0], [-.04, rockYaw(.72), .05])
+    g.beveledBox(pt(-.22, largeScale * .72, .16), [largeScale * .64, largeScale * .14, largeScale * .54],
+      mossRock[1], [.06, rockYaw(.25), .04])
+  }
+  smallOffsets.forEach(([dx, dz, scale, rot, variant], i) => {
+    const useSlab = i % 2 === 0
+    if (useSlab) {
+      g.beveledBox(pt(dx, scale * .20, dz), [scale * 1.28, scale * .72, scale * 1.06],
+        cleanRock[(i + 1) % cleanRock.length], [.10 * (i % 2 ? 1 : -1), rockYaw(rot), .07])
+    } else {
+      g.rock(pt(dx, scale * .18, dz), [scale * 1.04, scale * .68, scale * .92],
+        cleanRock[(i + 1) % cleanRock.length], [.12, rockYaw(rot), .06], variant)
+    }
+    if (mossy && i < 2) {
+      g.beveledBox(pt(dx, scale * .54, dz), [scale * .88, scale * .13, scale * .74],
+        mossRock[(i + 1) % mossRock.length], [.05, rockYaw(rot), .05])
+    }
+  })
+}
+
+function addSmallDockAndLamp(g: Geometry, bounds: Boundaries, landX: number, landZ: number, yaw: number) {
+  const c = Math.cos(yaw), s = Math.sin(yaw)
+  const pt = (lx: number, ly: number, lz: number): Point => [
+    landX + lx * c - lz * s, ly, landZ + lx * s + lz * c,
+  ]
+  const dockLen = 3.8
+  const deckY = .44
+  const width = 1.95
+  // Keep boat physics clear of the protruding small dock without resizing the coastline mask.
+  const mid = pt(0, 0, dockLen * .52)
+  bounds.circle(mid[0], mid[2], 1.25)
+
+  // Three.js Euler Y rotation rotates +Z -> +X (opposite sign to pt's +Z -> -X), so pass -yaw.
+  const boxYaw = -yaw
+  for (const sx of [-.66, .66]) {
+    g.box(pt(sx, deckY - .09, dockLen * .5), [.14, .12, dockLen + .1], woodPlanks[3], [0, boxYaw, 0])
+  }
+  for (const sx of [-.84, .84]) {
+    for (const sz of [.45, 2.05, 3.60]) {
+      g.post(pt(sx, -.78, sz), pt(sx, deckY + .28, sz), .115, woodPlanks[3])
+      g.post(pt(sx, deckY + .28, sz), pt(sx, deckY + .35, sz), .125, woodPlanks[2])
+    }
+  }
+  // Right-side low timber handrail along the outer dock.
+  g.box(pt(.84, deckY + .22, dockLen * .52), [.08, .08, dockLen - .4], woodPlanks[1], [0, boxYaw, 0])
+
+  const plankCount = 10
+  for (let i = 0; i < plankCount; i++) {
+    const pz = .18 + i * (dockLen - .24) / (plankCount - 1)
+    const jitter = (i % 3 - 1) * .025
+    const slant = ((i * 7) % 5 - 2) * .022
+    g.beveledBox(
+      pt(jitter, deckY, pz),
+      [width + (i % 2) * .08, .085, .31],
+      woodPlanks[i % woodPlanks.length],
+      [0, boxYaw + slant, 0],
+    )
+  }
+
+  // Warm #A86B45 wooden lamp post with angled arm & glowing yellow lantern at the dock head.
+  const lx = 1.08, lz = .18
+  const [wx, , wz] = pt(lx, 0, lz)
+  const postBase = sampleHeroSand(wx, wz).y - .06
+  g.post(pt(lx, postBase, lz), pt(lx, postBase + 2.45, lz), .085, woodPlanks[3])
+  g.box(pt(lx - .34, postBase + 2.38, lz), [.82, .09, .09], woodPlanks[1], [0, boxYaw, 0])
+  g.box(pt(lx - .18, postBase + 2.16, lz), [.46, .07, .07], woodPlanks[3], [0, boxYaw, -.68])
+  g.post(pt(lx - .64, postBase + 2.22, lz), pt(lx - .64, postBase + 2.36, lz), .024, 0x3b444b)
+  g.box(pt(lx - .64, postBase + 2.18, lz), [.28, .065, .28], 0x3b444b, [0, boxYaw, 0])
+  g.box(pt(lx - .64, postBase + 1.98, lz), [.20, .30, .20], 0xffe55a, [0, boxYaw, 0])
+  g.box(pt(lx - .64, postBase + 1.81, lz), [.24, .055, .24], 0x3b444b, [0, boxYaw, 0])
+}
+
+function addBrokenPlankPath(g: Geometry, random: () => number) {
+  // Broken plank trail clusters (wide crosswise boards with sandy gaps) from the dock across the sand.
+  const segments: readonly (readonly [x: number, z: number, heading: number, planks: number])[] = [
+    [15.8, -19.8, -.42, 4],
+    [17.5, -20.5, -.38, 3],
+    [19.2, -21.2, -.32, 4],
+    [20.8, -21.9, -.44, 3],
+  ]
+  segments.forEach(([cx, cz, heading, count], groupIdx) => {
+    const fwdX = Math.cos(heading), fwdZ = Math.sin(heading)
+    const plankYaw = -heading + Math.PI * .5
+    for (let i = 0; i < count; i++) {
+      const along = (i - (count - 1) * .5) * .36
+      const side = (random() - .5) * .18
+      const px = cx + fwdX * along - fwdZ * side
+      const pz = cz + fwdZ * along + fwdX * side
+      const ground = sampleHeroSand(px, pz).y
+      const tilt = (random() - .5) * .16
+      const ahead = sampleHeroSand(px + fwdX * .22, pz + fwdZ * .22).y - ground
+      const roll = Math.atan2(ahead, .22) * .65
+      // Wide board (X = width across trail, Z = narrow board depth along trail).
+      g.beveledBox(
+        [px, ground + .042, pz],
+        [1.52 + (random() - .5) * .28, .068, .28],
+        woodPlanks[(groupIdx + i) % woodPlanks.length],
+        [(random() - .5) * .05, plankYaw + tilt, -roll],
+      )
+    }
+  })
+}
+
+export function createSampleIsland(bounds: Boundaries, low = false) {
+  const random = randomSequence(202603)
+  const ring = sampleIslandCoast.outline
+  bounds.shore(ring.map(([x, z]) => [x, 0, z]))
+
+  const segments = low ? 80 : 128
+  const drySand = new Color(0xf8edb8)
+  const wetSand = new Color(0xe8d49a)
+  const aquaApron = new Color(0x52e5d4)
+  const sandRings = low
+    ? [.16, .34, .52, .68, .82, .91, .97, 1.0, 1.04, 1.09, 1.14]
+    : [.10, .20, .30, .40, .50, .60, .70, .80, .88, .94, .97, 1.0, 1.03, 1.07, 1.11, 1.14]
+
+  const sandGeo = buildRadialMesh(segments, sandRings, (angle, t, out) => {
+    const [x, z] = sandPoint(angle, t)
+    const y = sandElevation(angle, t)
+    if (t > 1) {
+      out.copy(wetSand).lerp(aquaApron, Math.min(1, (t - 1) / .10))
+    } else if (t > .90) {
+      out.copy(drySand).lerp(wetSand, (t - .90) / .10)
+    } else {
+      out.copy(drySand)
+    }
+    return [x, y, z]
+  })
+
+  const grassBase = new Color(0x4fae5a)
+  const grassLight = new Color(0x63cc6e)
+  const grassDark = new Color(0x3f984b)
+  const grassBevel = new Color(0x47a454)
+  const grassRings = low
+    ? [.16, .34, .52, .68, .78, .86, .93, .98, 1.02, 1.07]
+    : [.10, .20, .30, .40, .50, .60, .70, .76, .82, .88, .93, .97, 1.00, 1.04, 1.08]
+
+  const grassGeo = buildRadialMesh(segments, grassRings, (angle, u, out) => {
+    const [x, z] = heroGrassPoint(angle, u)
+    const y = heroGrassElevation(x, z, u)
+    const patch = .5 + .5 * Math.sin(x * .34 + Math.cos(z * .29) * 1.4) * Math.cos(z * .31 - .7)
+    const crest = Math.max(0, Math.min(1, (y - 1.15) / 1.8))
+    const lip = Math.max(0, Math.min(1, (u - .74) / .26))
+    out.copy(grassBase)
+      .lerp(grassDark, Math.max(0, (.46 - patch) * 1.5))
+      .lerp(grassLight, Math.max(crest * .65, (patch - .52) * 1.3))
+      .lerp(grassBevel, lip * .45)
+    return [x, y, z]
+  })
+
+  const terrain = new Mesh(
+    mergeSmoothParts([sandGeo, grassGeo]),
+    new MeshStandardMaterial({ vertexColors: true, flatShading: false, roughness: .88, metalness: 0 }),
+  )
   terrain.name = 'Phase 2 sample island terrain'
   terrain.castShadow = terrain.receiveShadow = true
 
-  // Focal point: Stone Rock Arch on the west headland spur overlooking the cove.
   const props = new Geometry(bounds)
-  const archX = 12.6, archZ = -24.2
-  const archGround = sampleElevation(archX, archZ, ring).y
-  buildRockArch(props, archX, Math.max(.55, archGround - .15), archZ, .42, random)
 
-  // Clustered shore boulders around headlands (keeping the sandy coves open).
-  for (let i = 0; i < ring.length; i += 5) {
-    const [rx, rz] = ring[i]
-    const angle = Math.atan2(rz - cz, rx - cx)
-    const inCove = Math.exp(-((1 - Math.cos(angle - 2.38)) / .14)) + Math.exp(-((1 - Math.cos(angle + .75)) / .12))
-    if (inCove > .45) continue
-    const ix = rx * .92 + cx * .08
-    const iz = rz * .92 + cz * .08
-    const groundY = sampleElevation(ix, iz, ring).y
-    const size = .48 + random() * .62
-    addRockCluster(props, ix, groundY, iz, size, random, coastalRockPalette, low)
-  }
+  // 3 rock clusters: 2 clean pale blue-grey at the shore, 1 mossy on the grass plateau rim.
+  const [c1x, c1z] = sandPoint(3.25, .88)
+  addRockCluster(props, c1x, sampleHeroSand(c1x, c1z).y, c1z, .45, 1.18, [
+    [-1.15, .55, .64, .8, 1], [.95, -.75, .54, 1.7, 2], [-.35, -1.05, .48, 2.5, 4],
+  ], false)
+
+  const [c2x, c2z] = sandPoint(.55, .86)
+  addRockCluster(props, c2x, sampleHeroSand(c2x, c2z).y, c2z, -1.1, 1.08, [
+    [-.98, .62, .58, .5, 3], [.88, .48, .50, 1.9, 5], [.25, -.95, .45, 2.8, 1],
+  ], false)
+
+  const [c3x, c3z] = heroGrassPoint(2.05, .84)
+  addRockCluster(props, c3x, heroGrassElevation(c3x, c3z, .84) - .06, c3z, .82, 1.12, [
+    [1.05, .42, .62, .9, 2], [-.82, .75, .52, 2.1, 4],
+  ], true)
+
+  // Small wooden dock extending into the calm SW cove + glowing lantern lamp post + broken plank path.
+  const [dockX, dockZ] = sandPoint(2.35, .94)
+  addSmallDockAndLamp(props, bounds, dockX, dockZ, Math.PI * .25)
+  addBrokenPlankPath(props, random)
 
   const group = new Group()
   group.name = 'Phase 2 sample island'
-  const outcrops = props.build('Sample island rock arch and boulders', true, .90)
+  const outcrops = props.build('Sample island dock, planks, lamp and rocks', true, .88)
   group.add(terrain, outcrops)
 
   return { group, obstacle: terrain, outcrops }

@@ -114,24 +114,10 @@ export function addHarbour(scene: Scene, low = false) {
   scene.add(dinghy.boat,dinghy.lines)
   scene.add(serviceBoat.boat,serviceBoat.lines)
   scene.add(yardBoat.boat,yardBoat.lines)
-  // Submerged rock shelves reuse the existing shores without adding land.
-  const nearDetails = [
-    {x:-36,z:23,model:undefined as Group|undefined},
-    {x:27,z:-9,model:undefined as Group|undefined},
-    {...lighthouseFrame.point(-46,48),model:undefined as Group|undefined},
-  ]
-  function detail(spot:typeof nearDetails[number],visible:boolean) {
-    if(visible&&!spot.model){
-      const reef=new Geometry()
-      for(let i=0;i<8;i++){
-        const a=i*2.4,r=.4+i*.17
-        reef.rock([spot.x+Math.cos(a)*r,-.83-i%3*.12,spot.z+Math.sin(a)*r],
-          [.52,.44,.39],i%2?0x676357:0x88775c,[.3,a,.15])
-      }
-      spot.model=reef.build('Submerged rock shelf',false)
-      scene.add(spot.model)
-    }
-    if(spot.model)spot.model.visible=visible
+  // Keep nearDetails clear of box/dock artifacts; procedural bedFragment shaders draw coral shelves.
+  const nearDetails: { x: number; z: number; yaw: number; model?: Group }[] = []
+  function detail(spot: typeof nearDetails[number], visible: boolean) {
+    if (spot.model) spot.model.visible = visible
   }
   const skiffs=[tender,dinghy,serviceBoat,yardBoat]
   const fallback:Pose={x:0,z:0,yaw:0}
@@ -169,7 +155,7 @@ export function addHarbour(scene: Scene, low = false) {
         const {x,z}=skiff.boat.position
         if(near(x,z))skiff.update(water.heightAt,reduced,time,dt,wakeStrength(pose,speed,x,z))
       }
-      for(const spot of nearDetails)detail(spot,Math.hypot(spot.x-pose.x,spot.z-pose.z)<42)
+      for(const spot of nearDetails)detail(spot,Math.hypot(spot.x-pose.x,spot.z-pose.z)<68)
       life.update(time, water.heightAt, reduced)
       floating.update(water.heightAt,time,reduced,pose)
     },

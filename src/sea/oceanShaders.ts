@@ -22,20 +22,41 @@ uniform vec3 sun;
 varying vec3 bed, slope;
 void main() {
   vec2 p = bed.xz;
-  float shoal = texture2D(ripples, p * .024).b;
-  float sand = texture2D(ripples, p * .083 + shoal * .06).b;
-  vec3 floorTint = mix(vec3(.025,.12,.16), vec3(.88,.72,.45),
-    smoothstep(.26,.62,shoal * .65 + sand * .35));
-  float relief = dot(normalize(slope), sun);
-  floorTint *= .68 + .35 * relief + .18 * sand;
+  float depth = max(-bed.y, 0.);
+  float shoal = texture2D(ripples, p * .018).b;
+  float micro = texture2D(ripples, p * .072 + shoal * .08).b;
+  float contour = texture2D(ripples, p * .0085 + vec2(.17, .31)).b;
+  float shelfField = contour * .72 + shoal * .28;
+
+  // Sunlit cream beach sand smoothly fading into clear turquoise-teal sea floor.
+  vec3 shallowSand = mix(vec3(.24,.88,.82), vec3(.90,.87,.65),
+    smoothstep(.28,.70,shoal * .55 + micro * .45));
+  vec3 deepBed = mix(vec3(.08,.62,.70), vec3(.14,.74,.77), smoothstep(.35,.72,shelfField));
+  vec3 floorTint = mix(shallowSand, deepBed, smoothstep(.22, .95, depth));
+
+  // Broad terraced underwater rock/coral shelves with glowing cyan contour rims.
+  float terrace = shelfField * 2.5 - depth * .08;
+  float tier = fract(terrace);
+  float rim = (1. - smoothstep(.018, .065, abs(tier - .5))) * smoothstep(.28, .64, shelfField);
+  float stepShade = mix(.93, 1.07, step(.5, tier));
+  floorTint *= mix(1., stepShade, smoothstep(.45, 1.6, depth));
+  floorTint = mix(floorTint, vec3(.34,.95,.90), rim * .40 * smoothstep(.30, 1.1, depth) * exp(-depth * .16));
+
+  // Tiny scattered coral cups & pebbles along reef shelves.
   #ifndef LOW_WATER
-    vec2 bend = texture2D(ripples, p * .056 + seconds * vec2(.008,-.005)).rg - .5;
-    float cells = texture2D(ripples, p * .092 + bend * .026 + seconds * .003).a;
-    float rays = 1. - smoothstep(.012,.110,cells);
-    float depth = max(-bed.y, 0.);
-    floorTint += vec3(.34,.42,.28) * rays * (.65 + bend.x) * exp(-depth * .57);
+    float spots = texture2D(ripples, p * .21 + contour * .12).a;
+    float coralDot = (1. - smoothstep(.045, .085, spots)) * smoothstep(.52, .70, shelfField);
+    floorTint = mix(floorTint, vec3(.28,.86,.74), coralDot * .38 * exp(-depth * .24));
   #endif
-  gl_FragColor = vec4(mix(vec3(.018,.078,.145), floorTint, exp(bed.y * .32)), 1.);
+
+  // Gentle soft caustic shimmer (no harsh wireframe grid).
+  vec2 bend = texture2D(ripples, p * .042 + seconds * vec2(.007,-.004)).rg - .5;
+  float shimmer = smoothstep(.54, .86, texture2D(ripples, p * .068 + bend * .03).b);
+  floorTint += vec3(.06,.14,.14) * shimmer * exp(-depth * .55);
+
+  float relief = dot(normalize(slope), sun);
+  floorTint *= .97 + .03 * relief;
+  gl_FragColor = vec4(mix(vec3(.07,.55,.66), floorTint, exp(-depth * .26)), 1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
@@ -116,41 +137,45 @@ void main() {
     slopes += (glaze.rg - .5) * (.10 * detail);
   #endif
   slopes *= .66 + .34 * detail;
-  float lace = swell.b * .34 + chop.b * .66;
-  vec2 gradient = slopes - waveSlope * mix(.94,.71,detail);
+  float lace = swell.b * .38 + chop.b * .62;
+  vec2 gradient = slopes * .45 - waveSlope * mix(.34,.22,detail);
   vec3 n = normalize(vec3(gradient.x,1.,gradient.y));
   float facing = clamp(dot(n,eye),0.,1.);
   float fresnel = pow(1. - facing,5.);
   float depth = ${bedProfile.toe} + max(0., d) * ${bedProfile.beachSlope} +
     max(0., d - ${bedProfile.shelfEdge.toFixed(1)}) * ${bedProfile.offshoreSlope};
-  vec3 tint = mix(oceanPalette[0],oceanPalette[1],smoothstep(.17,1.15,depth));
-  tint = mix(tint,oceanPalette[2],smoothstep(.95,3.2,depth));
-  tint = mix(tint,oceanPalette[3],smoothstep(2.7,5.8,depth));
-  tint *= .83 + .24 * swell.b + .13 * chop.b - dot(slopes,vec2(.52,.62));
+  vec3 tint = mix(oceanPalette[0],oceanPalette[1],smoothstep(.18,.58,depth));
+  tint = mix(tint,oceanPalette[2],smoothstep(.52,1.35,depth));
+  tint = mix(tint,oceanPalette[3],smoothstep(2.1,5.6,depth));
+  tint *= .97 + .04 * swell.b + .02 * chop.b - dot(slopes,vec2(.08,.10));
   vec3 reflection = reflect(-eye,n);
   vec3 sky = coastalSky(reflection, sun);
-  tint = mix(tint, sky, .02 + .58 * fresnel);
+  tint = mix(tint, sky, .01 + .16 * fresnel);
 
   float spec = max(dot(reflection,sun),0.);
-  float glint = .14 * pow(spec,19.) + .48 * pow(spec,96.);
+  float glint = .04 * pow(spec,32.) + .18 * pow(spec,110.);
   #ifndef LOW_WATER
-    glint += detail * smoothstep(.56,.76,lace) * pow(spec,10.) * .14;
+    glint += detail * smoothstep(.62,.82,lace) * pow(spec,16.) * .04;
   #endif
   tint += sunTint * glint / (1. + glint);
 
-  float aa = clamp(fwidth(d),.035,.18);
-  float wet = smoothstep(.015,.10 + aa,d);
-  float wash = .15 + .34 * swell.b + .10 * sin(seconds*1.45 + chop.b*7.);
-  float breakup = smoothstep(.27,.64,lace);
-  float foam = crestBand(d,wash,.054,aa) * (.32 + breakup*.68);
-  foam += .28 * (1. - smoothstep(.04,.78,d)) * breakup;
+  // Crisp graphic animated white foam ring hugging the entire shoreline + outer wave scallops.
+  float aa = clamp(fwidth(d) * .60, .012, .032);
+  float shorePin = smoothstep(-.10, .015, d);
+  float surge = .46 + .20 * swell.b + .15 * sin(seconds * 1.85 + p.x * .50 + p.z * .44)
+    + .08 * cos(p.x * 1.1 - p.z * .95 + seconds * 1.2);
+  float collar = (1. - smoothstep(surge, surge + aa, d)) * shorePin;
+  float breakWave = smoothstep(.42, .52, chop.b + .16 * sin(seconds * 1.9 + p.x * .58 - p.z * .48));
+  float outerRibbon = crestBand(d, surge + .32, .105, aa) * breakWave * shorePin;
+  float foamPills = crestBand(d, surge + .66, .076, aa) * smoothstep(.54, .61, chop.b + .16 * swell.b) * shorePin;
+  float foam = max(collar, max(outerRibbon, foamPills));
+
   float contact = texture2D(contacts,uv).r - .5;
-  float poleAA = clamp(fwidth(contact),.034,.11);
-  float contactWave = .072 + .052 * chop.b + .022 * sin(seconds*1.9 + swell.b*6.);
-  float contactFoam = crestBand(contact,contactWave,.046,poleAA) *
-    smoothstep(-.03,.05,contact) * (.28 + .72*breakup);
-  contactFoam += .22 * (1. - smoothstep(.02,.26,contact)) * smoothstep(-.02,.03,contact) * breakup;
-  foam = max(foam,contactFoam) * wet;
+  float poleAA = clamp(fwidth(contact) * .70, .014, .038);
+  float contactWave = .11 + .06 * chop.b + .028 * sin(seconds*2.0 + swell.b*6.);
+  float contactRing = (1. - smoothstep(contactWave, contactWave + poleAA, contact)) * smoothstep(-.03, .02, contact);
+  float contactOuter = crestBand(contact, contactWave + .18, .042, poleAA) * smoothstep(-.02, .03, contact) * breakWave;
+  foam = max(foam, max(contactRing, contactOuter) * shorePin);
 
   vec2 delta = p - hull.xy;
   float side = 2.;
@@ -161,17 +186,16 @@ void main() {
     if (boat.y > .155 && abs(boat.x) < .775 && boat.z > -.91 && boat.z < 1.79) discard;
     side = hullDistance(boat.xz);
   }
-  tint *= .72 + .28 * smoothstep(-.05,.39,side);
-  float hullAA = clamp(fwidth(side),.026,.074);
-  float film = crestBand(side,.055 + .10*chop.b,.038,hullAA) * smoothstep(-.04,.033,side);
-  foam = max(foam, film * (.15 + .60 * breakup) * wet);
-  tint = mix(tint,oceanPalette[4],clamp(foam,0.,.91));
-  // The direct component falls in shadow, while sky reflection and
-  // scattered light keep the shaded water bright.
-  tint *= mix(vec3(.56,.58,.86),vec3(1.),getShadowMask());
-  float clearWater = (1. - smoothstep(1.8,6.,depth)) * exp(-depth * .29) *
-    smoothstep(.24,.66,eye.y) * (1. - .92*fresnel);
-  gl_FragColor = vec4(tint,1. - .63 * clearWater * (1. - min(foam,1.)));
+  tint *= .88 + .12 * smoothstep(-.04,.36,side);
+  float hullAA = clamp(fwidth(side) * .80,.016,.048);
+  float film = crestBand(side,.06 + .08*chop.b,.042,hullAA) * smoothstep(-.03,.03,side);
+  foam = max(foam, film * (.45 + .55 * breakWave) * shorePin);
+  tint = mix(tint,oceanPalette[4],clamp(foam,0.,1.));
+  // Soft blue-tinted shadow leaves shaded water bright turquoise.
+  tint *= mix(vec3(.74,.88,.99),vec3(1.),getShadowMask());
+  float clearWater = (1. - smoothstep(.85,3.1,depth)) * exp(-depth * .32) *
+    smoothstep(.24,.60,eye.y) * (1. - .86*fresnel);
+  gl_FragColor = vec4(tint,1. - .58 * clearWater * (1. - min(foam,1.)));
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>

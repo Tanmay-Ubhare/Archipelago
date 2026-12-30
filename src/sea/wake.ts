@@ -59,18 +59,18 @@ void main() {
   #endif
   float age = band.z, jet = band.w;
   float t = seconds * (.32 + jet * 1.6);
-  vec2 p = world * 2.4;
-  float swirl = noise(p*.59 + vec2(.27,-.6)*t);
-  float holes = noise(p*1.9 + swirl*2.6 - t*.52);
-  float bubbles = noise(p*4.8 + holes*2. - t);
-  float edge = abs(band.x + (swirl-.5)*.61 + (holes-.5)*.32);
-  float veil = (1.-smoothstep(.06,.94,edge)) * (1.-smoothstep(.7,1.,abs(band.x)));
-  float froth = smoothstep(.27,.64,.54*holes + .31*bubbles + .15*swirl - .17*age);
-  float alpha = band.y * veil * (.15 + .85*froth);
+  vec2 p = world * 2.8;
+  float swirl = noise(p*.55 + vec2(.24,-.55)*t);
+  float holes = noise(p*1.75 + swirl*2.0 - t*.48);
+  float bubbles = noise(p*4.4 + holes*1.8 - t*.9);
+  float edge = abs(band.x + (swirl-.5)*.38 + (holes-.5)*.22);
+  float veil = (1.-smoothstep(.05,.96,edge)) * (1.-smoothstep(.58,1.,abs(band.x)));
+  float froth = smoothstep(.32,.58,.46*holes + .38*bubbles + .16*swirl - .24*age);
+  float alpha = band.y * veil * (.18 + .82*froth);
   #ifdef USE_SHORE
     alpha *= smoothstep(0., .38, coast);
   #endif
-  gl_FragColor = vec4(mix(vec3(.24,.58,.60),vec3(.93,.96,.98),froth),alpha);
+  gl_FragColor = vec4(mix(vec3(.76,.98,.97),vec3(1.,1.,1.),froth),alpha);
   #include <colorspace_fragment>
 }
 `
@@ -216,8 +216,8 @@ export class Wake {
       const strength = Math.min(1, Math.abs(p.speed) / this.maxSpeed)
       const outward = side / Math.hypot(p.dx, p.dz)
       const nx = p.dx * outward, nz = p.dz * outward
-      const spread = age * (.8 + 4.9 * strength)
-      const half = .27 + .44 * strength + age * (.55 + strength)
+      const spread = age * (.38 + 2.4 * strength)
+      const half = .20 + .28 * strength + age * (.34 + .52 * strength)
       const opacity = (.36 + strength * .64) * (p.speed < 0 ? .43 : 1)
       const detached = i < this.count && (i + 1 < this.count ? this.at(i + 1).start : !this.writing)
       const tail = p.start || detached ? 0 : 1 - MathUtils.smoothstep(age, .08, 1)
@@ -315,7 +315,7 @@ class WaterSpray {
         varying vec2 coord;
         varying float opacity;
         void main() {
-          gl_FragColor = vec4(.92,.96,.98,opacity*(1.-smoothstep(.28,1.,dot(coord,coord))));
+          gl_FragColor = vec4(.97,.99,1.,opacity*(1.-smoothstep(.28,1.,dot(coord,coord))));
           #include <colorspace_fragment>
         }
       `,

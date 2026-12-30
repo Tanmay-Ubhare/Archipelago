@@ -3,7 +3,7 @@ import { angleDelta, propulsion, type Pose } from './simulation.ts'
 
 export function frameHarbour(camera: PerspectiveCamera, width: number, height: number, touch = false) {
   const wide = MathUtils.smoothstep(width / height, 0.46, 1.6)
-  const pitch = MathUtils.degToRad(40 + 2 * wide)
+  const pitch = MathUtils.degToRad(40 + 4.5 * wide)
   const yaw = MathUtils.degToRad(1 + 2 * wide)
   const distance = 17.6 + 1.4 * wide
   const horizontal = distance * Math.cos(pitch)

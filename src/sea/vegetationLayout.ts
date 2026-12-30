@@ -25,19 +25,56 @@ const eelgrass = ['sea-grass'] as const
 
 export const samplePlanting: Planting = {
   specimens: [
-    // One tall silhouette behind the arch and a lower crown at the far shoulder.
-    ['left-leaning-palm', 18.3, -25.2, .91, -.75], ['twin-palms', 22.2, -23.5, .77, 1.34],
-    ['dwarf-palm', 15.6, -21.3, .82, 1.9], ['sea-grape', 21.2, -21.65, .91],
-    ['driftwood', 16.63, -19.44, .88, 3.08], ['shells-and-stones', 15.52, -19.41, .79, .2],
-    ['succulents', 22.2, -21.1, .91], ['spiny-cushion', 21.55, -20.76, .82],
+    // Group of 5 palms (1.5–2x scale, mixed heights) crowning the northwest/north hill & ridge.
+    ['left-leaning-palm', 23.6, -28.2, 1.90, -.55],
+    ['wind-swept-palm', 20.6, -26.8, 1.65, .85],
+    ['left-leaning-palm', 25.0, -25.8, 1.50, 2.25],
+    ['wind-swept-palm', 19.6, -28.6, 1.52, -1.95],
+    ['dwarf-palm', 22.0, -25.2, 1.72, .45],
+
+    // Distinct Group of 3 palms (1.5–2x scale, mixed heights) on the eastern/southeast grass shoulder.
+    ['wind-swept-palm', 28.4, -22.6, 1.80, .35],
+    ['left-leaning-palm', 29.8, -24.5, 1.54, 1.95],
+    ['dwarf-palm', 26.8, -23.9, 1.64, -.95],
+
+    // Lush coastal bushes & large ferns ringing every bevel edge of the grass plateau.
+    ['sea-grape', 18.8, -25.8, 1.42],
+    ['bougainvillea', 19.4, -24.0, 1.28],
+    ['hibiscus', 22.0, -22.4, 1.32],
+    ['sea-grape', 24.8, -22.0, 1.38],
+    ['golden-shrub', 27.2, -21.8, 1.25],
+    ['hibiscus', 29.4, -25.8, 1.26],
+    ['bougainvillea', 27.6, -28.4, 1.28],
+    ['sea-grape', 24.6, -29.8, 1.36],
+    ['golden-shrub', 21.4, -29.8, 1.24],
+
+    // Large edge ferns (1.5–1.85x) along front, sides and back of the grass rim.
+    ['shore-fern', 18.4, -24.6, 1.72],
+    ['shore-fern', 20.6, -22.8, 1.78],
+    ['shore-fern', 23.4, -21.8, 1.70],
+    ['shore-fern', 26.2, -21.6, 1.78],
+    ['shore-fern', 28.2, -23.8, 1.65],
+    ['shore-fern', 29.8, -24.8, 1.72],
+    ['shore-fern', 28.8, -27.2, 1.68],
+    ['shore-fern', 26.2, -29.2, 1.76],
+    ['shore-fern', 23.2, -29.8, 1.72],
+    ['shore-fern', 20.2, -29.2, 1.68],
+    ['shore-fern', 18.6, -27.4, 1.74],
   ],
   patches: [
-    [15.95, -20.43, 1.3, 6, duneGrass, .69, .33],
-    [18.15, -23.72, 1.4, 6, ['shore-fern', 'shore-fern', 'sea-grape'], .73, -.51],
-    [21.15, -20.85, 1.44, 7, ['beach-vine', 'dune-tussock', 'seed-grass'], .73, -.64],
-    [22.55, -26.8, 1.65, 5, ['sea-grape', 'dune-tussock', 'beach-vine'], .7, 1.04],
+    // Extra dense ferns & edge shrubs along the curving grass plateau border.
+    [22.4, -22.2, 1.9, 7, ['shore-fern', 'shore-fern', 'sea-grape', 'hibiscus'], .95, -.25],
+    [27.8, -22.6, 1.8, 6, ['shore-fern', 'shore-fern', 'sea-grape'], .90, .75],
+    [25.6, -29.2, 2.0, 7, ['shore-fern', 'golden-shrub', 'bougainvillea', 'shore-fern'], 1.0, -.45],
+    [19.2, -27.2, 1.8, 6, ['shore-fern', 'sea-grape', 'shore-fern'], .95, 1.15],
   ],
-  clear: (x, z) => Math.hypot(x - 12.6, z + 24.2) < 2.7,
+  clear: (x, z) =>
+    Math.hypot(x - 15.8, z + 20.0) < 2.3
+    || Math.hypot(x - 12.1, z + 26.5) < 2.1
+    || Math.hypot(x - 30.8, z + 20.4) < 2.0
+    || Math.hypot(x - 21.8, z + 20.6) < 1.6
+    || Math.hypot(x - 18.4, z + 21.0) < 1.45
+    || Math.hypot(x - 20.4, z + 21.8) < 1.35,
 }
 
 export const lookoutPlanting: Planting = {
