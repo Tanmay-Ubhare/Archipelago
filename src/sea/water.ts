@@ -10,13 +10,35 @@ import { bakeWaterContacts } from './waterContacts'
 
 export { radius, type Coast } from './oceanFields'
 
-const oceanPalette = [0x6dffe0,0x08f7e0,0x08bdc4,0x067f93,0xffffff].map(hex=>new Color(hex))
+const oceanPalette = [0x65ffe9,0x06f6de,0x00bccc,0x0066ac,0xffffff].map(hex=>new Color(hex))
+
+// A low, spreading colony anchored in the ledge. Tips stay below
+// the deepest trough even on the highest shelf.
+function coral(g: Geometry, x: number, y: number, z: number, random: () => number) {
+  const warm = random() < .6
+  const stem = warm ? 0xde5363 : 0x7448aa
+  const bloom = warm ? 0xff946e : 0xc784fb
+  const arms = 4 + Math.floor(random() * 6)
+  const spread = .62 + random() * .56
+  for (let i = 0; i < arms; i++) {
+    const a = i * 2.4, r = (.24 + random() * .46) * spread
+    const dx = Math.cos(a) * r, dz = Math.sin(a) * r
+    const fork: Point = [x + dx * .53, y + .23, z + dz * .53]
+    g.post([x,y,z], fork, .094, stem)
+    for (const side of [-1,1]) {
+      const tip: Point = [x + dx - side * dz * .23, y + .31 + random() * .1, z + dz + side * dx * .23]
+      g.post(fork, tip, .065, bloom)
+      g.rock(tip,[.105,.069,.105],bloom)
+    }
+  }
+}
 
 // Scattered broken ledges on the sea floor. Keep their top faces below
 // the deepest wave trough, with no collision above the navigable water.
 function reefShelves(coasts: Coast[], distance: (x: number, z: number) => number) {
   const g = new Geometry()
   const random = randomSequence(81372)
+  const colony = randomSequence(4591)
   for (const land of coasts) {
     const count = Math.round((land.rx + land.rz) * .18)
     for (let i = 0; i < count; i++) {
@@ -30,8 +52,19 @@ function reefShelves(coasts: Coast[], distance: (x: number, z: number) => number
         const u = x + (random() - .5) * 5, v = z + (random() - .5) * 4
         const r = j ? .3 + random() * 1.16 : 1.9
         const y = -.74 - random() * .28
-        g.rock([u,y,v],[r,.25,r*.75],j % 2 ? 0x19b6b3 : 0x109899,
+        g.rock([u,y,v],[r,.25,r*.75],j % 2 ? 0x149796 : 0x086e83,
           [0,yaw + .25 * random(),0],limestoneStart + (j % 4))
+        if (r > .85 && distance(u,v) > 2.6 && (j === 0 || colony() < .51)) {
+          const plates = Math.floor(colony() * 6)
+          if (plates < 4 || colony() < .46) coral(g,u,y,v,colony)
+          const start = yaw + colony() * Math.PI
+          const color = colony() < .65 ? 0xff8561 : 0xbb73c9
+          for (let k = 0; k < plates; k++) {
+            const a = start + k * .58, size = .21 + colony() * .24
+            const plate: Point = [u + r * .56 * Math.cos(a),y + .15 + .019 * k,v + r * .42 * Math.sin(a)]
+            g.rock(plate,[size,.14,size * .82],k % 3 ? color : 0xffbe54,[.13,a,0])
+          }
+        }
       }
       if (distance(x,z) < 4) continue
       for (let j = 0; j < 4; j++) {
@@ -47,7 +80,7 @@ function reefShelves(coasts: Coast[], distance: (x: number, z: number) => number
       }
     }
   }
-  return g.build('Submerged limestone and kelp',false)
+  return g.build('Submerged limestone, coral and kelp',false)
 }
 
 export function createWater(coasts: Coast[], low = typeof navigator !== 'undefined' && navigator.hardwareConcurrency <= 4,

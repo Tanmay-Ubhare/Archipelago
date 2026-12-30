@@ -1,3 +1,4 @@
+import { bedProfile } from './oceanFields'
 import { waveGLSL } from './waves'
 
 export const bedVertex = /* glsl */ `
@@ -30,7 +31,7 @@ void main() {
   vec3 shallowSand = mix(vec3(.24,.88,.82), vec3(.90,.87,.65),
     smoothstep(.28,.70,shoal * .55 + micro * .45));
   vec3 deepBed = mix(vec3(.001,.44,.51), vec3(.014,.68,.65), smoothstep(.35,.72,shelfField));
-  vec3 floorTint = mix(shallowSand, deepBed, smoothstep(.22, .95, depth));
+  vec3 floorTint = mix(shallowSand, deepBed, smoothstep(.37, 1.46, depth));
 
   // Broad terraced underwater rock/coral shelves with glowing cyan contour rims.
   float terrace = shelfField * 2.5 - depth * .08;
@@ -40,21 +41,9 @@ void main() {
   floorTint *= mix(1., stepShade, smoothstep(.45, 1.6, depth));
   floorTint = mix(floorTint, vec3(.34,.95,.90), rim * .40 * smoothstep(.30, 1.1, depth) * exp(-depth * .16));
 
-  // Tiny scattered coral cups & pebbles along reef shelves.
-  #ifndef LOW_WATER
-    float spots = texture2D(ripples, p * .21 + contour * .12).a;
-    float coralDot = (1. - smoothstep(.045, .085, spots)) * smoothstep(.52, .70, shelfField);
-    floorTint = mix(floorTint, vec3(.28,.86,.74), coralDot * .38 * exp(-depth * .24));
-  #endif
-
-  // Gentle soft caustic shimmer (no harsh wireframe grid).
-  vec2 bend = texture2D(ripples, p * .042 + seconds * vec2(.007,-.004)).rg - .5;
-  float shimmer = smoothstep(.54, .86, texture2D(ripples, p * .068 + bend * .03).b);
-  floorTint += vec3(.06,.14,.14) * shimmer * exp(-depth * .55);
-
   float relief = dot(normalize(slope), sun);
   floorTint *= .97 + .03 * relief;
-  gl_FragColor = vec4(mix(vec3(.005,.41,.44), floorTint, exp(-depth * .26)), 1.);
+  gl_FragColor = vec4(mix(vec3(.003,.14,.31), floorTint, exp(-depth * .26)), 1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
@@ -129,12 +118,17 @@ void main() {
   vec2 drift = vec2(p.x, p.y + .22 * p.x + shoal * 3.) - seconds * vec2(.42,.08);
   float streak = texture2D(ripples, drift / vec2(265.,43.)).b;
   float current = texture2D(ripples, drift / vec2(520.,178.)).b;
-  float metres = max(0.,d) * (.65 + .92 * shoal) + .47 * (swell.b - .5);
-  float deep = smoothstep(.28,.84,current + .18 * (shoal - .5));
-  vec3 lagoon = mix(oceanPalette[2], oceanPalette[3], .58 * deep);
-  lagoon *= .91 + .16 * streak + .16 * (shoal - .5) - .18 * waveSlope.y;
-  vec3 tint = mix(oceanPalette[0], oceanPalette[1], smoothstep(.0,1.5,metres));
-  tint = mix(tint, lagoon, smoothstep(.85, 6.4, metres));
+  // Use the same mean cross-section as the sand mesh. Vary the optical
+  // path across shoals, keeping the deep channel tied to the coastline.
+  float offshore = max(0., d);
+  float depth = ${bedProfile.toe} + offshore * ${bedProfile.beachSlope}
+    + max(0., offshore - ${bedProfile.shelfEdge.toFixed(2)}) * ${bedProfile.offshoreSlope};
+  float path = depth * (.78 + .44 * shoal) + .07 * (swell.b - .5);
+  float deep = smoothstep(1.22, 5.35, path);
+  vec3 lagoon = mix(oceanPalette[2], oceanPalette[3], deep);
+  lagoon *= .81 + .26 * streak + .18 * current + .15 * (shoal - .5) - .18 * waveSlope.y;
+  vec3 tint = mix(oceanPalette[0], oceanPalette[1], smoothstep(.18,.86,path));
+  tint = mix(tint, lagoon, smoothstep(.58, 1.94, path));
 
   // Wide, shallow shelves under the surface. Refract their edges with
   // the waves, leaving small, broken patches of caustics on the sand.
@@ -146,9 +140,16 @@ void main() {
   tint *= 1. - outcrop * (.07 * slab - .09 * rim);
   float shelf = smoothstep(.28,.34,shoal + d * .042 - .22);
   tint *= 1. - .12 * shelf * (1. - smoothstep(1.6,4.4,d));
-  float pool = smoothstep(.5,.82,current) * smoothstep(.5,2.,d) * (1. - smoothstep(6.,12.,d));
-  float caustic = texture2D(ripples, reef / 22. + seconds * .002).a;
-  tint += vec3(.008,.067,.062) * pool * (1. - smoothstep(.018,.14,caustic));
+  // Project moving light over both sand and coral. Opposing currents
+  // stretch and break the bright arcs instead of sliding a rigid grid.
+  vec2 lens = reef + .24 * (chop.rg - .5);
+  float a = texture2D(ripples, lens / 29. + seconds * vec2(.005,-.003)).a;
+  float b = texture2D(ripples, lens.yx / 37. + seconds * vec2(.002,-.006)).a;
+  float arc = 1. - smoothstep(.02,.15,a);
+  float glint = 1. - smoothstep(.01,.12,b);
+  float pool = smoothstep(.25,.65,path) * (1. - smoothstep(1.6,3.65,path));
+  float light = arc * (.04 + .95 * chop.b) + glint * (.22 + .68 * arc);
+  tint += vec3(.12,.25,.23) * light * pool * smoothstep(.13,.59,swell.b);
 
   // Scallops share a continuous inner edge with the beach, splitting into
   // occasional little islands of foam beyond the leading edge.
@@ -180,7 +181,7 @@ void main() {
   float shade = getShadowMask();
   tint *= mix(vec3(.42,.61,.71),vec3(1.),shade);
   tint = mix(tint, oceanPalette[4] * 1.22, foam);
-  float clearWater = (.28 - .19 * smoothstep(3.,10.,metres)) *
+  float clearWater = (.64 - .62 * smoothstep(1.25,4.6,path)) *
     smoothstep(.16,.56,normalize(cameraPosition - surface).y);
   gl_FragColor = vec4(tint, 1. - clearWater * (1. - foam));
   #include <tonemapping_fragment>
