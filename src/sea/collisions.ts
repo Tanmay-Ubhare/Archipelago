@@ -9,7 +9,7 @@ export const hull = [
   [.65, 0, .98], [1.18, 0, .89], [1.65, 0, .72], [2.02, 0, .45],
 ] as const
 const reach = Math.max(...hull.map(([f, s, r]) => Math.hypot(f, s) + r))
-export const limits = [-177, -195, 143, 73] as const
+export const limits = [-304, -195, 143, 73] as const
 type Edge = { x: number; z: number; dx: number; dz: number; length2: number; radius: number; beach: boolean }
 type Ring = readonly [number, number, number][]
 const cell = 6

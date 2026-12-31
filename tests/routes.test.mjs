@@ -7,7 +7,7 @@ test('marked passages clear the hull and cached scenery survives repeated travel
   const vite=await createServer({server:{middlewareMode:true,watch:null,hmr:false,ws:false},optimizeDeps:{noDiscovery:true}})
   t.after(()=>vite.close())
   const {addHarbour}=await vite.ssrLoadModule('/src/sea/harbour.ts')
-  const {sights,clearLeg,geographicRoutes,passages,raceCircuit,routeGates,planPassage}=await vite.ssrLoadModule('/src/sea/routes.ts')
+  const {sights,clearLeg,westernChannel,geographicRoutes,passages,raceCircuit,routeGates,planPassage}=await vite.ssrLoadModule('/src/sea/routes.ts')
   const {explorationSites}=await vite.ssrLoadModule('/src/sea/geography.ts')
   const {hull}=await vite.ssrLoadModule('/src/sea/collisions.ts')
   const {destinations,world}=await vite.ssrLoadModule('/src/sea/world.ts')
@@ -50,9 +50,9 @@ test('marked passages clear the hull and cached scenery survives repeated travel
   const beam=2*Math.max(...hull.map(([,right,radius])=>Math.abs(right)+radius))
   for(const trail of [...passages,...geographicRoutes])for(let i=1;i<trail.points.length;i++) {
     const a=trail.points[i-1],b=trail.points[i]
-    // The opening jetty and the mangrove cut use the narrow allowance.
+    // The opening jetty and the western shortcut use the narrow allowance.
     // Test both headings and intermediate offsets through the water.
-    const lanes=a===world.home.dock||trail.id==='mangrove-shortcut'?3:4
+    const lanes=a===world.home.dock||trail.id==='western-shortcut'?3:4
     const lateral=(lanes-1)*beam/2
     const length=Math.hypot(b.x-a.x,b.z-a.z)
     const intervals=Math.ceil(2*lateral/.5)
@@ -97,7 +97,7 @@ test('marked passages clear the hull and cached scenery survives repeated travel
   }
   assert.deepEqual(sizes,[sizes[0],sizes[0],sizes[0]])
   for(const dock of destinations.filter(d=>d.enabled)){
-    let start=explorationSites.mangroves.anchor
+    let start=westernChannel
     const path=planPassage(start,dock.id,harbour.bounds)
     assert.ok(path.length,dock.id)
     for(const point of path){

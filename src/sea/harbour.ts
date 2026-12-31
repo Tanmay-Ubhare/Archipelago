@@ -16,7 +16,7 @@ import { lighthouse } from './lighthouse'
 import { observatory } from './observatory'
 import { portAuthority } from './portAuthority'
 import { gatePosts, gateZ, shipyard, yardBuoys } from './shipyard'
-import { buoyStations, raceMark } from './routes'
+import { buoyStations } from './routes'
 import { floatingProps, wakeStrength } from './waterProps'
 import type { Pose } from './simulation'
 
@@ -122,20 +122,6 @@ export function addHarbour(scene: Scene, low = false) {
     if(part instanceof Mesh && part.material instanceof Material)spanMaterials.add(part.material)
   })
   raceRails(gate,bounds)
-  for (const side of [-1,1]) {
-    const x=raceMark.x+side*6.3, z=raceMark.z
-    const post=new Geometry()
-    post.post([0,-.4,0],[0,1.8,0],.38,0xd5a65f)
-    post.post([0,1.2,0],[0,1.62,0],.4,side<0?0xd25a37:0xf4e9ce)
-    floating.add(post.build('Race entrance marker',false),x,z,.4,.13)
-    bounds.circle(x,z,.4)
-    gate.post([x,.1,raceMark.z],[x,4.71,raceMark.z],.4,0xc83426)
-    gate.post([x,4.69,raceMark.z],[x,4.89,raceMark.z],.23,0xffc14b)
-  }
-  for(let j=0;j<2;j++)for(let i=0;i<28;i++)gate.box(
-    [raceMark.x+(i-13.5)*.45,3.99+j*.45,raceMark.z],[.45,.45,.075],(i+j)%2?paper:0x14353e)
-  gate.box([raceMark.x,4.96,raceMark.z],[13.45,.61,.88],0xe24529)
-  bounds.span(raceMark.x-6.3,raceMark.z-.04,raceMark.x+6.3,raceMark.z+.04,3.76)
   const shore = near.build('Home shore', true, .94)
   const village = addHomeVillage(shore)
   const life = addHomeLife(village.ground, bounds, low)
@@ -145,7 +131,7 @@ export function addHarbour(scene: Scene, low = false) {
   scene.add(homeContactShading(village.ground), village.roofDetail)
   const obstacles = [
     shore,
-    homeJetty, gate.build('Chequered race gate',false),
+    homeJetty, gate.build('Racing barriers',false),
     far.build('Distant coast', true, .90),
     villageBridge,
     coastalBanks.terrain,
@@ -207,7 +193,7 @@ export function addHarbour(scene: Scene, low = false) {
       const near=(x:number,z:number)=>Math.hypot(x-pose.x,z-pose.z)<59
       const seconds=reduced?0:time
       foliageWind.value=seconds
-      landmarks.update(seconds,water.heightAt)
+      landmarks.update(seconds,water.heightAt,pose)
       const distance=Math.max(Math.abs(pose.z+15.92),Math.abs(pose.x)-5)
       const opacity=Math.max(.13,Math.min(1,(distance-2.7)/3.8))
       for(const material of bridgeMaterials){

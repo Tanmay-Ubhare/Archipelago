@@ -131,9 +131,11 @@ void main() {
   // The flooded plaza stays shallow between the two beaches.
   vec2 ruinsDelta = (p - vec2(${landmarks.ruins.anchor.x.toFixed(1)}, ${landmarks.ruins.anchor.z.toFixed(1)})) / vec2(16.,15.);
   float atollDelta = length(p - vec2(${landmarks.atoll.anchor.x.toFixed(1)}, ${landmarks.atoll.anchor.z.toFixed(1)})) / 17.;
-  float marsh = 1. - smoothstep(12.,18.,length(p - vec2(${landmarks.roots.anchor.x.toFixed(1)}, ${landmarks.roots.anchor.z.toFixed(1)})));
   float reefShelf = 1. - smoothstep(.85, 1.22, min(atollDelta, length(ruinsDelta)));
   path = mix(path, min(path, 1.02 + .45 * shoal), reefShelf);
+  vec2 baseDelta = p - vec2(${landmarks.base.anchor.x.toFixed(1)}, ${landmarks.base.anchor.z.toFixed(1)});
+  float cut = max(abs(baseDelta.x)/4.3, abs(baseDelta.y-7.6)/10.6);
+  path = max(path, 2.34 * clamp((1.-cut)*4.,0.,1.) * min(1.,offshore));
   float deep = smoothstep(1.22, 5.35, path);
   vec3 lagoon = mix(oceanPalette[2], oceanPalette[3], deep);
   lagoon *= .81 + .26 * streak + .18 * current + .15 * (shoal - .5) - .18 * waveSlope.y;
@@ -183,8 +185,8 @@ void main() {
   float hullAA = clamp(fwidth(side) * .80,.016,.048);
   float film = crestBand(side,.06 + .08*chop.b,.042,hullAA) * smoothstep(-.03,.03,side);
   foam = max(foam, film * (.48 + .52 * hullRipple));
-  tint = mix(tint, mix(vec3(.135,.27,.19),vec3(.37,.46,.24),shoal), .66 * marsh);
-  foam *= 1. - .86 * marsh;
+  float basin = 1. - smoothstep(10.,17.,length(baseDelta-vec2(0.,8.)));
+  tint *= mix(vec3(1.),vec3(.69,.67,.76),basin);
   float shade = getShadowMask();
   tint *= mix(vec3(.42,.61,.71),vec3(1.),shade);
   tint = mix(tint, oceanPalette[4] * 1.22, foam);
@@ -193,7 +195,6 @@ void main() {
   float clearWater = transmission * (.64 - .62 * smoothstep(1.25,4.6,path)) *
     smoothstep(.16,.56,normalize(cameraPosition - surface).y);
   clearWater = mix(clearWater, max(clearWater, .72 * transmission), reefShelf);
-  clearWater = mix(clearWater, .46 * transmission, marsh);
   gl_FragColor = vec4(tint, 1. - clearWater * (1. - foam));
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

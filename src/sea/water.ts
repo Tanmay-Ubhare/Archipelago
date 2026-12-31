@@ -37,10 +37,12 @@ function coral(g: Geometry, x: number, y: number, z: number, random: () => numbe
 // Scattered broken ledges on the sea floor. Keep their top faces below
 // the deepest wave trough, with no collision above the navigable water.
 function reefShelves(coasts: Coast[], distance: (x: number, z: number) => number) {
-  const g = new Geometry()
+  // Keep the offshore reef out of mainland draws and vice versa.
+  const mainland=new Geometry(),offshore=new Geometry()
   const random = randomSequence(81372)
   const colony = randomSequence(4591)
   for (const land of coasts) {
+    const g=land.x< -158?offshore:mainland
     const count = Math.round((land.rx + land.rz) * .18)
     for (let i = 0; i < count; i++) {
       const a = 2.4 * i + land.x
@@ -81,7 +83,9 @@ function reefShelves(coasts: Coast[], distance: (x: number, z: number) => number
       }
     }
   }
-  return g.build('Submerged limestone, coral and kelp',false)
+  const reefs=new Group()
+  reefs.add(mainland.build('Mainland coral and kelp',false),offshore.build('Circuit reef',false))
+  return reefs
 }
 
 export function createWater(coasts: Coast[], low = typeof navigator !== 'undefined' && navigator.hardwareConcurrency <= 4,

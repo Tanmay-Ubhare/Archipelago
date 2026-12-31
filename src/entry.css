@@ -1169,3 +1169,17 @@ html:not(:has(#sea[open])) .study {
     background:url("./sea/shipLines.svg") center/contain no-repeat;
   }
 }
+
+.race-panel {
+  position:absolute; z-index:2; left:50%; transform:translateX(-50%);
+  top:calc(.85rem + env(safe-area-inset-top)); pointer-events:none;
+  background:#102d38ed; color:#fff9ed; font-size:clamp(.72rem,1.65vw,.94rem);
+  font-variant-numeric:tabular-nums; padding:.48rem .83rem; border-radius:.9rem;
+  max-width:calc(100% - 8.6rem); line-height:1.4;
+}
+.race-panel:not([hidden]) { display:flex; align-items:center; gap:.62rem }
+.race-panel svg { width:2.5rem; flex:none }
+.race-panel span { display:block; color:#ffdb91; font-size:.88em }
+#sea:not([data-mode="exploring"]) .race-panel, #sea:has(.race-panel:not([hidden])) #sailing-hint { display:none }
+#sea:has(.race-panel:not([hidden])) #guide { top:calc(6.5rem + env(safe-area-inset-top)) }
+@media(max-width:480px){.race-panel svg{width:1.84rem}.race-panel{padding:.36rem .5rem;max-width:calc(100% - 7.4rem)}}

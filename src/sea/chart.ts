@@ -1,7 +1,8 @@
+import { railOffset } from './raceCourse'
 import { limits, safeSpawn, type Boundaries } from './collisions'
 import { coasts, destinations, radius, type Destination } from './world'
 import { buoyStations, geographicRoutes, passages, raceMark } from './routes'
-import { explorationSites, landmarks } from './geography'
+import { landmarks } from './geography'
 import type { Pose } from './simulation'
 
 // One SVG unit per metre. Include the northern ridge beyond the sailing limit.
@@ -46,7 +47,7 @@ export function seascape() {
     `<polyline points="${points.map(({x,z})=>x+','+z).join(' ')}"/>`
   const tracks = passages.filter(p=>available(p.id)).map(p=>track(p.points)).join('')
   const geographicTracks = geographicRoutes.map(p=>track(p.points)).join('')
-  const sites = [...Object.values(landmarks),explorationSites.mangroves].map(({name,anchor})=>
+  const sites = Object.values(landmarks).map(({name,anchor})=>
     `<text x="${anchor.x}" y="${anchor.z}" text-anchor="middle">${name}</text>`).join('')
   return `<svg class="waters" viewBox="${frame.x} ${frame.z} ${frame.width} ${frame.height}" aria-hidden="true">
     <defs>
@@ -64,7 +65,7 @@ export function seascape() {
     <g stroke="#175d63" stroke-width=".7" stroke-dasharray="2 2" fill="none">${tracks}</g>
     <g stroke="#397b75" stroke-width=".65" stroke-dasharray="1.2 1.8" fill="none">${geographicTracks}</g>
     <g fill="#174955" stroke="#afd5ce" stroke-width=".65" paint-order="stroke" font-size="3.8">${sites}</g>
-    <path d="M${raceMark.x-6.3} ${raceMark.z}h12.6" stroke="#a4422d" stroke-width="1" stroke-dasharray="1.3 1.3"/>
+    <path d="M${raceMark.x-railOffset} ${raceMark.z}h${railOffset*2}" stroke="#a4422d" stroke-width="1" stroke-dasharray="1.3 1.3"/>
     ${gates}
     <g transform="translate(-151 47)" fill="#174955" text-anchor="middle">
       <circle r="10" fill="none" stroke="currentColor" stroke-width=".3"/>

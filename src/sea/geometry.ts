@@ -112,7 +112,7 @@ export class Geometry {
     }
   }
 
-  build(name: string, shadows: boolean, roughness = 0.8, bevelGeometry?: BufferGeometry) {
+  build(name: string, shadows: boolean, roughness = 0.8, bevelGeometry?: BufferGeometry, postSides=10) {
     const group = new Group()
     group.name = name
     const material = new MeshStandardMaterial({ roughness, flatShading: true })
@@ -155,7 +155,7 @@ export class Geometry {
         if (y > -.5 && y < 1) this.bounds.outline(rockFootprint(shape, stone.matrix))
       }
     })
-    if (this.posts.length) batch(this.posts, new CylinderGeometry(1, 1, 1, 10))
+    if (this.posts.length) batch(this.posts, new CylinderGeometry(1, 1, 1, postSides))
     if (this.positions.length) {
       const shape = new BufferGeometry()
       shape.setAttribute('position', new Float32BufferAttribute(this.positions, 3))

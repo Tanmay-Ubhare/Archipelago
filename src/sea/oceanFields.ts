@@ -14,7 +14,7 @@ export type Coast = {
 
 // World X and Z increase with U and V. Keep the signed metres in half floats
 // so linear filtering resolves narrow foam without quantised contours.
-export const region = { x: -192, z: -208, width: 352, depth: 304 }
+export const region = { x: -320, z: -208, width: 480, depth: 304 }
 const density = 4
 const width = region.width * density
 const height = region.depth * density
@@ -102,10 +102,12 @@ export function seabed(mask: DataTexture) {
         Math.max(0, offshore - bedProfile.shelfEdge) * bedProfile.offshoreSlope
       const u=(x-landmarks.ruins.anchor.x)/16, v=(z-landmarks.ruins.anchor.z)/15
       const atoll=Math.hypot(x-landmarks.atoll.anchor.x,z-landmarks.atoll.anchor.z)/17
-      const marsh=Math.hypot(x-landmarks.roots.anchor.x,z-landmarks.roots.anchor.z)/15
-      const shelf=Math.min(1,Math.max(0,(1.22-Math.min(marsh,atoll,Math.sqrt(u*u+v*v)))/.37))
+      const shelf=Math.min(1,Math.max(0,(1.22-Math.min(atoll,Math.sqrt(u*u+v*v)))/.37))
       const lagoonDepth=Math.min(depth,1.29+.15*relief)
-      points.push(x, -(depth+(lagoonDepth-depth)*shelf), z)
+      // Dredged channel under the submarine and the patrol launch.
+      const naval=Math.max(Math.abs(x-landmarks.base.anchor.x)/4.3,Math.abs(z-landmarks.base.anchor.z-7.6)/10.6)
+      const cut=Math.min(1,Math.max(0,(1-naval)*4))*Math.min(1,offshore)
+      points.push(x, -Math.max(depth+(lagoonDepth-depth)*shelf,cut*2.34), z)
       // Extend beyond the translucent band so oblique rays cannot expose
       // the edge of the bed where the surface still has some transmission.
       if (i && j && d < 23 && d > -4) {

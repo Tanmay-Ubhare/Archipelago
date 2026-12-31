@@ -1,3 +1,4 @@
+import { courseX, courseZ, raceMark } from './raceCourse.ts'
 import type { Coast } from './oceanFields'
 
 type Vertex = readonly [x: number, z: number]
@@ -27,11 +28,11 @@ export const landmarks = {
   cove: { name:'Smuggler’s Cove', anchor:{x:-150,z:-4} },
   fish: { name:'Fishing Village', anchor:{x:114,z:-47} },
   falls: { name:'Waterfall Cove', anchor:{x:69,z:-71} },
-  roots: { name:'Mangrove Sanctuary', anchor:{x:-105,z:-26} },
-  race: { name:'Racing Track', anchor:{x:-166,z:-82} },
+  race: { name:'Racing Track', anchor:raceMark },
 } as const
 
 function placed(name:string,height:number,offset:Vertex,corners:Vertex[]){
+  if(name.startsWith('Race '))corners=corners.map(([x,z])=>[courseX(x),courseZ(z)])
   const [dx,dz]=offset
   return {...bank(name,height,corners.map(([x,z])=>[x+dx,z+dz])),dx,dz}
 }
@@ -44,7 +45,7 @@ export const explorationSites = {
   mine: { name:landmarks.mine.name, anchor:{x:-48,z:-101} },
   ridge: { name:landmarks.mill.name, anchor:{x:38,z:-35} },
   waterfall: { name:landmarks.falls.name, anchor:{x:69,z:-63} },
-  mangroves: { name:'Mangrove Channel', anchor:{x:-105,z:-7} },
+  submarine: { name:landmarks.base.name, anchor:{x:-117,z:-106} },
   ruins: { name:landmarks.ruins.name, anchor:{x:56,z:40} },
   volcano: { name:landmarks.fire.name, anchor:{x:2,z:-147} },
   wreck: { name:landmarks.cove.name, anchor:{x:-134,z:-3} },
@@ -69,9 +70,9 @@ function atollBank(name:string,corners:Vertex[]){
   return placed(name,.76,[x,z],corners.map(([u,v]):Vertex=>[-u,-v]))
 }
 
-function marsh(name:string,outline:Vertex[]){
-  const {x,z}=landmarks.roots.anchor
-  return placed(name,.44,[x,z],outline)
+function navalShore(name:string,outline:Vertex[]){
+  const {x,z}=landmarks.base.anchor
+  return placed(name,.74,[x,z],outline)
 }
 
 export const geographyCoasts = [
@@ -106,19 +107,17 @@ export const geographyCoasts = [
   placed('Slipway headland',2.9,[0,0],[
     [-80,-54],[-56,-52],[-45,-40],[-38,-37],[-24,-39],[-26,-32],[-46,-34],[-65,-42],
   ]),
-  placed('Race lagoon',1.15,[0,0],[
-    [-150,-50],[-166,-51],[-181,-64],[-181,-97],[-169,-111],[-146,-112],
-    [-130,-103],[-112,-83],[-112,-66],[-124,-53],[-134,-49],[-134,-55],
-    [-119,-68],[-119,-80],[-138,-101],[-152,-106],[-167,-103],[-174,-94],
-    [-174,-64],[-161,-55],[-150,-55],
+  placed('Race grandstand',1.36,[0,0],[
+    [-180,-91],[-174,-98],[-169,-89],[-168.6,-75],[-168.6,-62],[-164,-53],
+    [-158,-48],[-162,-43],[-173,-48],[-180,-62],
   ]),
   // A single quarry plateau with a harbour cut into its southwest cliff.
   placed('Western highlands',5.3,[0,0],[
     [-144,-141],[-128,-151],[-111,-155],[-97,-168],[-80,-173],[-52,-170],
     [-32,-158],[-35,-144],[-21,-132],[-22,-117],[-31,-108],[-35,-111],[-37,-117],[-42,-117],[-45,-115],[-46,-109],
     [-49,-106],[-53,-107],[-55,-112],[-57.35,-112.98],[-58.73,-115.22],[-60.84,-113],[-63,-110],
-    [-77,-110],[-95,-103],[-109,-111],[-112,-122],[-112,-134],[-122,-134],
-    [-123,-119],[-137,-121],[-147,-130],
+    [-77,-110],[-97,-105],[-102,-112],[-104,-123],[-105,-134],[-109,-137],
+    [-124,-137],[-130,-134],[-131,-123],[-137,-121],[-147,-130],
   ]),
   placed('Volcano island',6.3,[landmarks.fire.anchor.x,landmarks.fire.anchor.z],[
     [-18,-4],[-15,-10],[-7,-16],[0,-18],[8,-14],[15,-10],[22,-6],[22,1],
@@ -143,17 +142,9 @@ export const geographyCoasts = [
     [-6.45,-12.65],[-3.6,-15.71],[.36,-16.82],[4.72,-14.66],[7.41,-10.94],
     [6.87,-8.89],[4.41,-7.3],[1.97,-7.24],[.64,-9.31],[-3.41,-9.84],
   ]),
-  marsh('Mangrove shoals',[
-    [-6.3,-9.6],[-4.1,-12.6],[-.6,-15.4],[3,-13.3],[7,-9.1],[5.4,-6.1],
-    [3.8,-6.9],[2,-6.65],[.7,-5.2],[-.4,-7.5],[-3.1,-7.65],[-4,-8.8],
-  ]),
-  marsh('Eastern mangrove bank',[
-    [8.7,-1.3],[10.4,-3.6],[13.5,-2.4],[15,-.1],[13.5,2.6],[11.4,3.7],[10.3,2.4],[10.1,.6],
-  ]),
-  marsh('Sanctuary shoal',[
-    [-15,1.1],[-12.3,-3.1],[-9,-5.2],[-6.6,-3.2],[-5.6,-1.9],[-6.4,-.7],
-    [-8.1,-.8],[-8.4,1.4],[-10.6,1.9],[-12,3.4],
-  ]),
+  navalShore('Naval west quay',[[-14,-4],[-3.5,-4],[-3.5,1.3],[-4.14,2.3],[-4.14,9.75],[-10.9,10.39],[-13.7,8.1]]),
+  navalShore('Naval east quay',[[3.5,-4],[14,-4],[13,8.51],[11.53,10.64],[4.11,9.72],[4.11,2.3],[3.5,1.3]]),
+  navalShore('Naval sign point',[[-11.6,9],[-7.3,9],[-7.1,12.19],[-9.14,13.07],[-11.95,11.43]]),
   // Cove coordinates look west from the channel. Local +Z points out to sea.
   placed('Shipwreck headland',.74,[landmarks.cove.anchor.x,landmarks.cove.anchor.z],[
     [-12,9],[-16,3],[-15,-5],[-12,-9],[-8,-9],[-6,-6],[-6,-3],
@@ -216,7 +207,8 @@ export const geographyCoasts = [
   atollBank('Atoll sign beach',[
     [-3.9,12.2],[-2.5,10.4],[.4,9.9],[3.5,11],[3.9,13.4],[2.3,15.4],[-1,15.8],[-3.4,14.4],
   ]),
-  marsh('Sanctuary mudflat',[[4.1,5],[5.9,3.1],[8.2,2.5],[9.25,3.9],[8,5.34],[5.4,6.34],[4.35,6]]),
-  marsh('Sanctuary reed bed',[[-9,6.7],[-7.1,4.6],[-4.6,4.4],[-4.1,5.9],[-6.3,7.6],[-8,7.9]]),
-  marsh('Sanctuary entrance',[[-2.61,13.53],[-2.31,11.69],[-.91,11.39],[.5,11.8],[2.6,13.7],[.15,14.95],[-1.4,14.69]]),
+  placed('Race north point',1.42,[0,0],[[-164,-106],[-158,-111],[-145,-111],[-139,-105],[-151,-104],[-161,-100]]),
+  placed('Race bridge island',1.37,[0,0],[[-119,-52],[-114,-56],[-109,-50],[-109,-39],[-113,-34],[-118,-38],[-119,-44]]),
+  placed('Race beach',1.21,[0,0],[[-141,-39],[-137,-42],[-135,-36],[-137,-29],[-143,-26],[-151,-29],[-152,-37]]),
+  placed('Race sign island',1.31,[0,0],[[-133,-19],[-127,-22],[-120,-18],[-122,-13],[-128,-12],[-133,-14]]),
 ] as const

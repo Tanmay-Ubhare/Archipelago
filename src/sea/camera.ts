@@ -1,3 +1,4 @@
+import { raceGrid } from './raceCourse.ts'
 import { InstancedMesh, Matrix4, Mesh, MathUtils, Raycaster, Vector3, type Intersection, type Object3D, type PerspectiveCamera } from 'three'
 import { explorationSites, landmarks } from './geography.ts'
 import { angleDelta, propulsion, type Pose } from './simulation.ts'
@@ -21,7 +22,8 @@ export function frameHarbour(camera: PerspectiveCamera, width: number, height: n
 // A sparse set of surface points lets the boom anticipate the sides of an
 // obstacle. The final sightline check still uses the actual harbour meshes.
 function sampleObstacles(obstacles: Object3D[]) {
-  const points: number[] = []
+  const cells=new Map<number,number[]>()
+  let count=0
   const seen = new Set<number>()
   const matrix = new Matrix4()
   const a = new Vector3(), b = new Vector3(), c = new Vector3(), p = new Vector3()
@@ -30,7 +32,11 @@ function sampleObstacles(obstacles: Object3D[]) {
     const key = Math.round(p.x * 2) * 1000000 + Math.round(p.z * 2) * 100 + Math.round(p.y * 2)
     if (seen.has(key)) return
     seen.add(key)
-    points.push(p.x, p.y, p.z)
+    const id=Math.floor(p.x/32)*1024+Math.floor(p.z/32)
+    let points=cells.get(id)
+    if(!points)cells.set(id,points=[])
+    points.push(p.x,p.y,p.z)
+    count+=3
   }
   for (const root of obstacles) {
     root.updateWorldMatrix(true, true)
@@ -62,7 +68,7 @@ function sampleObstacles(obstacles: Object3D[]) {
       }
     })
   }
-  return new Float32Array(points)
+  return {cells:new Map(Array.from(cells,([id,points])=>[id,new Float32Array(points)] as const)),count}
 }
 
 type HarbourSite = 'home' | 'shipyard' | 'projects' | 'experience' | 'technology' | 'lighthouse'
@@ -74,7 +80,7 @@ const damping = (rate: number, dt: number) => 1 - Math.exp(-rate * dt)
 export class FollowCamera {
   private camera: PerspectiveCamera
   private obstacles: Object3D[]
-  private samples: Float32Array
+  private samples: ReturnType<typeof sampleObstacles>
   private nearby: Float32Array
   private sampleCentre = new Vector3(Infinity, 0, 0)
   private nearbyCount = 0
@@ -111,6 +117,8 @@ export class FollowCamera {
   private ruinsBlend = 0
   private ridgeBlend = 0
   private mineBlend = 0
+  get trackView(){return this.onGrid?this.ridgeBlend:0}
+  private onGrid=false
   get villageView() { return this.marketBlend }
   private harbourSite: HarbourSite = 'home'
 
@@ -129,7 +137,7 @@ export class FollowCamera {
     this.camera = camera
     this.obstacles = obstacles
     this.samples = sampleObstacles(obstacles)
-    this.nearby = new Float32Array(this.samples.length)
+    this.nearby = new Float32Array(this.samples.count)
   }
 
   resize(width: number, height: number, touch = false) {
@@ -213,13 +221,20 @@ export class FollowCamera {
     if (this.sampleCentre.distanceToSquared(this.focus) < 25) return
     this.sampleCentre.copy(this.focus)
     this.nearbyCount = 0
-    for (let i = 0; i < this.samples.length; i += 3) {
-      const x = this.samples[i] - this.focus.x
-      const z = this.samples[i + 2] - this.focus.z
-      if (x * x + z * z > 86 * 86) continue
-      this.nearby[this.nearbyCount++] = this.samples[i]
-      this.nearby[this.nearbyCount++] = this.samples[i + 1]
-      this.nearby[this.nearbyCount++] = this.samples[i + 2]
+    // Only visit cells intersecting the existing boom search radius.
+    const {x,z}=this.focus
+    for(let u=Math.floor((x-86)/32);u<=Math.floor((x+86)/32);u++){
+      for(let v=Math.floor((z-86)/32);v<=Math.floor((z+86)/32);v++){
+        const points=this.samples.cells.get(u*1024+v)
+        if(!points)continue
+        for(let i=0;i<points.length;i+=3){
+          const dx=points[i]-x,dz=points[i+2]-z
+          if(dx*dx+dz*dz>86*86)continue
+          this.nearby[this.nearbyCount++]=points[i]
+          this.nearby[this.nearbyCount++]=points[i+1]
+          this.nearby[this.nearbyCount++]=points[i+2]
+        }
+      }
     }
   }
 
@@ -397,17 +412,18 @@ export class FollowCamera {
     const ruins=this.ruinsBlend
     const atollStop=explorationSites.atoll.anchor
     const atoll=Math.hypot(pose.x-atollStop.x,pose.z-atollStop.z)<14
-    // Both scenes face south and share the same camera pitch.
-    const southStop=atoll?atollStop:explorationSites.ridge.anchor
+    const grid=Math.hypot(pose.x-raceGrid.x,pose.z-raceGrid.z)<13
+    this.onGrid=grid
+    const southStop=grid?raceGrid:atoll?atollStop:explorationSites.ridge.anchor
     const facingSouthStop=stopped && Math.hypot(pose.x-southStop.x,pose.z-southStop.z)<3.6 &&
       Math.abs(angleDelta(Math.PI,pose.yaw))<.82
     this.ridgeBlend+=(Number(facingSouthStop)-this.ridgeBlend)*(reduced?1:damping(facingSouthStop?3.25:8,seconds))
     if(this.ridgeBlend<.001)this.ridgeBlend=0
     if(this.ridgeBlend>.999)this.ridgeBlend=1
     const ridge=this.ridgeBlend
-    const channel=explorationSites.mangroves.anchor
-    const marsh=Math.hypot(pose.x-channel.x,pose.z-channel.z)<14
-    const northStop=marsh?channel:explorationSites.mine.anchor
+    const channel=explorationSites.submarine.anchor
+    const naval=Math.hypot(pose.x-channel.x,pose.z-channel.z)<14
+    const northStop=naval?channel:explorationSites.mine.anchor
     const facingNorthStop=stopped && Math.hypot(pose.x-northStop.x,pose.z-northStop.z)<3.6 &&
       Math.abs(angleDelta(0,pose.yaw))<.92
     this.mineBlend+=(Number(facingNorthStop)-this.mineBlend)*(reduced?1:damping(facingNorthStop?3.25:8,seconds))
@@ -436,11 +452,13 @@ export class FollowCamera {
     const scenicZoom=MathUtils.lerp(MathUtils.lerp(normalZoom,marketZoom,market),coveZoom,cove)
     const ruinsZoom=98*2*Math.tan(MathUtils.degToRad(this.camera.fov/2)) /
       (Math.max(29,35/this.camera.aspect)*this.zoomScale)
-    const northHeight=marsh?24:26
+    const northHeight=naval?24.6:26
     const ridgeAndMineZoom=98*2*Math.tan(MathUtils.degToRad(this.camera.fov/2)) /
       (Math.max(northHeight,33/this.camera.aspect)*this.zoomScale)
     const lagoonZoom=MathUtils.lerp(MathUtils.lerp(scenicZoom,fireZoom,fire),ruinsZoom,ruins)
-    const zoom=MathUtils.lerp(lagoonZoom,ridgeAndMineZoom,Math.max(ridge,mine))
+    const circuitZoom=197*2*Math.tan(MathUtils.degToRad(this.camera.fov/2)) /
+      (Math.max(121,161/this.camera.aspect)*this.zoomScale)
+    const zoom=MathUtils.lerp(lagoonZoom,grid?circuitZoom:ridgeAndMineZoom,Math.max(ridge,mine))
     const offset = -.06 * view.width * portrait * Math.sin(this.yaw + pose.yaw) + panel * .5 * this.dockBlend
     const offsetY = (this.baseOffsetY*(1-cove-fire-ruins-ridge-mine) + view.height * (.039 * arrival + .08 * market)) * MathUtils.smoothstep(this.distance, 6, 14)
     if (this.camera.zoom !== zoom || view.offsetX !== offset || view.offsetY !== offsetY) {
@@ -451,16 +469,20 @@ export class FollowCamera {
     }
     this.camera.position.copy(this.focus).addScaledVector(this.direction, this.distance + extension)
     if(mine>0){
-      const {x,z}=marsh?landmarks.roots.anchor:landmarks.mine.anchor
-      this.eye.set(x,marsh?49.4:46.1,z+(marsh?85.4:87.7))
+      const {x,z}=naval?landmarks.base.anchor:landmarks.mine.anchor
+      if(naval)this.eye.set(x-60.6,49.6,z+68.2)
+      else this.eye.set(x,46.1,z+87.7)
       this.camera.position.lerp(this.eye,mine)
-      this.eye.set(x,marsh ? .85 : 2.35,z).lerp(this.focus,1-mine)
+      this.eye.set(x,naval ? .6 : 2.35,naval?z+7.6:z).lerp(this.focus,1-mine)
       this.camera.lookAt(this.eye)
     } else if(ridge>0){
       const {x,z}=atoll?landmarks.atoll.anchor:landmarks.mill.anchor
-      this.eye.set(x,atoll?45.2:46.46,z-87.2)
+      if(grid)this.eye.set(-175,111,93)
+      else this.eye.set(x,atoll?45.2:46.46,z-87.2)
       this.camera.position.lerp(this.eye,ridge)
-      this.eye.set(x,atoll ? .48 : 1.74,z).lerp(this.focus,1-ridge)
+      if(grid)this.eye.set(-221,1,-65)
+      else this.eye.set(x,atoll ? .48 : 1.74,z)
+      this.eye.lerp(this.focus,1-ridge)
       this.camera.lookAt(this.eye)
     } else if(ruins>0){
       const {x,z}=landmarks.ruins.anchor

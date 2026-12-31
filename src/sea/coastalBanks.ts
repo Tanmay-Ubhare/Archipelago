@@ -1,3 +1,4 @@
+import { courseX, courseZ } from './raceCourse'
 import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, Matrix4, Mesh, MeshDepthMaterial,
   MeshStandardMaterial, Raycaster, ShapeUtils, Vector2, Vector3 } from 'three'
 import { beachClub, dressIsland, palm, PalmGrove } from './tropical'
@@ -31,13 +32,12 @@ function distanceToBank(x: number, z: number, outline: Bank['outline']) {
   return Math.sqrt(best)
 }
 
-const sanctuaryShore=(name:string)=>name.startsWith('Sanctuary ')||name==='Mangrove shoals'||name==='Eastern mangrove bank'
 const atollShore=(name:string)=>name==='Turtle Atoll'||name.startsWith('Atoll ')
 
 function defineBank(bank: Bank, bounds: Boundaries) {
   const ring = bank.outline
   const atoll=atollShore(bank.name)
-  const marsh=sanctuaryShore(bank.name)
+  const naval=bank.name.startsWith('Naval ')
   // These coordinates are the same coastline used in the chart and water SDF.
   bounds.shore(ring.map(([x,z])=>[x,0,z]))
   const plan=ring.map(([x,z])=>new Vector2(x,z))
@@ -49,7 +49,7 @@ function defineBank(bank: Bank, bounds: Boundaries) {
     const ab=plan[a].distanceToSquared(plan[b])
     const bc=plan[b].distanceToSquared(plan[c])
     const ca=plan[c].distanceToSquared(plan[a])
-    if(Math.max(ab,bc,ca)<=(atoll||marsh ? .38 : 6.25)){
+    if(Math.max(ab,bc,ca)<=(atoll||naval ? .38 : 6.25)){
       faces.push([a,c,b])
       continue
     }
@@ -119,17 +119,16 @@ function defineBank(bank: Bank, bounds: Boundaries) {
     if(bank.name==='Lighthouse sign rock')height=1.68*Math.min(1,d/1.35)-.08
     if(bank.name==='Authority sign beach')height=1.3*Math.min(1,d/2)-.04
     if(bank.name==='Shipyard slipway')height=1.38*Math.min(1,d/1.1)-.03
-    if(marsh)height=.48*Math.min(1,d/.93)-.04
+    if(bank.name.startsWith('Race '))height=(bank.height+.04)*Math.min(1,d/1.68)-.04
+    if(naval)height=.78*Math.min(1,d/.93)-.04
     if(atoll)height=.8*Math.min(1,d/1.25)-.04
     positions.push(x,height,z)
     const exposed=Math.min(1,Math.max(0,(height-.39)/.89))
     tint.copy(wetSand).lerp(drySand,beach)
     if(bank.name==='Shipyard slipway')tint.setHex(0xe3bc88).lerp(drySand,1-inland)
     else if(bank.name!=='Shipyard sand spit' && bank.name !== 'Southwest sandbar') tint.lerp(cliff,exposed*.95).lerp(raised,Math.min(1, inland*1.9))
-    if(marsh){
-      const silt=bank.name==='Sanctuary mudflat'||bank.name==='Sanctuary entrance'&&Math.abs(x-bank.dx)<.57
-      tint.setHex(0x90785a).lerp(new Color(silt?0xd4b589:0x91a247),Math.min(1,d*.94)*(.64+.36*relief))
-    }
+    if(bank.name.startsWith('Race '))tint.copy(wetSand).lerp(drySand,beach).lerp(raised,bank.name==='Race sign island'?0:.85*inland)
+    if(naval)tint.setHex(0x746e67).lerp(drySand,Math.min(.69,d*.65))
     if(atoll)tint.copy(wetSand).lerp(drySand,Math.min(1,d/1.3))
     if(highland){
       const path=x<0?-82+6*Math.sin(z*.21)+.36*(z+130):76+6*Math.cos(z*.24)-.42*(z+125)
@@ -301,7 +300,19 @@ export function shapeCoastalBanks(bounds:Boundaries, low = false) {
     const mesh=defineBank(bank,bounds)
     terrain.add(mesh)
     mesh.updateMatrixWorld()
-    if(sanctuaryShore(bank.name))continue
+    if(bank.name.startsWith('Race ')){
+      const groves:Record<string,number[][]>={
+        'Race north point':[[-160,-106,5,2,.9],[-154,-108,5.7,1,.75],[-147,-107,4.4,2,.6]],
+        'Race grandstand':[[-174,-91,5.7,.49,1.2],[-172,-54,5.04,2,.84],[-167,-50,4.3,.25,.91]],
+        'Race beach':[[-148,-34,5.1,2,.76],[-143,-30,4.9,.73,.92],[-139,-33,4.31,-.45,.71]],
+        'Race bridge island':[[-115,-50,3.9,1.48,1],[-115,-38,4.72,3,.87]],
+        'Race sign island':[[-131,-16,3.96,2,.54],[-123,-16,3.59,.23,.93]],
+      }
+      const palms=groves[bank.name]?.map(([x,z,...rest])=>[courseX(x),courseZ(z),...rest])
+      if(palms)terrain.add(dressIsland(mesh,time,palms,palms.map(([x,z])=>[x+.45,z+.31,1.14])))
+      continue
+    }
+    if(bank.name.startsWith('Naval '))continue
     if(atollShore(bank.name)){
       const trees=bank.name==='Turtle Atoll'?[
         [-3.4,-12.3,2.58,.38],[-1.94,-14,2.94,3.6],[-1.3,-13,1.59,2.5],
@@ -349,7 +360,7 @@ export function shapeCoastalBanks(bounds:Boundaries, low = false) {
       'Fishing Village':[[112.88,-58.54,5.02,2.7,1.21],[123.52,-51.38,5.14,1.1,1.04],
         [124.68,-47.86,4.89,.67,1.33],[114.86,-34.39,5.27,.75,1.41],[116.83,-32.03,4.48,2.27,1.18]],
       'Lower harbour cape':[[-10,32,4.26,.82,1.2],[-6,27,4.6,1.4,1.1]],
-      'Western highlands':[[-31,-129,5,.7,2],[-70,-121,5,2,2],[-129,-129,5,2.3,1]],
+      'Western highlands':[[-31,-129,5,.7,2],[-70,-121,5,2,2]],
     }
     const palms=groves[bank.name]?.map(([x,z,...rest])=>[x+dx,z+dz,...rest])
     if(palms)terrain.add(dressIsland(mesh,time,palms,palms.flatMap(([x,z])=>
@@ -487,7 +498,7 @@ export function shapeCoastalBanks(bounds:Boundaries, low = false) {
             x>44&&x<67&&z>-131&&z<-101)continue
           if (bank.name==='Home sign beach'||bank.name==='Home bridge garden' ||
               (bank.name==='Home harbour wall' && x<27) ||
-              (bank.name==='Western highlands' && (Math.hypot(x+117,z+133)<12 || Math.abs(x+48)<15 && z>-133)) ||
+              (bank.name==='Western highlands' && (Math.abs(x-landmarks.base.anchor.x)<16 && Math.abs(z-landmarks.base.anchor.z)<13 || Math.abs(x+48)<15 && z>-133)) ||
               (bank.name==='Lower harbour cape' && localX<-12))continue
           if(/waterfall/i.test(bank.name)&&Math.abs(localX-44)<4&&localZ>11)continue
           if(!sandbar&&d>1.25&&seed<.20&&hit.y>.08){

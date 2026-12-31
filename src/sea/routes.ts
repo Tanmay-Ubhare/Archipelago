@@ -1,3 +1,5 @@
+import { raceCircuit, raceEntry, raceGrid } from './raceCourse'
+export { raceCircuit, raceMark } from './raceCourse'
 import type { Boundaries } from './collisions'
 import type { Pose } from './simulation'
 import { destinations, world } from './world'
@@ -11,8 +13,7 @@ const west=point(-63,1)
 const east=point(43,-45)
 const inlet=point(82,-47)
 const authorityApproach=point(32,-98)
-const raceGate=point(-166,-69)
-const channel=explorationSites.mangroves.anchor
+export const westernChannel=point(-105,-7)
 export const passages = [
   {id:'projects',points:[world.home.dock,basinNorth,world.projects.dock]},
   {id:'technology',points:[basinNorth,east,inlet,point(91,-62),point(101,-61),world.technology.dock]},
@@ -21,21 +22,13 @@ export const passages = [
   {id:'lighthouse',points:[basinNorth,east,inlet,point(82,-6),world.lighthouse.dock]},
 ] as const
 
-// Independent western lagoon, with the grandstand inside the return bend.
-export const raceCircuit = [
-  raceGate,point(-166,-89),point(-162,-96),point(-151,-98),point(-141,-94),
-  point(-130,-82),point(-126,-73),point(-130,-65),point(-140,-61),
-  point(-153,-62),point(-161,-64),raceGate,
-] as const
-export const raceMark=point(-166,-79)
-
 export const geographicRoutes = [
   {id:'race',points:raceCircuit},
-  {id:'race-connection',points:[channel,point(-121,-14),point(-133,-28),point(-142,-48),raceCircuit[8]]},
-  {id:'wreck',points:[channel,explorationSites.wreck.anchor]},
+  {id:'race-connection',points:[westernChannel,point(-119,23),point(-162,28),point(raceEntry.x,10),raceEntry]},
+  {id:'wreck',points:[westernChannel,explorationSites.wreck.anchor]},
   {id:'waterfall',points:[inlet,point(69,-50),explorationSites.waterfall.anchor]},
   {id:'fishing',points:[inlet,point(86,-35),explorationSites.fishing.dock]},
-  {id:'mangrove-shortcut',points:[west,point(-87,-5),channel]},
+  {id:'western-shortcut',points:[west,point(-87,-5),westernChannel]},
   {id:'northern-connection',points:[world.experience.dock,point(22,-118),point(18,-140),point(-12,-144)]},
 ] as const
 
@@ -55,17 +48,18 @@ export const buoyStations = routeGates.flatMap(gate=>[-1,1].map(side=>({
 const markedRoutes: (readonly Point[])[] = [...passages,...geographicRoutes].map(route=>route.points)
 // Sightseeing stops are open-water viewpoints, never interactive berths.
 const viewpoints = {
-  mill:explorationSites.ridge.anchor, mine:explorationSites.mine.anchor, base:point(-117,-106),
+  mill:explorationSites.ridge.anchor, mine:explorationSites.mine.anchor, base:explorationSites.submarine.anchor,
   fire:explorationSites.volcano.anchor, atoll:explorationSites.atoll.anchor, ruins:explorationSites.ruins.anchor,
   cove:explorationSites.wreck.anchor, fish:explorationSites.fishing.dock,
-  falls:explorationSites.waterfall.anchor, roots:channel, race:raceGate,
+  falls:explorationSites.waterfall.anchor, race:raceGrid,
 } satisfies Record<keyof typeof landmarks,Point>
 export const sights=Object.entries(landmarks).map(([id,site])=>({
   ...site,id,dock:viewpoints[id as keyof typeof viewpoints],interactionRadius:4,
 }))
 markedRoutes.push([west,point(-48,37),point(13,44),viewpoints.ruins],
   [basinNorth,point(-28,-54),point(-33,-73),point(-39,-93),viewpoints.mine],
-  [geographicRoutes[1].points[2],point(-132,-43),point(-106,-48),point(-105,-91),viewpoints.base])
+  [westernChannel,point(-104,-34),point(-105,-81),point(-105,-91),viewpoints.base])
+const raceNodes=new Set<Point>(raceCircuit)
 const nodes = [...new Set<Point>(markedRoutes.flat())]
 const distance=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z)
 const lanes=markedRoutes.flatMap(points=>points.slice(1).map((b,i)=>[points[i],b] as const))
@@ -110,6 +104,9 @@ export function planPassage(start:Point,id:string,bounds:Boundaries):readonly Po
     if(!here)break
     remaining.delete(here)
     for(const [a,b] of lanes) {
+      // Plan the approach in the same direction as the lap, working backwards
+      // from the starting grid. Return trips can leave by the shortest route.
+      if(id==='race'&&a===here&&raceNodes.has(a)&&raceNodes.has(b))continue
       const neighbour=a===here?b:b===here?a:undefined
       if(!neighbour || !remaining.has(neighbour))continue
       const total=cost+distance(here,neighbour)

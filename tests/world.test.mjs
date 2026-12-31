@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { DataUtils, Raycaster, Scene, Vector3 } from 'three'
+import { DataUtils, Scene } from 'three'
 import { createServer } from 'vite'
 import { channel, destinations, DockZones, world } from '../src/sea/world.ts'
 import { tick, Voyage } from '../src/sea/simulation.ts'
@@ -48,33 +48,20 @@ test('live colliders clear each launch, full turning area, approaches and both c
   const scene = new Scene()
   const { bounds, vegetation } = addHarbour(scene)
   const { vegetationAssets } = await vite.ssrLoadModule('/src/sea/vegetationAssets.ts')
-  const requiredPlants = Object.keys(vegetationAssets).sort()
+  const retired = new Set(['mature-mangrove','mangrove-sapling','mossy-stump','cattail-patch','sea-grass'])
+  const requiredPlants = Object.keys(vegetationAssets).filter(id=>!retired.has(id)).sort()
   const lowScene = new Scene()
   const lowVegetation = addHarbour(lowScene, true).vegetation
-  const rootRay = new Raycaster(new Vector3(), new Vector3(0, -1, 0))
-  const foot = new Vector3()
   for (const [worldScene, regions] of [[scene, vegetation.regions], [lowScene, lowVegetation.regions]]) {
     const specimens = regions.flat()
     assert.deepEqual([...new Set(specimens.map(plant => plant.id))].sort(), requiredPlants)
     assert.ok(specimens.every(plant => plant.matrix.elements.every(Number.isFinite)))
-    worldScene.updateMatrixWorld(true)
-    for (const name of ['Mangrove shoals shoreline', 'Eastern mangrove bank shoreline']) {
-      const bank = worldScene.getObjectByName(name)
-      let matureTrees = 0
-      for (const { id, x, z, matrix } of specimens) {
-        if (!['mature-mangrove', 'mangrove-sapling', 'mossy-stump'].includes(id)) continue
-        rootRay.ray.origin.set(x, 20, z)
-        if (!rootRay.intersectObject(bank, false).length) continue
-        if (id === 'mature-mangrove') matureTrees++
-        for (const [dx, dz] of vegetationAssets[id].roots) {
-          foot.set(dx, 0, dz).applyMatrix4(matrix)
-          rootRay.ray.origin.set(foot.x, 20, foot.z)
-          const [support] = rootRay.intersectObject(bank, false)
-          assert.ok(support && foot.y - support.point.y <= .11, id + ' has a seated root at ' + name)
-        }
-      }
-      assert.ok(matureTrees >= 2, name + ' keeps a mature grove on both terrain quality settings')
+    for (const name of ['Mangrove Sanctuary','Mangrove shoals shoreline','Eastern mangrove bank shoreline']){
+      assert.equal(worldScene.getObjectByName(name),undefined)
     }
+    assert.ok(worldScene.getObjectByName('Submarine Base'))
+    assert.ok(worldScene.getObjectByName('Naval west quay shoreline'))
+    assert.ok(worldScene.getObjectByName('Naval east quay shoreline'))
   }
   const mask = scene.getObjectByName('Lagoon').material.uniforms.shore.value.image
   const { region } = await vite.ssrLoadModule('/src/sea/oceanFields.ts')

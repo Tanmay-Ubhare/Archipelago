@@ -1,6 +1,6 @@
 import { Geometry, type Point } from './geometry'
 import type { Boundaries } from './collisions'
-import { raceCircuit } from './routes'
+import { raceCircuit, raceEntry, railOffset, courseScale } from './raceCourse'
 
 // Endpoints are inside the banks. Longer viaducts space their piers either
 // side of the sailing lane. Each span has over three metres of headroom.
@@ -73,17 +73,19 @@ export function raceRails(g:Geometry,bounds?:Boundaries){
   }
   function corner(i:number,side:number){
     const a=normal((i+count-1)%count),b=normal(i%count),p=raceCircuit[i]
-    const m=side*6.45/(1+a.x*b.x+a.z*b.z)
+    const m=side*railOffset/(1+a.x*b.x+a.z*b.z)
     return {x:p.x+m*(a.x+b.x),z:p.z+m*(a.z+b.z)}
   }
+  let stripe=0
   for(const side of [1,-1])for(let i=0;i<count;i++){
     const a=corner(i,side),b=corner(i+1,side),dx=b.x-a.x,dz=b.z-a.z
-    const length=Math.hypot(dx,dz), steps=2*Math.ceil(length/3)
+    const length=Math.hypot(dx,dz), steps=Math.max(1,Math.round(length/1.52))
     for(let j=0;j<steps;j++){
       const t=(j+.5)/steps,x=a.x+t*dx,z=a.z+t*dz
-      if((side<0&&x>-149&&x<-132&&z>-61)||(x<-157&&Math.abs(z+79)<1.2))continue
-      g.box([x,.33,z],[length/steps-.02,.85,.97],j%2?0xffedc9:0xe4462b,[0,Math.atan2(-dz,dx),0])
-      bounds?.circle(x,z,.57)
+      if(side>0&&Math.abs(x-raceEntry.x)<7.2*courseScale&&z>raceEntry.z+4*courseScale)continue
+      g.box([x,.26,z],[length/steps+.025,.69,.62],stripe++%2?0xfff5dd:0xd64335,[0,Math.atan2(-dz,dx),0])
+      const end=(u:number):Point=>[a.x+dx*u,.25,a.z+dz*u]
+      bounds?.outline([end(j/steps),end((j+1)/steps)],.31,false)
     }
   }
 }

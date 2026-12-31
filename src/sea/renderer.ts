@@ -1,5 +1,7 @@
+import { raceGrid } from './raceCourse'
+import { racePanel } from './raceTiming'
 import {
-  DirectionalLight, Group, InstancedMesh, Mesh, NoToneMapping, PCFShadowMap, SRGBColorSpace,
+  DirectionalLight, Fog, Group, InstancedMesh, Mesh, NoToneMapping, PCFShadowMap, SRGBColorSpace,
   type Camera, PerspectiveCamera, Scene, WebGLRenderer,
 } from 'three'
 import { explorationSites, landmarks } from './geography'
@@ -37,6 +39,7 @@ export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () =
   const camera = new PerspectiveCamera(74, 1, 0.35, 500)
   const voyage = new Voyage(world.home.spawn)
   const zones = new DockZones()
+  const timing=racePanel(host,signal)
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
   let renderer: WebGLRenderer | undefined
   let frame: number | undefined
@@ -131,6 +134,7 @@ export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () =
   const freeze = import.meta.env.DEV ? new URLSearchParams(location.search).get('waveTime') : null
   const frozenTime = freeze && Number.isFinite(+freeze) && +freeze >= 0 ? +freeze : undefined
   function floatStep(pose: Pose, speed: number, yawRate: number, time: number, dt: number, boostLift = 0) {
+    timing.race.step(pose,time,dt)
     zones.update(pose)
     motion.step(pose, speed, yawRate, frozenTime ?? time, dt, boostLift, voyage.impact)
     harbour.floating.step(pose,speed,dt)
@@ -244,6 +248,7 @@ export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () =
       }
       const input = controls.read()
       const pose = voyage.advance(dt, input, harbour.bounds.resolve, floatStep, docking)
+      timing.draw(pose)
       const mode = host.dataset.mode
       dock.sync()
       if(docking.mode==='reading' && docking.destination)chart.visit(docking.destination.id)
@@ -258,6 +263,10 @@ export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () =
       follow.update(pose, drive.speed, dt, reducedMotion.matches,
         docking.mode !== 'undocking' && docking.destination?.id==='home' ? docking.destination.focus : undefined)
       harbour.frameVillage(follow.villageView)
+      if(scene.fog instanceof Fog){
+        scene.fog.near=92+104*follow.trackView
+        scene.fog.far=305+75*follow.trackView
+      }
       const exhibit = skills(contact(showcase.update(camera,dt,reducedMotion.matches),dt,reducedMotion.matches),dt,reducedMotion.matches)
       const view = contributions(career(exhibit,dt,reducedMotion.matches),dt,reducedMotion.matches)
       if (inspect === 'tree' && view instanceof PerspectiveCamera) {
@@ -308,21 +317,14 @@ export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () =
         view.updateProjectionMatrix()
         view.position.set(12, 32, 36)
         view.lookAt(2, 2, -32)
-      } else if (import.meta.env.DEV && inspect === 'mangrove' && view instanceof PerspectiveCamera) {
+      } else if (import.meta.env.DEV && inspect === 'submarine' && view instanceof PerspectiveCamera) {
         view.clearViewOffset()
-        const {x,z}=landmarks.roots.anchor
-        view.fov = 2*Math.atan(Math.max(24,33/view.aspect)/196)*180/Math.PI
+        const {x,z}=landmarks.base.anchor
+        view.fov = 2*Math.atan(Math.max(24.6,33/view.aspect)/196)*180/Math.PI
         view.zoom = 1
         view.updateProjectionMatrix()
-        view.position.set(x,49.4,z+85.4)
-        view.lookAt(x,.85,z)
-      } else if (import.meta.env.DEV && inspect === 'wetland' && view instanceof PerspectiveCamera) {
-        view.clearViewOffset()
-        view.fov = 48
-        view.updateProjectionMatrix()
-        const {x,z}=landmarks.roots.anchor
-        view.position.set(x+6,3.4,z+10)
-        view.lookAt(x-1,1.35,z-1)
+        view.position.set(x-60.6,49.6,z+68.2)
+        view.lookAt(x,.6,z+7.6)
       } else if (import.meta.env.DEV && inspect === 'waterfall' && view instanceof PerspectiveCamera) {
         view.clearViewOffset()
         view.fov = 48
@@ -376,6 +378,7 @@ export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () =
   // before the first clearance ray is cast from the Home launch.
   scene.updateMatrixWorld(true)
   if(import.meta.env.DEV && inspect==='volcano')relocate({...explorationSites.volcano.anchor,yaw:0})
+  else if(import.meta.env.DEV && inspect==='race')relocate({...raceGrid,yaw:Math.PI})
   else follow.showHarbour()
   resume()
   return {
