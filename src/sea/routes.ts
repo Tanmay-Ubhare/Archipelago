@@ -55,8 +55,8 @@ export const buoyStations = routeGates.flatMap(gate=>[-1,1].map(side=>({
 const markedRoutes: (readonly Point[])[] = [...passages,...geographicRoutes].map(route=>route.points)
 // Sightseeing stops are open-water viewpoints, never interactive berths.
 const viewpoints = {
-  mill:point(38,-35), mine:point(-36,-99), base:point(-117,-106),
-  fire:point(2,-147), atoll:point(-87,9), ruins:point(56,40),
+  mill:explorationSites.ridge.anchor, mine:explorationSites.mine.anchor, base:point(-117,-106),
+  fire:explorationSites.volcano.anchor, atoll:explorationSites.atoll.anchor, ruins:explorationSites.ruins.anchor,
   cove:explorationSites.wreck.anchor, fish:explorationSites.fishing.dock,
   falls:explorationSites.waterfall.anchor, roots:channel, race:raceGate,
 } satisfies Record<keyof typeof landmarks,Point>
@@ -64,7 +64,7 @@ export const sights=Object.entries(landmarks).map(([id,site])=>({
   ...site,id,dock:viewpoints[id as keyof typeof viewpoints],interactionRadius:4,
 }))
 markedRoutes.push([west,point(-48,37),point(13,44),viewpoints.ruins],
-  [basinNorth,point(-31,-62),point(-33,-91),viewpoints.mine],
+  [basinNorth,point(-28,-54),point(-33,-73),point(-39,-93),viewpoints.mine],
   [geographicRoutes[1].points[2],point(-132,-43),point(-106,-48),point(-105,-91),viewpoints.base])
 const nodes = [...new Set<Point>(markedRoutes.flat())]
 const distance=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z)

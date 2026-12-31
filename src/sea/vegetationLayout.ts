@@ -20,8 +20,6 @@ type Planting = {
 const duneGrass: readonly VegetationId[] = ['dune-tussock', 'seed-grass', 'dune-tussock', 'dry-grass']
 const cliffGrass: readonly VegetationId[] = ['dry-grass', 'dry-grass', 'agave', 'spiny-cushion']
 const ferns: readonly VegetationId[] = ['shore-fern', 'shore-fern', 'shore-fern', 'golden-shrub']
-const reeds = ['cattail-patch'] as const
-const eelgrass = ['sea-grass'] as const
 
 export const samplePlanting: Planting = {
   specimens: [
@@ -109,28 +107,6 @@ export const projectPlanting: Planting = {
 }
 
 export const bankPlanting: Readonly<Partial<Record<string, Planting>>> = {
-  'Mangrove shoals': {
-    specimens: [
-      ['mature-mangrove', 79.5, 22, .92, 1.16], ['mature-mangrove', 83.25, 16.45, .9, 2.15],
-      ['mature-mangrove', 88.3, 25.3, .9, -.7], ['mangrove-sapling', 81.0, 25.2, .9, -.43],
-      ['mangrove-sapling', 86.1, 16.8, .86, 1.03], ['mossy-stump', 85.5, 27, .81, 1.05],
-      ['mossy-shore-rocks', 91.25, 23.6, .83, 2.82], ['spider-lily', 82.6, 24.2, .87],
-    ],
-    patches: [
-      [79.15, 24.65, 2.4, 8, reeds, .43, .86], [86.5, 26.4, 2.15, 7, reeds, .55, -.4],
-      [83.65, 15.65, 1.7, 7, reeds, .5, .08],
-      [77.65, 24.15, 1.45, 4, eelgrass, .63, 1.3], [86.6, 28.05, 1.65, 6, eelgrass, .52, -.25],
-      [82.35, 23.96, 1.6, 6, ['shore-fern', 'shore-fern', 'shore-fern', 'sea-grape'], .82, .37],
-    ],
-  },
-  'Eastern mangrove bank': {
-    specimens: [['mature-mangrove', 115.9, 24.3, .98, .9], ['mature-mangrove', 128, 27.5, .89, -1.7],
-      ['mangrove-sapling', 116.0, 27.9, .84, .42], ['mangrove-sapling', 128.65, 29.65, .92, 2.3],
-      ['mossy-stump', 122.75, 32.6, .79, -.6], ['mossy-shore-rocks', 118.8, 29.9, .91]],
-    patches: [[115.0, 26.2, 2.3, 7, reeds, .6, 1.08], [120.9, 22.1, 2.2, 7, reeds, .57, -.28],
-      [127.1, 32.0, 2.1, 8, reeds, .6, -.72], [117.45, 32.55, 1.7, 5, eelgrass, .61, .78],
-      [122.3, 28.7, 2.4, 8, ['sea-grape', 'shore-fern', 'shore-fern', 'spider-lily'], .92, -.34]],
-  },
   'Waterfall headland': {
     specimens: [['weeping-tree-b', 38.0, 11.5, .87, .83], ['screw-pine-a', 34.5, 10.5, .83, 1.10],
       ['weeping-tree-a', 53.65, 12.9, .89, -1.03],
@@ -140,13 +116,6 @@ export const bankPlanting: Readonly<Partial<Record<string, Planting>>> = {
     patches: [[37.7, 11.9, 2.55, 9, ferns, 1.08, -.37], [54.9, 13.13, 2.48, 9, ferns, 1.06, .31],
       [49.5, 8.18, 2.2, 7, ferns, 1.18, -.11], [58.9, 13.9, 2.2, 7, ['shore-fern', 'spider-lily', 'sea-grape'], .88, .6]],
     clear: (x, z) => Math.abs(x - 44) < 3.75 && z > 10.8,
-  },
-  'Shipwreck headland': {
-    specimens: [['wind-swept-palm', -82.8, 44.3, .91, 1.45], ['screw-pine-b', -90.4, 37.6, .93, -.7],
-      ['wind-shaped-shrub', -81.0, 44.85], ['agave', -83.35, 43.96], ['sea-almond-b', -97.8, 40.5, .81, .62]],
-    patches: [[-83.0, 45.75, 2.4, 8, cliffGrass, .8, .49], [-90.5, 38.2, 2.85, 8, cliffGrass, 1.15, -.63],
-      [-80.7, 34.0, 3.85, 9, ['sea-grape', 'dry-grass', 'wind-shaped-shrub'], 1.12, .51]],
-    clear: (x, z) => x > -79 && z > 34.5 && z < 46.6,
   },
   'Southwest sandbar': {
     specimens: [['shore-leaning-palm', -101.1, 74.5, .9, -.45], ['dwarf-palm', -95.4, 74.85, .85, -.78],

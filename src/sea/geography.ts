@@ -18,13 +18,13 @@ function bank(name: string, height: number, corners: readonly Vertex[]) {
 // Authored sites share one north-up chart. Reuse the local beach contours and
 // planting plans at their new origins, including the inset for the submarine.
 export const landmarks = {
-  mill: { name:'Windmill Ridge', anchor:{x:36,z:-10} },
+  mill: { name:'Windmill Ridge', anchor:{x:38,z:-9.5} },
   mine: { name:'Crystal Mine', anchor:{x:-48,z:-120} },
   base: { name:'Submarine Base', anchor:{x:-117,z:-133} },
   fire: { name:'Volcano Outpost', anchor:{x:2,z:-174} },
   atoll: { name:'Turtle Atoll', anchor:{x:-87,z:27} },
-  ruins: { name:'Sunken Ruins', anchor:{x:56,z:24} },
-  cove: { name:'Smuggler’s Cove', anchor:{x:-146,z:-4} },
+  ruins: { name:'Sunken Ruins', anchor:{x:54,z:22} },
+  cove: { name:'Smuggler’s Cove', anchor:{x:-150,z:-4} },
   fish: { name:'Fishing Village', anchor:{x:114,z:-47} },
   falls: { name:'Waterfall Cove', anchor:{x:69,z:-71} },
   roots: { name:'Mangrove Sanctuary', anchor:{x:-105,z:-26} },
@@ -40,8 +40,13 @@ export const fishingCoast=placed(landmarks.fish.name,4.3,[0,0],[
   [115,-27],[110,-30],[111,-35],[116,-38],[117,-46],[116,-53],[111,-54],
 ])
 export const explorationSites = {
+  atoll: { name:landmarks.atoll.name, anchor:{x:-87,z:7} },
+  mine: { name:landmarks.mine.name, anchor:{x:-48,z:-101} },
+  ridge: { name:landmarks.mill.name, anchor:{x:38,z:-35} },
   waterfall: { name:landmarks.falls.name, anchor:{x:69,z:-63} },
-  mangroves: { name:'Mangrove Channel', anchor:{x:-106,z:-9} },
+  mangroves: { name:'Mangrove Channel', anchor:{x:-105,z:-7} },
+  ruins: { name:landmarks.ruins.name, anchor:{x:56,z:40} },
+  volcano: { name:landmarks.fire.name, anchor:{x:2,z:-147} },
   wreck: { name:landmarks.cove.name, anchor:{x:-134,z:-3} },
   fishing: {
     name:fishingCoast.name, anchor:landmarks.fish.anchor,
@@ -50,15 +55,33 @@ export const explorationSites = {
   },
 } as const
 
+const ridgeOutline:Vertex[]=[
+  [-15,2],[-12,-1.6],[-8,-6],[-3,-10],[1,-12.2],[6,-9.6],[10,-6],[13,-2.2],
+  [13,.4],[10.8,2.12],[8.13,3.31],[6.47,4.35],[4.66,6.36],[1.08,8.89],
+  [-3.3,12.68],[-5.41,12.46],[-9.41,9.09],[-13.92,5.92],
+]
+export const ridgeCoast=placed('Orchard saddle',1.44,[landmarks.mill.anchor.x,landmarks.mill.anchor.z],
+  ridgeOutline.map(([x,z]):Vertex=>[-x,-z]))
+
+// Looking south from the approach. Match the station's local axes.
+function atollBank(name:string,corners:Vertex[]){
+  const {x,z}=landmarks.atoll.anchor
+  return placed(name,.76,[x,z],corners.map(([u,v]):Vertex=>[-u,-v]))
+}
+
+function marsh(name:string,outline:Vertex[]){
+  const {x,z}=landmarks.roots.anchor
+  return placed(name,.44,[x,z],outline)
+}
+
 export const geographyCoasts = [
   // Narrow necks overlap the dry interior of each sculpted headland.
   placed('Home harbour wall',2.36,[0,0],[
     [-28,11],[-17,8],[-9,10],[4,10],[14,9],[24,4],[33,1],[39,6],
     [47,13],[42,23],[32,21],[23,30],[11,24],[5,21],[-9,23],[-23,25],[-33,19],
   ]),
-  placed('Orchard saddle',2.25,[0,0],[
-    [18,-23],[27,-27],[40,-24],[49,-18],[40,-8],[26,4],[19,5],[18,-4],[22,-13],
-  ]),
+  // The ridge faces the northern channel, with local +Z toward the pier.
+  ridgeCoast,
   placed('Beacon point',2.2,[0,0],[
     [68,26],[74,29],[82,37],[90,43],[102,43],[112,41],[122,34],[122,43],
     [108,48],[88,49],[76,44],[66,34],
@@ -92,13 +115,14 @@ export const geographyCoasts = [
   // A single quarry plateau with a harbour cut into its southwest cliff.
   placed('Western highlands',5.3,[0,0],[
     [-144,-141],[-128,-151],[-111,-155],[-97,-168],[-80,-173],[-52,-170],
-    [-32,-158],[-35,-144],[-21,-132],[-22,-117],[-31,-108],[-50,-104],
+    [-32,-158],[-35,-144],[-21,-132],[-22,-117],[-31,-108],[-35,-111],[-37,-117],[-42,-117],[-45,-115],[-46,-109],
+    [-49,-106],[-53,-107],[-55,-112],[-57.35,-112.98],[-58.73,-115.22],[-60.84,-113],[-63,-110],
     [-77,-110],[-95,-103],[-109,-111],[-112,-122],[-112,-134],[-122,-134],
     [-123,-119],[-137,-121],[-147,-130],
   ]),
-  placed('Volcano island',3.6,[0,0],[
-    [-22,-177],[-16,-185],[-3,-191],[14,-188],[24,-177],[21,-165],
-    [11,-158],[-4,-159],[-14,-163],[-23,-170],
+  placed('Volcano island',6.3,[landmarks.fire.anchor.x,landmarks.fire.anchor.z],[
+    [-18,-4],[-15,-10],[-7,-16],[0,-18],[8,-14],[15,-10],[22,-6],[22,1],
+    [18,6],[13,9],[9,8],[6,8],[2,7],[-2,6],[-6,2],[-11,-1],[-15,.2],
   ]),
   // Northern ridges wrap the inland side of the clock tower and observatory.
   placed('Eastern highlands',5.6,[0,0],[
@@ -112,30 +136,37 @@ export const geographyCoasts = [
   ]),
   fishingCoast,
   placed('Lower harbour cape',3.5,[67,-36],[
-    [-45,22],[-33,19],[-31,10],[-17,8],[-7,19],[4,21],[6,33],
-    [1,42],[-14,44],[-29,39],[-37,34],[-45,32],
+    [-16,25],[-15,22],[-9,18],[-7,19],[4,21],[6,33],
+    [1,42],[-14,38],[-17,34],
   ]),
-  placed('Temple beach',1.6,[31,-32],[
-    [4,47],[15,35],[34,34],[38,45],[39,55],[40,66],[36,67],
-    [37,56],[33,53],[25,50],[20,52],[16,64],[9,63],
+  placed('Temple beach',1.1,[landmarks.ruins.anchor.x,landmarks.ruins.anchor.z],[
+    [-6.45,-12.65],[-3.6,-15.71],[.36,-16.82],[4.72,-14.66],[7.41,-10.94],
+    [6.87,-8.89],[4.41,-7.3],[1.97,-7.24],[.64,-9.31],[-3.41,-9.84],
   ]),
-  placed('Mangrove shoals',1.25,[-201,-54],[
-    [77,17],[82,14],[89,16],[93,20],[92,24],[86,28],[79,27],[77,23],[76,21],
+  marsh('Mangrove shoals',[
+    [-6.3,-9.6],[-4.1,-12.6],[-.6,-15.4],[3,-13.3],[7,-9.1],[5.4,-6.1],
+    [3.8,-6.9],[2,-6.65],[.7,-5.2],[-.4,-7.5],[-3.1,-7.65],[-4,-8.8],
   ]),
-  placed('Eastern mangrove bank',1.15,[-210,-48],[
-    [111,23],[120,20],[127,22],[133,28],[127,35],[119,33],[113,29],
+  marsh('Eastern mangrove bank',[
+    [8.7,-1.3],[10.4,-3.6],[13.5,-2.4],[15,-.1],[13.5,2.6],[11.4,3.7],[10.3,2.4],[10.1,.6],
   ]),
-  placed('Sanctuary shoal',.64,[-22,-32],[[-93,9],[-89,2],[-82,1],[-76,5],[-77,9],[-83,7],[-88,12]]),
-  placed('Shipwreck headland',4.6,[-68,-44],[
-    [-102,33],[-92,28],[-80,29],[-72,32],[-65,31],[-60,35],[-71,37],
-    [-74,42],[-68,46],[-62,47],[-70,52],[-85,55],[-99,51],[-105,43],
+  marsh('Sanctuary shoal',[
+    [-15,1.1],[-12.3,-3.1],[-9,-5.2],[-6.6,-3.2],[-5.6,-1.9],[-6.4,-.7],
+    [-8.1,-.8],[-8.4,1.4],[-10.6,1.9],[-12,3.4],
   ]),
-  placed('Turtle Atoll',.68,[-59,-33],[
-    [-43,64],[-42,55],[-37,50],[-28,48],[-20,50],[-14,56],[-13,62],
-    [-17,63],[-21,56],[-29,54],[-35,56],[-38,65],
+  // Cove coordinates look west from the channel. Local +Z points out to sea.
+  placed('Shipwreck headland',.74,[landmarks.cove.anchor.x,landmarks.cove.anchor.z],[
+    [-12,9],[-16,3],[-15,-5],[-12,-9],[-8,-9],[-6,-6],[-6,-3],
+    [-4,0],[-4,4],[-6,8],[-3,10],[1,9],[5,11],[5,15],[1,18],[-5,17],[-9,13],
   ]),
-  placed('Atoll west arm',.67,[0,0],[
-    [-105,25],[-99,27],[-98,35],[-95,42],[-93,46],[-100,48],[-106,41],[-108,33],
+  atollBank('Turtle Atoll',[
+    [-6,-12],[-4,-15],[-1,-16.9],[4,-16],[7,-13.8],[9,-11],[13,-9],
+    [15.4,-5],[15.8,-1],[14.5,2],[14.7,4],[12.4,6.3],[9.5,7.1],[8.8,5.7],
+    [10.4,2.1],[10.1,-2.3],[8.3,-4.5],[5.1,-6.2],[3.3,-10.1],[1,-11.4],
+    [-2,-11.1],[-4.4,-10.1],
+  ]),
+  atollBank('Atoll west arm',[
+    [-15.7,-1],[-14,-5],[-11,-6.6],[-9.5,-5],[-10.4,-2],[-9.8,.1],[-11,1.8],[-14,1.4],
   ]),
   placed('Southwest sandbar',1.28,[0,-24],[
     [-112,68],[-104,70],[-94,71],[-82,71],[-71,69],[-63,70],
@@ -169,4 +200,23 @@ export const geographyCoasts = [
   placed('Crane point',1.54,[0,0],[
     [-17,-98],[-19,-91],[-19,-82],[-22,-76],[-21,-70],[-18,-68],[-15,-69],[-16,-78],[-15,-96],
   ]),
+  placed('Cove lookout',.65,[landmarks.cove.anchor.x,landmarks.cove.anchor.z],[
+    [-2,-12],[-4,-15],[0,-18],[4,-17],[6,-14],[5,-11],[2,-10],
+  ]),
+  placed('Cove sign beach',.74,[landmarks.cove.anchor.x,landmarks.cove.anchor.z],[
+    [4,13],[5,8],[8,4],[10,1.72],[12.82,2.8],[14.66,6],[12,10],[9,12],
+  ]),
+  placed('Outpost sign beach',1.07,[landmarks.fire.anchor.x,landmarks.fire.anchor.z],[
+    [-6,18],[-3,16],[1,16],[5,18],[3,21],[0,22],[-5,21],
+  ]),
+  placed('Ruins sign beach',.91,[landmarks.ruins.anchor.x,landmarks.ruins.anchor.z],[
+    [-1.26,11.64],[-.06,9.84],[2.54,8.82],[5.21,9.11],[5.79,10.81],
+    [4.71,12.69],[2.91,13.91],[.37,14.17],
+  ]),
+  atollBank('Atoll sign beach',[
+    [-3.9,12.2],[-2.5,10.4],[.4,9.9],[3.5,11],[3.9,13.4],[2.3,15.4],[-1,15.8],[-3.4,14.4],
+  ]),
+  marsh('Sanctuary mudflat',[[4.1,5],[5.9,3.1],[8.2,2.5],[9.25,3.9],[8,5.34],[5.4,6.34],[4.35,6]]),
+  marsh('Sanctuary reed bed',[[-9,6.7],[-7.1,4.6],[-4.6,4.4],[-4.1,5.9],[-6.3,7.6],[-8,7.9]]),
+  marsh('Sanctuary entrance',[[-2.61,13.53],[-2.31,11.69],[-.91,11.39],[.5,11.8],[2.6,13.7],[.15,14.95],[-1.4,14.69]]),
 ] as const

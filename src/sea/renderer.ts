@@ -2,6 +2,7 @@ import {
   DirectionalLight, Group, InstancedMesh, Mesh, NoToneMapping, PCFShadowMap, SRGBColorSpace,
   type Camera, PerspectiveCamera, Scene, WebGLRenderer,
 } from 'three'
+import { explorationSites, landmarks } from './geography'
 import { FollowCamera } from './camera'
 import { bindControls } from './controls'
 import { addHarbour } from './harbour'
@@ -309,16 +310,19 @@ export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () =
         view.lookAt(2, 2, -32)
       } else if (import.meta.env.DEV && inspect === 'mangrove' && view instanceof PerspectiveCamera) {
         view.clearViewOffset()
-        view.fov = 48
+        const {x,z}=landmarks.roots.anchor
+        view.fov = 2*Math.atan(Math.max(24,33/view.aspect)/196)*180/Math.PI
+        view.zoom = 1
         view.updateProjectionMatrix()
-        view.position.set(68.5, 3.4, 24.6)
-        view.lookAt(80.5, 1.8, 23.6)
+        view.position.set(x,49.4,z+85.4)
+        view.lookAt(x,.85,z)
       } else if (import.meta.env.DEV && inspect === 'wetland' && view instanceof PerspectiveCamera) {
         view.clearViewOffset()
         view.fov = 48
         view.updateProjectionMatrix()
-        view.position.set(79.6, 4.2, 35.1)
-        view.lookAt(85.4, 1.1, 25.1)
+        const {x,z}=landmarks.roots.anchor
+        view.position.set(x+6,3.4,z+10)
+        view.lookAt(x-1,1.35,z-1)
       } else if (import.meta.env.DEV && inspect === 'waterfall' && view instanceof PerspectiveCamera) {
         view.clearViewOffset()
         view.fov = 48
@@ -371,7 +375,8 @@ export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () =
   // The exhibit desks added after camera setup need their world transforms
   // before the first clearance ray is cast from the Home launch.
   scene.updateMatrixWorld(true)
-  follow.showHarbour()
+  if(import.meta.env.DEV && inspect==='volcano')relocate({...explorationSites.volcano.anchor,yaw:0})
+  else follow.showHarbour()
   resume()
   return {
     present(id: string | undefined, visible: boolean, animate: boolean, chartOpen = false) {

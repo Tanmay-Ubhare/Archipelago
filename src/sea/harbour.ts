@@ -57,8 +57,7 @@ export function addHarbour(scene: Scene, low = false) {
   // The outside fingers have short berths. Put each bow line on the cross dock.
   const yardBoats=[yardSkiff(-78.4,-6.66,true),yardSkiff(-74.75,-6.04),yardSkiff(-59.12,-7.73)]
   const rowboat=labFrame.point(49.79,-22.14)
-  const fishingBoats = [fishingSkiff(bounds,rowboat.x,rowboat.z,1.51),fishingSkiff(bounds,6.83,4.12),fishingSkiff(bounds,11.17,.45,1.1,true),
-    fishingSkiff(bounds,-90.43,31.86,1.14,true),fishingSkiff(bounds,-83.57,31.3,1.14)]
+  const fishingBoats = [fishingSkiff(bounds,rowboat.x,rowboat.z,1.51),fishingSkiff(bounds,6.83,4.12),fishingSkiff(bounds,11.17,.45,1.1,true)]
   for(const skiff of fishingBoats)scene.add(skiff.boat,skiff.lines)
   const coastalSkiff = lighthouseFrame.point(-59.15,43.73)
   const dinghy = fishingSkiff(bounds,coastalSkiff.x,coastalSkiff.z,1.54,false,true)

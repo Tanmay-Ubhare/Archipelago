@@ -1,5 +1,5 @@
 import { InstancedMesh, Matrix4, Mesh, MathUtils, Raycaster, Vector3, type Intersection, type Object3D, type PerspectiveCamera } from 'three'
-import { explorationSites } from './geography.ts'
+import { explorationSites, landmarks } from './geography.ts'
 import { angleDelta, propulsion, type Pose } from './simulation.ts'
 
 export function frameHarbour(camera: PerspectiveCamera, width: number, height: number, touch = false) {
@@ -106,6 +106,11 @@ export class FollowCamera {
   private arrival = false
   private arrivalBlend = 0
   private marketBlend = 0
+  private coveBlend = 0
+  private volcanoBlend = 0
+  private ruinsBlend = 0
+  private ridgeBlend = 0
+  private mineBlend = 0
   get villageView() { return this.marketBlend }
   private harbourSite: HarbourSite = 'home'
 
@@ -141,6 +146,11 @@ export class FollowCamera {
     this.arrival = false
     this.arrivalBlend = 0
     this.marketBlend = 0
+    this.coveBlend = 0
+    this.volcanoBlend = 0
+    this.ruinsBlend = 0
+    this.ridgeBlend = 0
+    this.mineBlend = 0
     this.harbourSite = 'home'
     this.dockBlend = 0
     this.manualTimer = 0
@@ -363,7 +373,48 @@ export class FollowCamera {
     if (this.arrivalBlend < .001) this.arrivalBlend = 0
     const arrival = this.arrivalBlend
     const {dock,anchor}=explorationSites.fishing
-    const watching=!reduced && !this.manual && !arrival && !exhibit && Math.abs(speed)<.08 &&
+    const stopped=!reduced && !this.manual && !arrival && !exhibit && Math.abs(speed)<.08
+    const stop=explorationSites.wreck.anchor
+    const lookingWest=stopped && Math.hypot(pose.x-stop.x,pose.z-stop.z)<3.6 &&
+      Math.abs(angleDelta(-Math.PI/2,pose.yaw))<.82
+    this.coveBlend+=(Number(lookingWest)-this.coveBlend)*(reduced?1:damping(lookingWest?3.25:8,seconds))
+    if(this.coveBlend<.001)this.coveBlend=0
+    if(this.coveBlend>.999)this.coveBlend=1
+    const cove=this.coveBlend
+    const volcano=explorationSites.volcano.anchor
+    const lookingNorth=stopped && Math.hypot(pose.x-volcano.x,pose.z-volcano.z)<3.6 &&
+      Math.abs(angleDelta(0,pose.yaw))<.82
+    this.volcanoBlend+=(Number(lookingNorth)-this.volcanoBlend)*(reduced?1:damping(lookingNorth?3.25:8,seconds))
+    if(this.volcanoBlend<.001)this.volcanoBlend=0
+    if(this.volcanoBlend>.999)this.volcanoBlend=1
+    const fire=this.volcanoBlend
+    const lagoon=explorationSites.ruins.anchor
+    const facingTemple=stopped && Math.hypot(pose.x-lagoon.x,pose.z-lagoon.z)<3.6 &&
+      Math.abs(angleDelta(0,pose.yaw))<.82
+    this.ruinsBlend+=(Number(facingTemple)-this.ruinsBlend)*(reduced?1:damping(facingTemple?3.25:8,seconds))
+    if(this.ruinsBlend<.001)this.ruinsBlend=0
+    if(this.ruinsBlend>.999)this.ruinsBlend=1
+    const ruins=this.ruinsBlend
+    const atollStop=explorationSites.atoll.anchor
+    const atoll=Math.hypot(pose.x-atollStop.x,pose.z-atollStop.z)<14
+    // Both scenes face south and share the same camera pitch.
+    const southStop=atoll?atollStop:explorationSites.ridge.anchor
+    const facingSouthStop=stopped && Math.hypot(pose.x-southStop.x,pose.z-southStop.z)<3.6 &&
+      Math.abs(angleDelta(Math.PI,pose.yaw))<.82
+    this.ridgeBlend+=(Number(facingSouthStop)-this.ridgeBlend)*(reduced?1:damping(facingSouthStop?3.25:8,seconds))
+    if(this.ridgeBlend<.001)this.ridgeBlend=0
+    if(this.ridgeBlend>.999)this.ridgeBlend=1
+    const ridge=this.ridgeBlend
+    const channel=explorationSites.mangroves.anchor
+    const marsh=Math.hypot(pose.x-channel.x,pose.z-channel.z)<14
+    const northStop=marsh?channel:explorationSites.mine.anchor
+    const facingNorthStop=stopped && Math.hypot(pose.x-northStop.x,pose.z-northStop.z)<3.6 &&
+      Math.abs(angleDelta(0,pose.yaw))<.92
+    this.mineBlend+=(Number(facingNorthStop)-this.mineBlend)*(reduced?1:damping(facingNorthStop?3.25:8,seconds))
+    if(this.mineBlend<.001)this.mineBlend=0
+    if(this.mineBlend>.999)this.mineBlend=1
+    const mine=this.mineBlend
+    const watching=stopped &&
       Math.hypot(pose.x-dock.x,pose.z-dock.z)<3.95 && Math.abs(angleDelta(dock.yaw,pose.yaw))<.82
     this.marketBlend+=(Number(watching)-this.marketBlend)*(reduced?1:damping(watching?3.25:8,seconds))
     if(this.marketBlend<.001)this.marketBlend=0
@@ -377,9 +428,21 @@ export class FollowCamera {
     const lens = (this.distance + extension) / MathUtils.lerp(this.distance, this.base.distance * framing * this.zoomScale, arrival)
     const normalZoom = lens * (1 - .16 * portrait) * Math.min(1, this.distance / clearanceDistance)
     const marketZoom = 98 / (this.base.distance * .71 * this.zoomScale) * Math.min(1,this.camera.aspect/1.15)
-    const zoom = MathUtils.lerp(normalZoom,marketZoom,market)
+    // Fit the two outer ledges and leave room for the launch below the lagoon.
+    const coveZoom=98*2*Math.tan(MathUtils.degToRad(this.camera.fov/2)) /
+      (Math.max(30,39/this.camera.aspect)*this.zoomScale)
+    const fireZoom=98*2*Math.tan(MathUtils.degToRad(this.camera.fov/2)) /
+      (Math.max(44,48/this.camera.aspect)*this.zoomScale)
+    const scenicZoom=MathUtils.lerp(MathUtils.lerp(normalZoom,marketZoom,market),coveZoom,cove)
+    const ruinsZoom=98*2*Math.tan(MathUtils.degToRad(this.camera.fov/2)) /
+      (Math.max(29,35/this.camera.aspect)*this.zoomScale)
+    const northHeight=marsh?24:26
+    const ridgeAndMineZoom=98*2*Math.tan(MathUtils.degToRad(this.camera.fov/2)) /
+      (Math.max(northHeight,33/this.camera.aspect)*this.zoomScale)
+    const lagoonZoom=MathUtils.lerp(MathUtils.lerp(scenicZoom,fireZoom,fire),ruinsZoom,ruins)
+    const zoom=MathUtils.lerp(lagoonZoom,ridgeAndMineZoom,Math.max(ridge,mine))
     const offset = -.06 * view.width * portrait * Math.sin(this.yaw + pose.yaw) + panel * .5 * this.dockBlend
-    const offsetY = (this.baseOffsetY + view.height * (.039 * arrival + .08 * market)) * MathUtils.smoothstep(this.distance, 6, 14)
+    const offsetY = (this.baseOffsetY*(1-cove-fire-ruins-ridge-mine) + view.height * (.039 * arrival + .08 * market)) * MathUtils.smoothstep(this.distance, 6, 14)
     if (this.camera.zoom !== zoom || view.offsetX !== offset || view.offsetY !== offsetY) {
       this.camera.zoom = zoom
       view.offsetX = offset
@@ -387,7 +450,37 @@ export class FollowCamera {
       this.camera.updateProjectionMatrix()
     }
     this.camera.position.copy(this.focus).addScaledVector(this.direction, this.distance + extension)
-    if(market>0){
+    if(mine>0){
+      const {x,z}=marsh?landmarks.roots.anchor:landmarks.mine.anchor
+      this.eye.set(x,marsh?49.4:46.1,z+(marsh?85.4:87.7))
+      this.camera.position.lerp(this.eye,mine)
+      this.eye.set(x,marsh ? .85 : 2.35,z).lerp(this.focus,1-mine)
+      this.camera.lookAt(this.eye)
+    } else if(ridge>0){
+      const {x,z}=atoll?landmarks.atoll.anchor:landmarks.mill.anchor
+      this.eye.set(x,atoll?45.2:46.46,z-87.2)
+      this.camera.position.lerp(this.eye,ridge)
+      this.eye.set(x,atoll ? .48 : 1.74,z).lerp(this.focus,1-ridge)
+      this.camera.lookAt(this.eye)
+    } else if(ruins>0){
+      const {x,z}=landmarks.ruins.anchor
+      this.eye.set(x,49,z+84.87)
+      this.camera.position.lerp(this.eye,ruins)
+      this.eye.set(x,0,z).lerp(this.focus,1-ruins)
+      this.camera.lookAt(this.eye)
+    } else if(fire>0){
+      const {x,z}=landmarks.fire.anchor
+      this.eye.set(x,47,z+88)
+      this.camera.position.lerp(this.eye,fire)
+      this.eye.set(x,3,z).lerp(this.focus,1-fire)
+      this.camera.lookAt(this.eye)
+    } else if(cove>0){
+      const {x,z}=landmarks.cove.anchor
+      this.eye.set(x+87.54,46.75,z)
+      this.camera.position.lerp(this.eye,cove)
+      this.eye.set(x,2.65,z).lerp(this.focus,1-cove)
+      this.camera.lookAt(this.eye)
+    } else if(market>0){
       const tx=anchor.x-2.5,tz=anchor.z
       this.eye.set(tx-65.02,51.1,tz+54.35)
       this.camera.position.lerp(this.eye,market)

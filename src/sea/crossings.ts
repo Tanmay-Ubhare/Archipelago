@@ -48,9 +48,15 @@ export function addCrossings(coast:Geometry,bounds?:Boundaries,villageBridge=coa
       }
     }
     for(const [s,sign] of [[0,-1],[distance,1]]){
-      for(let j=0;j<14;j++){
+      const ridgeEnd=crossing===villageViaduct && s===0
+      // Both western bridgeheads meet raised rail benches.
+      const lowerMine=s===0 && crossing===crossings[0]
+      const upperMine=s===0 && crossing===crossings[1]
+      const steps=upperMine ? 7 : lowerMine||ridgeEnd ? 10 : 14
+      const run=lowerMine ? .394 : .51
+      for(let j=0;j<steps;j++){
         const y=5.93-j*.31
-        g.box(p(s+sign*(j+.5)*.51,y/2),[.52,y,3.95],j%2?stone:trim,[0,yaw,0])
+        g.box(p(s+sign*(j+.5)*run,y/2),[run+.01,y,3.95],j%2?stone:trim,[0,yaw,0])
       }
     }
   }

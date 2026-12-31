@@ -3,6 +3,7 @@ import {
   NoColorSpace, PlaneGeometry, RedFormat, RepeatWrapping,
 } from 'three'
 import { randomSequence } from './geometry'
+import { landmarks } from './geography'
 import { radius } from './world'
 export { radius } from './world'
 
@@ -99,7 +100,12 @@ export function seabed(mask: DataTexture) {
       const offshore = Math.max(0, d)
       const depth = bedProfile.toe + offshore * (bedProfile.beachSlope + .026 * relief) +
         Math.max(0, offshore - bedProfile.shelfEdge) * bedProfile.offshoreSlope
-      points.push(x, -depth, z)
+      const u=(x-landmarks.ruins.anchor.x)/16, v=(z-landmarks.ruins.anchor.z)/15
+      const atoll=Math.hypot(x-landmarks.atoll.anchor.x,z-landmarks.atoll.anchor.z)/17
+      const marsh=Math.hypot(x-landmarks.roots.anchor.x,z-landmarks.roots.anchor.z)/15
+      const shelf=Math.min(1,Math.max(0,(1.22-Math.min(marsh,atoll,Math.sqrt(u*u+v*v)))/.37))
+      const lagoonDepth=Math.min(depth,1.29+.15*relief)
+      points.push(x, -(depth+(lagoonDepth-depth)*shelf), z)
       // Extend beyond the translucent band so oblique rays cannot expose
       // the edge of the bed where the surface still has some transmission.
       if (i && j && d < 23 && d > -4) {
