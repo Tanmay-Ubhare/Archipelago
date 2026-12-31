@@ -36,8 +36,8 @@ export type Destination = Readonly<{
 }>
 
 const jetty = { edge: -4, length: 12, width: 2.65, boathouse: { x: -16.2, z: 5.86 } }
-const crane = { x: -8.5, z: -64, baseWidth: 4.4 }
-const quay = { x: -2, z: -75, width: 22.3, depth: 13.3 }
+const crane = { x: -13.4, z: -74.6, baseWidth: 4.4 }
+const quay = { x: -1, z: -75, width: 34, depth: 13.3 }
 export const channel = { crane, jetty, quay, gates: [-18, -46], halfWidth: 6, buoyRadius: .61 } as const
 
 export function radius(angle: number, seed: number) {
@@ -61,11 +61,11 @@ export const homeCoast = {
 } satisfies Coast
 
 export const lightCoast = {
-  x:-74,z:46,rx:14,rz:12,height:4,
-  outline:Array.from({length:80},(_,i)=>{
-    const a=i*Math.PI/40
-    const r=radius(a,7)+.032*Math.sin(17*a)-.17*pocket(a,0,.32)-.13*pocket(a,2,.22)
-    return [-74+14*r*Math.cos(a),46+12*r*Math.sin(a)]
+  x:-75,z:46,rx:16,rz:15.4,height:6.1,
+  outline:Array.from({length:72},(_,i)=>{
+    const a=i*Math.PI/36
+    const r=14.45+.55*Math.sin(9*a)+.67*Math.cos(5*a)-1.23*pocket(a,0,.29)
+    return [-75+r*Math.cos(a),46+r*.96*Math.sin(a)]
   }),
 } satisfies Coast
 
@@ -106,21 +106,31 @@ export const nwChannelCoast = {
 // Keep the construction order fixed for the seeded shoreline and rock meshes.
 export const labFrame=siteFrame(49,-52)
 export const yardFrame=siteFrame(0,-19)
+// The cut between the two banks is open water up to the foot of the falls.
+export const surveyShore = [
+  [30,-53],[33,-64],[41,-72],[53,-78],[65,-75],[76,-69],[81,-59],[78,-48],
+  [74,-42],[75,-35],[73,-31],[70,-28],[66,-27],[61,-26.79],[56.7,-28.12],[56.4,-33.6],
+  [53,-34.3],[51.9,-37.7],[48,-38.8],[44,-37.6],[43.6,-34.6],[47.4,-33.3],
+  [50.7,-32.8],[51.7,-29.1],[53.3,-27.7],[52.6,-26.5],[49,-26.1],[47.6,-22.5],
+  [44,-20.8],[38,-21.4],[34,-25],[32,-31],[29,-36],[27,-45],
+] as const
 export const originalCoasts: Coast[] = [
   homeCoast,
   nearRightCoast,
   sampleIslandCoast,
   nwChannelCoast,
-  { x:-3,z:-86,rx:15,rz:10,height:1.45,outline:[[-18,-96],[12,-96],[12,-76],[-18,-76]] },
-  { ...labFrame.point(56,-52), rx: 27, rz: 27, height: 6 },
+  { x:-1,z:-89,rx:17,rz:13,height:1.45,outline:[[-18,-102],[16,-102],[16,-76],[-18,-76]] },
+  { ...labFrame.point(54,-49), rx: 28, rz: 29, height: 8.1,
+    outline:surveyShore.map(([u,v])=>{const {x,z}=labFrame.point(u,v);return [x,z]}) },
   { ...yardFrame.point(-68,-47), rx: 26, rz: 32, height: 8 },
 ]
 export const authorityCoast = {
-  x:86,z:35,rx:13,rz:11,height:2.45,
-  outline:Array.from({length:68},(_,i)=>{
-    const a=i*Math.PI/34
-    const r=radius(a,28)-.12*pocket(a,Math.PI,.33)+.021*Math.sin(13*a)
-    return [86+13*r*Math.cos(a),35+11*r*Math.sin(a)]
+  x:88,z:35,rx:13,rz:18.8,height:3.38,
+  outline:Array.from({length:72},(_,i)=>{
+    const a=i*Math.PI/36
+    const edge=(v:number)=>Math.sign(v)*Math.pow(Math.abs(v),.62)
+    const r=1+.032*Math.sin(7*a)+.022*Math.cos(13*a)
+    return [88+12.46*r*edge(Math.cos(a)),35+18.52*r*edge(Math.sin(a))]
   }),
 } satisfies Coast
 export const authorityFrame = siteFrame(-31, -151)
@@ -154,35 +164,40 @@ function berth<T extends DestinationId>(id: T, name: string, contentId: ContentI
   } as const
 }
 
-const projects = berth('projects', 'Project Island', 'projects', 0, crane.z, 0, -1)
-export const projectDisplay = { x: 1.6, y: 5.18, z: -72, width: 12, height: 6.4 } as const
+const projects = berth('projects', 'Project Island', 'projects', 0, -64, 0, -1)
+export const projectDisplay = { x: 1.6, y: 5.18, z: -76.4, width: 12, height: 6.4 } as const
 export const authoritySource = {
   ...berth('experience','Port Authority Island','experience',63,35,1,0),
   enabled:content.roles.length>0, spawn:{x:60.5,z:35,yaw:Math.PI/2},
-  focus:{x:74.3,z:37.48},marker:{x:68,z:31},
+  focus:{x:73.5,z:35},marker:{x:68,z:34.1},
   camera:consoleFrame,
-  boundaries:{land:authorityCoast,piers:[[67.5,30.1,78.5,39.9],[69,39.9,71.6,45]]},
+  boundaries:{land:authorityCoast,piers:[[67.5,32,70.4,41.6],[70.4,32.9,77.7,37.1],[75,21.6,77.7,32.9]]},
 } as const satisfies Destination
 export const lighthouseSource = {
   ...berth('lighthouse', 'Lighthouse Island', 'contact', -52, 46, -1, 0),
   enabled:true, spawn:{x:-49.5,z:46,yaw:-Math.PI/2},
-  focus:{x:-60.3,z:44.65}, marker:{x:-57,z:43},
+  focus:{x:-72.57,z:44.86}, marker:{x:-57.26,z:46},
   camera:{eye:[0,2.96,3.65],target:[0,2.96,0]},
-  boundaries:{land:lightCoast,piers:[[-65,42.5,-56.5,49.5],[-58,49.5,-56.5,55]]},
+  boundaries:{land:lightCoast,piers:[[-62.81,44.87,-56.5,47.13]]},
 } as const satisfies Destination
 export const labSource = {
     ...berth('technology', 'Technology Observatory', 'skills', 52, -15, 0, -1),
     enabled: true, spawn: { x: 52, z: -12.5, yaw: 0 },
-    focus: { x: 49.1, z: -23.5 }, marker: { x: 48, z: -20 },
+    focus: { x: 62, z: -42 }, marker: { x: 53, z: -20.2 },
     camera: consoleFrame,
-    boundaries: { land: coasts[5], piers: [[46,-31,58,-19.5]] },
+    boundaries: { land: coasts[5], piers: [[50.72,-27.95,53.28,-19.5]] },
 } as const satisfies Destination
 export const yardSource = {
     ...berth('open-source','Open Source Shipyard','open-source',-64,-4,0,-1),
     enabled:content.contributions.length>0, spawn:{x:-64,z:-1.5,yaw:0},
-    focus:{x:-65.15,z:-13}, marker:{x:-59.7,z:-9.2},
+    focus:{x:-60.72,z:-15.06}, marker:{x:-63.76,z:-9.72},
     camera:consoleFrame,
-    boundaries:{land:coasts[6],piers:[[-71,-24,-57,-8.5],[-57,-13.4,-53,-11.3],[-84,-22,-71,-10.4]]},
+    boundaries:{land:coasts[6],piers:[
+      [-82.1,-12.9,-53.42,-9.14],
+      [-82.1,-9.14,-79.36,-5.08],
+      [-73.79,-9.14,-70.21,-3.1],
+      [-58.15,-9.14,-55.51,-5.17],
+    ]},
 } as const satisfies Destination
 export const world = {
   home: {
@@ -196,7 +211,7 @@ export const world = {
       piers: [
         [jetty.edge - jetty.width, -jetty.length / 2, jetty.edge, jetty.length / 2],
         [-12.6, -1.43, jetty.edge - jetty.width, 1.43],
-        [-12.64, -4.66, -11, 2.48], [-17.6,-7.7,-12.5,-2.5], [3.38,-1.84,4.86,5.44],
+        [-12.64, -4.66, -11, 2.48], [-17.6,-7.7,-12.5,-2.5], [7.73,-1.84,10.27,5.44],
         [jetty.boathouse.x - 3.3, jetty.boathouse.z - 4.4, jetty.boathouse.x + 3.3, jetty.boathouse.z + 4.4],
       ],
     },
@@ -205,7 +220,7 @@ export const world = {
     ...projects, enabled: true,
     // Extra metre aft for the outboard when departing south.
     spawn: { x: 0, z: projects.dock.z + 1, yaw: Math.PI },
-    marker: { x: -5, z: quay.z + quay.depth / 2 }, focus: projectDisplay,
+    marker: { x: -9.35, z: -61.55 }, focus: projectDisplay,
     camera: {
       eye: [projectDisplay.x, projectDisplay.y, projectDisplay.z + 11],
       target: [projectDisplay.x, projectDisplay.y, projectDisplay.z],
@@ -214,7 +229,7 @@ export const world = {
       land: coasts[4],
       piers: [
         [quay.x - quay.width / 2, quay.z - quay.depth / 2, quay.x + quay.width / 2, quay.z + quay.depth / 2],
-        [crane.x - crane.baseWidth / 2, crane.z - 6, crane.x + crane.baseWidth / 2, crane.z + 4],
+        [-11.38, -68.35, -8.62, -58.85],
       ],
     },
   },

@@ -1,7 +1,9 @@
 import { Group, Mesh, MeshStandardMaterial } from 'three'
 import type { Boundaries } from './collisions'
 import { Geometry, type Point } from './geometry'
+import { homeMarket } from './homeMarket'
 import { mooredVessels } from './mooredVessels'
+import { fishingVillage } from './fishingVillage'
 import { landmarks } from './geography'
 
 const beam=0x76432b, plank=0xc58a4e, ivory=0xffedc3, glass=0x234951, tile=0xca5537
@@ -411,24 +413,6 @@ function sanctuary(g:Geometry){
   for(let i=0;i<5;i++)g.box([-2.62+i*.34,5.19,2],[.38,.12,2.8],0x305673,[0,0,.57])
 }
 
-function market(g:Geometry){
-  for(const [x,z,y,color] of [[-6,-6,2.87,0x168ba0],[.7,-5,3.3,0xd44135],[7,-3,3.48,0xf7ae26]]){
-    deck(g,x,y,z+1.4,6,7.4)
-    hut(g,x,y,z,tile,color)
-    g.box([x,y+.42,z+3],[3.3,.84,.87],beam)
-    for(let i=-3;i<=3;i++)for(const v of [2.83,3.2])
-      g.rock([x+i*.43,y+.93,z+v],[.22,.19,.21],i<0?brass:tile)
-    for(let i=0;i<6;i++)g.box([x+i*.08,y-.18-i*.32,z+5.3+i*.38],[2.48,.37,.46],plank)
-  }
-  for(let i=0;i<21;i++)g.box([-13.8+i*.42,1.11,1.5],[.402,.07,3.91],plank)
-  deck(g,11,2.2,5,6,8)
-  hut(g,11,2.2,4,0xc38a43,0x168ba0)
-  deck(g,6,2.2,5,4.2,2)
-  deck(g,2,1.25,8,4.2,8)
-  deck(g,6,1.25,11,3.8,2)
-  for(let i=0;i<5;i++)g.post([.64+i*.68,1.24,10],[.64+i*.68,2,10],.32,beam)
-}
-
 function grandstand(g:Geometry){
   g.box([-.6,.14,1.6],[7.12,.81,17.63],slate)
   for(let i=-4;i<=4;i++){
@@ -451,78 +435,17 @@ function grandstand(g:Geometry){
   g.box([0,8.51,8],[4.4,.34,4.35],tile)
 }
 
-function waterfront(g:Geometry){
-  // Continue the old village around the back of the inlet, leaving the
-  // opening camera and the route to the exhibition quay clear.
-  for(const [x,z,h] of [[-22,14,2.35],[-17,14.8,3.3],[-12,14,2.35],[-7,13.4,2.62],[8,14,2.4],
-    [-28,18,2.25],[-21,19.6,2.44],[-16,20,2.36],[13,18.6,2.24],[18,19.2,3.3],[23,18.8,2.45]]){
-    const facade=[0xffdd9c,0xffefd1,0xe79569,0xe7c08c][Math.abs(x)%4]
-    g.box([x,h/2,z],[4.4,h,4],0xc2a17e)
-    g.box([x,h+1.34,z],[4.18,2.68,3.76],facade)
-    for(const side of [-1,1]){
-      g.box([x,h+2.55,z+side*1.9],[4.45,.24,.33],beam)
-      for(const dx of [-1.23,0,1.23])
-        g.box([x+dx,h+1.05,z+side*1.9],[.86,2.12,.14],dx?glass:beam)
-    }
-    const extra=x%3===0?2.52:0
-    if(extra){
-      g.box([x,h+3.94,z],[4.18,extra,3.76],facade)
-      for(const u of [-1.24,0,1.24]){
-        g.box([x+u,h+4,z+1.9],[.79,1.39,.14],glass)
-        g.box([x+u,h+3.28,z+2],[1,.14,.39],ivory)
-      }
-    }
-    hut(g,x,h+2.68+extra,z,tile)
-    for(const s of [-1,1]){
-      g.box([x+s*1.25,h+4.1+extra,z-1.82],[.86,1.29,.12],glass)
-      for(const t of [-1,1])g.box([x+s*1.25+t*.52,h+4.1+extra,z-1.91],[.21,1.43,.15],0x2d7769)
-      g.box([x+s*1.25,h+3.33+extra,z-1.98],[1.26,.18,.38],plank)
-    }
-  }
-  for(let i=0;i<7;i++){
-    const x=-25+i*4.8
-    g.beveledBox([x,.76,22.65],[4.78,2.74,2.68],0xb8a389)
-    g.box([x,2.2,22.65],[4.8,.22,2.75],0xe8d6b1)
-    g.post([x,.2,23.91],[x,2.58,23.91],.24,beam)
-  }
-  for(let i=0;i<10;i++){
-    const x=-25+i*3.22
-    g.box([x,2.31,21.9],[3.2,.11,1.16],i%2?0xe7ceb0:0xdac19f)
-    if(i%3!==1)continue
-    g.post([x,2.34,23],[x,5.24,23],.085,ink)
-    g.box([x,5.26,23],[.4,.61,.4],0xffcd6c)
-    taper(g,x,5.58,23,.41,.08,.37,ink,4)
-  }
-  for(const x of [-20,-9,2])deck(g,x,1.28,28,2.5,9)
-  g.box([-26,6,11],[3.45,10,3.45],ivory)
-  g.box([-26,10.15,11],[3.6,1.63,3.58],glass)
-  for(const u of [-1.65,1.65])for(const v of [-1.65,1.65])
-    g.box([-26+u,10,11+v],[.34,2.1,.34],ivory)
-  g.box([-26,11.15,11],[4,.31,4],0xe3b782)
-  for(let i=0;i<4;i++){
-    const corner=(n:number):Point=>[-26+2.96*Math.cos(n*tau/4+.785),11.3,11+2.96*Math.sin(n*tau/4+.785)]
-    g.face(tile,corner(i),corner(i+1),[-26,15.3,11])
-  }
-}
-
 export function buildLandmarks(bounds?:Boundaries){
   const proportions:Record<string,[number,number]>={
     fire:[1.32,1.62],mine:[1.28,1.25],base:[1.25,1.34],atoll:[1.32,1.35],
-    cove:[1.19,1.31],roots:[1.07,1.29],ruins:[1.41,1.53],fish:[1.09,1.28],
+    cove:[1.19,1.31],roots:[1.07,1.29],ruins:[1.41,1.53],
     mill:[1.26,1.26],falls:[1.12,1.18]
   }
   const coast=new Group()
   const town=new Geometry()
-  waterfront(town)
+  const {market:quayside,footbridge}=homeMarket(town,bounds)
+  coast.add(quayside,footbridge)
   mooredVessels(town,bounds)
-  deck(town,13,1.45,-85,2.2,20)
-  bounds?.rectangle(11.9,-95,14.1,-75)
-  for(const x of [-14,-9]){
-    deck(town,x,1.4,-73,2.5,7)
-    bounds?.rectangle(x-1.25,-76.5,x+1.25,-69.5)
-  }
-  bounds?.rectangle(-27.4,21.31,6.2,24.16)
-  for(const x of [-20,-9,2])bounds?.rectangle(x-1.25,23.5,x+1.25,32.5)
   // Covered pit bays on the western straight, facing the timing pontoon.
   for(const z of [-88,-81,-74]){
     town.box([-177,1,z],[5.5,1.12,6.96],slate)
@@ -536,7 +459,7 @@ export function buildLandmarks(bounds?:Boundaries){
     bounds?.rectangle(-179.75,z-3.48,-174.25,z+3.48)
   }
   coast.add(town.build('Harbour quays, vessels and pit bays',true))
-  const animate:((t:number)=>void)[]=[]
+  const animate:((time:number,heightAt?:(x:number,z:number)=>number)=>void)[]=[]
   for(const [key,{name,anchor}] of Object.entries(landmarks)){
     const site=new Group(), g=new Geometry(), light=new Geometry()
     site.name=name
@@ -570,7 +493,7 @@ export function buildLandmarks(bounds?:Boundaries){
         for(const [u,v] of [[-8,-3],[-8,2],[-8,7],[8,-2],[8,3],[7,7]])block(u,v,1.28,1.28)
         break
       case 'cove': hideout(g,site); block(-7,6,5.7,5.9); block(-13,3,5.7,5.9); block(-1,6,7.1,1.8); block(4,0,3,6); block(5,-8,3.7,2.4); break
-      case 'fish': market(g); block(11,5,6,8); block(6,5,4.2,2); block(2,8,4.2,8); block(6,11,3.8,2); break
+      case 'fish': fishingVillage(site,g,bounds,animate); break
       case 'falls': falls(g,site,animate); block(0,1,10,5); break
       case 'roots': sanctuary(g); block(-1,7.84,11,1.56); block(-1,3.8,5,7)
         for(const [u,v] of [[-8,1],[-6,4],[6,1],[8,5],[-11,-3],[10,-3],[12,3],[-5,-6],[5,-6]])bounds?.circle(x+u*scale,z+v*scale,1.68*scale)
@@ -598,5 +521,7 @@ export function buildLandmarks(bounds?:Boundaries){
     }
     coast.add(site)
   }
-  return {coast,update(t:number){for(const move of animate)move(t)}}
+  return {coast,footbridge,update(t:number,heightAt?:(x:number,z:number)=>number){
+    for(const move of animate)move(t,heightAt)
+  }}
 }

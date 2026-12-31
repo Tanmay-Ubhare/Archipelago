@@ -214,7 +214,7 @@ function hangingNet() {
   return net
 }
 
-export function fishingSkiff(bounds: Boundaries, x = -7.53, z = 3.32, cleatHeight = 1.1, halfTurn = false) {
+export function fishingSkiff(bounds: Boundaries, x = -7.53, z = 3.32, cleatHeight = 1.1, halfTurn = false, alongPier = false) {
   const craft = new Geometry()
   // Narrow painted plank-built hull. The skiff sits in the pocket behind
   // the jetty, away from the approach and the launch berth.
@@ -248,11 +248,17 @@ export function fishingSkiff(bounds: Boundaries, x = -7.53, z = 3.32, cleatHeigh
     craft.post([.51,.09,z],[.54,-.06,z],.053,0x494b41)
   }
   craft.box([.14,.16,.99],[.21,.15,.24],0x935a43)
+  if(alongPier){
+    for(const s of [-1,1]){
+      craft.post([s*.09,.26,-.35],[s*1.46,.085,.74],.035,0x9d6238)
+      craft.beveledBox([s*1.57,.071,.84],[.48,.046,.14],0xb7814e,[0,-s*.69,0])
+    }
+  }
   const boat = craft.build('Moored fishing skiff', true, .74)
   boat.position.set(x,0,z)
   boat.rotation.order = 'YXZ'
   const sign = halfTurn ? -1 : 1
-  boat.rotation.y = -.083 + (halfTurn ? Math.PI : 0)
+  boat.rotation.y = alongPier ? Math.PI/2 : -.083 + (halfTurn ? Math.PI : 0)
   const hullEdge = sections.map(([left]) => left[3])
     .concat(sections.map(([,right]) => right[3]).reverse())
   bounds.outline(hullEdge.map(([side, , along]) => {
@@ -266,7 +272,7 @@ export function fishingSkiff(bounds: Boundaries, x = -7.53, z = 3.32, cleatHeigh
   const bow = new Mesh(cable, hemp), aft = new Mesh(cable, hemp)
   lines.add(bow,aft)
   const up = new Vector3(0,1,0), a = new Vector3(), span = new Vector3()
-  const cleats = [new Vector3(x+sign*1.08,cleatHeight,z-sign*1.41), new Vector3(x+sign*1.08,cleatHeight+.01,z+sign*2.41)]
+  const cleats = alongPier ? [new Vector3(x-1.36,cleatHeight,z-1.29),new Vector3(x+1.43,cleatHeight,z-1.29)] : [new Vector3(x+sign*1.08,cleatHeight,z-sign*1.41), new Vector3(x+sign*1.08,cleatHeight+.01,z+sign*2.41)]
   function tether(mesh: Mesh, end: Vector3, z: number) {
     a.set(.21,.195,z).applyEuler(boat.rotation).add(boat.position)
     span.subVectors(end,a)
@@ -280,8 +286,13 @@ export function fishingSkiff(bounds: Boundaries, x = -7.53, z = 3.32, cleatHeigh
     if(reduced)swell=0
     const wave = reduced ? 0 : height(x,z)
     boat.position.y = wave - .011
-    boat.rotation.x = reduced ? 0 : sign * .74 * Math.atan((height(x,z-1.1)-height(x,z+1.1))/2.2)
-    boat.rotation.z = reduced ? 0 : sign * .66 * Math.atan((height(x+.43,z)-height(x-.43,z))/.86)+swell*.55*Math.sin(time*6.9)
+    if(alongPier){
+      boat.rotation.x=reduced?0:.74*Math.atan((height(x-1.1,z)-height(x+1.1,z))/2.2)
+      boat.rotation.z=reduced?0:.66*Math.atan((height(x,z-.43)-height(x,z+.43))/.86)
+    }else{
+      boat.rotation.x = reduced ? 0 : sign * .74 * Math.atan((height(x,z-1.1)-height(x,z+1.1))/2.2)
+      boat.rotation.z = reduced ? 0 : sign * .66 * Math.atan((height(x+.43,z)-height(x-.43,z))/.86)+swell*.55*Math.sin(time*6.9)
+    }
     tether(bow,cleats[0],-1.25)
     tether(aft,cleats[1],1.14)
   }

@@ -155,14 +155,6 @@ export const bankPlanting: Readonly<Partial<Record<string, Planting>>> = {
     patches: [[-98.0, 74.15, 3.5, 9, duneGrass, .66, .06], [-85.8, 75.25, 2.6, 8, ['beach-vine', 'dune-tussock', 'sea-grape'], .84, -.24],
       [-75.3, 75.2, 2.8, 8, duneGrass, .68, -.17]],
   },
-  'Fishing Village': {
-    specimens: [['twin-palms', 103.1, -.3, .83, 1.32], ['sea-almond-b', 110, -3.5, .86, -.29],
-      ['triple-palms', 114.2, 8.45, .86, 2.3], ['hibiscus', 107.7, 9.15, .88],
-      ['bougainvillea', 104.85, 1.65, .85], ['spider-lily', 104.45, 9.15, .77]],
-    patches: [[108.0, 9.05, 2.3, 8, ['spider-lily', 'sea-grape', 'shore-fern'], .68, .38],
-      [103.3, -.35, 2.15, 7, ['sea-grape', 'dune-tussock', 'shore-fern'], .75, -.62]],
-    clear: (x, z) => x < 110 && Math.abs(z - 5.5) < 3.2,
-  },
 }
 
 type Point = { x: number; z: number }

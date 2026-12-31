@@ -2,7 +2,7 @@ import { Group, Object3D } from 'three'
 import type { Boundaries } from './collisions'
 import { Geometry, randomSequence } from './geometry'
 import { radius } from './water'
-import { labFrame, yardFrame, nearRightCoast, nwChannelCoast, originalCoasts as coasts, sampleIslandCoast } from './world'
+import { yardFrame, nearRightCoast, nwChannelCoast, originalCoasts as coasts, sampleIslandCoast } from './world'
 import { addHomeShore } from './homeShore'
 import { type WindUniform } from './foliage'
 import { TreeGroveBuilder } from './treeKit'
@@ -31,7 +31,7 @@ export function addIslands(near: Geometry, far: Geometry, bounds: Boundaries,
   const sculpted = new Map<typeof coasts[number], ReturnType<typeof buildSculptedIsland>>()
   coasts.slice(1).forEach((land, i) => {
     if (land === sampleIslandCoast) return
-    if(land===coasts[4]){
+    if(land===coasts[4]||land===coasts[5]){
       bounds.shore(land.outline!.map(([x,z])=>[x,0,z]))
       return
     }
@@ -141,22 +141,18 @@ export function addIslands(near: Geometry, far: Geometry, bounds: Boundaries,
   // Plant asymmetric groups on the two shoulders of each trail, with
   // smaller trees and low fans toward the sheltered sand.
   const clusters = [
-    [[-17,-94],[-10,-97],[-2,-96],[9,-87],[16,-92],[3,-101]],
-    [[43,-49],[39,-42],[39,-64],[55,-65],[64,-60],[69,-51],[73,-40],[57,-71]],
     [[-79,-35],[-76,-48],[-84,-54],[-66,-57],[-62,-65],[-74,-68],[-53,-43],[-56,-32],[-85,-43]],
   ]
-  for (const [index,land] of coasts.slice(4).entries()) {
-    if(land===coasts[4])continue
+  for (const [index,land] of coasts.slice(6).entries()) {
     const built = sculpted.get(land)!
     const profile = islandProfileFor(land)
     const ground = islandGround(built.mesh)
     const palms: number[][] = [], fans: number[][] = [], trees: number[][] = []
     const free = (x: number,z: number,space: number) =>
-      !profile.clearZone?.(x,z) && built.trail!.distance(x,z) > space &&
-      !(index === 0 && x > -12 && x < 4.5 && z > -90)
+      !profile.clearZone?.(x,z) && built.trail!.distance(x,z) > space
     const clear = (x: number,z: number) => !trees.some(([u,v]) => Math.hypot(x-u,z-v) < 3.1)
     for (const [u0,v0] of clusters[index]) {
-      const {x:cx,z:cz}=index===0?{x:u0,z:v0}:(index===1?labFrame:yardFrame).point(u0,v0)
+      const {x:cx,z:cz}=yardFrame.point(u0,v0)
       for (let j = 0; j < 30; j++) {
         const angle = j * 2.4 + cx, r = j === 0 ? 0 : 1.4 + random() * 4.1
         const x = cx + Math.cos(angle)*r, z = cz + Math.sin(angle)*r

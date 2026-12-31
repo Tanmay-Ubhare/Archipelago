@@ -5,13 +5,13 @@ const oak=0x784127, honey=0xce8840, linen=0xffefc4, tar=0x263746
 
 // Each waterline section also supplies the hull's collision envelope.
 export function mooredVessels(g:Geometry,bounds?:Boundaries){
-  function vessel(x:number,z:number,angle:number,length:number,kind:'brig'|'packet'|'cargo'|'skiff'){
-    const cargo=kind==='cargo', skiff=kind==='skiff'
-    const c=Math.cos(angle),s=Math.sin(angle),r=length*(cargo ? .145:.18)
+  function vessel(x:number,z:number,angle:number,length:number,kind:'brig'|'packet'|'skiff'|'trawler'){
+    const skiff=kind==='skiff'||kind==='trawler'
+    const c=Math.cos(angle),s=Math.sin(angle),r=length*.18
     const p=(u:number,h:number,v=0):Point=>[x+c*u-s*v,h,z+s*u+c*v]
     const box=(u:number,h:number,v:number,w:number,y:number,d:number,color:number)=>
       g.box(p(u,h,v),[w,y,d],color,[0,-angle,0])
-    const width=(t:number)=>r*Math.pow(Math.sin(Math.PI*t),cargo ? .34:.66)
+    const width=(t:number)=>r*Math.pow(Math.sin(Math.PI*t),.66)
     const lip=(t:number)=>r*(.74+.34*Math.pow(2*t-1,4))
     const at=(t:number,side:number,f:number)=>p((t-.5)*length,-.52+(lip(t)+.52)*f,width(t)*side*(.65+.35*f))
     for(let i=0;i<20;i++){
@@ -20,27 +20,25 @@ export function mooredVessels(g:Geometry,bounds?:Boundaries){
       if(i%2===0)bounds?.circle(cx,cz,Math.max(.3,width(b)))
       g.face(0xd39b61,at(a,-1,1),at(a,1,1),at(b,1,1),at(b,-1,1))
       for(const d of [-1,1]){
-        const colors=cargo?[0xbf442d,tar,tar,linen]:[tar,oak,0x995830,honey]
+        const colors=[tar,oak,0x995830,honey]
         colors.forEach((color,k)=>g.face(color,at(a,d,k/4),at(b,d,k/4),at(b,d,(k+1)/4),at(a,d,(k+1)/4)))
         g.post(at(a,d,1),at(b,d,1),skiff ? .052:.105,skiff?linen:tar)
         if(!skiff&&i>1&&i<19&&i%2===0)g.post(at(a,d,.62),at(a,d,.77),.13,tar)
       }
     }
     const y=.79*r
-    if(skiff){
-      for(const u of [-.21,0,.21])box(u*length,y,0,.42,.13,1.69*r,linen)
+    if(kind==='trawler'){
+      box(-.76,y+.55,0,1.57,1.28,1.49,linen)
+      box(-.76,y+.84,0,1.63,.46,1.51,tar)
+      for(const i of [-1,0,1])box(-.76+i*.78,y+.84,0,.09,.53,1.54,linen)
+      box(-.76,y+1.28,0,1.84,.16,1.68,honey)
+      g.post(p(.53,y),p(.53,4.25),.052,oak)
+      g.post(p(.53,4.14),p(2.38,y),.018,tar)
+      g.post(p(.53,3.93),p(-1.4,y+1.42),.018,tar)
       return
     }
-    if(cargo){
-      box(-5,y+1.42,0,3.6,3.12,4.16,linen)
-      box(-5,y+2.5,0,3.7,.73,4.24,tar)
-      box(-5,y+3.1,0,4,.37,4.52,linen)
-      g.post(p(-5.9,y+3),p(-5.9,y+5),.61,tar)
-      g.post(p(-5.9,y+4),p(-5.9,y+4.6),.64,0xe45f37)
-      for(const u of [-1,2.9,6.8])for(const v of [-1,1]){
-        box(u,y+.83,v,3.68,1.81,1.87,v<0?0xcc512e:u<1?0xe7ac37:0x347f89)
-        for(let j=-4;j<=4;j++)box(u+j*.37,y+1.75,v,.065,.06,1.72,0xf7c68b)
-      }
+    if(skiff){
+      for(const u of [-.21,0,.21])box(u*length,y,0,.42,.13,1.69*r,linen)
       return
     }
     // Quarterdeck, rails, skylight and a pair of rope-bound barrels.
@@ -74,9 +72,9 @@ export function mooredVessels(g:Geometry,bounds?:Boundaries){
       }
     }
   }
+  vessel(-8.34,-4.16,1.56,4.72,'trawler')
   vessel(-142,11,-.4,17,'brig')
   vessel(-36,13,-.65,12,'packet')
-  vessel(17,-85,1.57,22,'cargo')
-  for(const [x,z,a] of [[-15,29,1.5],[-5,30,1.8],[10,28,.35],[111,-21,.7],[124,-27,.5],[-116,-20,.3]])
+  for(const [x,z,a] of [[11.8,-6.72,-.47],[111,-21,.7],[124,-27,.5],[-116,-20,.3]])
     vessel(x,z,a,6,'skiff')
 }

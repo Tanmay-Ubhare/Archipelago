@@ -156,6 +156,11 @@ export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () =
     zones.current = undefined
     floatStep(voyage.pose, 0, 0, voyage.time, 0)
     follow.reset(voyage.pose, reducedMotion.matches)
+    if (spawn === world['open-source'].spawn) follow.showHarbour('shipyard')
+    if (spawn === world.projects.spawn) follow.showHarbour('projects')
+    if (spawn === world.experience.spawn) follow.showHarbour('experience')
+    if (spawn === world.technology.spawn) follow.showHarbour('technology')
+    if (spawn === world.lighthouse.spawn) follow.showHarbour('lighthouse')
     wake.reset()
     launch.resetFittings()
     harbour.floating.clearRipples()
@@ -251,6 +256,7 @@ export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () =
         launch.propeller, voyage.yawRate, reducedMotion.matches)
       follow.update(pose, drive.speed, dt, reducedMotion.matches,
         docking.mode !== 'undocking' && docking.destination?.id==='home' ? docking.destination.focus : undefined)
+      harbour.frameVillage(follow.villageView)
       const exhibit = skills(contact(showcase.update(camera,dt,reducedMotion.matches),dt,reducedMotion.matches),dt,reducedMotion.matches)
       const view = contributions(career(exhibit,dt,reducedMotion.matches),dt,reducedMotion.matches)
       if (inspect === 'tree' && view instanceof PerspectiveCamera) {
@@ -362,6 +368,10 @@ export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () =
   window.addEventListener('resize', resize, { signal })
   document.addEventListener('visibilitychange', resume, { signal })
   resize()
+  // The exhibit desks added after camera setup need their world transforms
+  // before the first clearance ray is cast from the Home launch.
+  scene.updateMatrixWorld(true)
+  follow.showHarbour()
   resume()
   return {
     present(id: string | undefined, visible: boolean, animate: boolean, chartOpen = false) {

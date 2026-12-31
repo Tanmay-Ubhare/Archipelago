@@ -286,14 +286,14 @@ function localProfile(land: Coast): IslandProfile {
   return {
     hillX: -74, hillZ: -54, hillSpread: 190, peak: 6.2,
     coveAngle: -.59, stepHeight: 1.55, spur: [-56,-41,4.2],
-    trail: [[-66,-23],[-69,-30],[-66,-37],[-69,-43],[-65,-49],[-58,-51],[-55,-57],[-47,-62]],
+    trail: [[-66,-29],[-66,-33],[-66,-37],[-69,-43],[-65,-49],[-58,-51],[-55,-57],[-47,-62]],
     pad(x, z, y) {
       if (x > -86 && x < -50) {
-        const apron = MathUtils.smoothstep(z, -32, -25.2)
+        const apron = MathUtils.smoothstep(z, -42, -36.5)
         return MathUtils.lerp(y, Math.min(y, 1.18), apron)
       }
       return y
     },
-    clearZone: (x, z) => z > -26.5 && x > -86 && x < -50,
+    clearZone: (x, z) => z > -37.5 && x > -86 && x < -50,
   }
 }

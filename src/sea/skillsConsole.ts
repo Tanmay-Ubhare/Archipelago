@@ -229,6 +229,7 @@ export function createConsole(host: HTMLElement,pavilion: Group,docking: Docking
     const open=docking.destination?.id===destination && docking.mode==='reading' && cards.length>0
     if(!open&&!state.progress)return camera
     state.frame(open,dt,reduced)
+    if(career)pavilion.visible=state.progress>0
     const transfer=state.passage(host,page)
     bellFrame?.(dt)
     if(leaf && turn){

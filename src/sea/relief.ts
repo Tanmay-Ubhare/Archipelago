@@ -1,7 +1,7 @@
 import { Color, DirectionalLight, ExtrudeGeometry, HemisphereLight, InstancedMesh, Mesh,
   MeshStandardMaterial, OrthographicCamera, Scene, Shape, type WebGLRenderer } from 'three'
 import { Geometry, randomSequence } from './geometry'
-import { coasts, destinations, radius, world } from './world'
+import { channel, coasts, destinations, radius, world, yardFrame } from './world'
 import { frame, available } from './chart'
 import { raceCircuit } from './routes'
 import { buildLandmarks } from './landmarks'
@@ -63,21 +63,68 @@ export function relief(signal:AbortSignal){
     if(!available(d.id))continue
     for(const [a,b,c,e] of d.boundaries.piers)miniature.box([(a+c)/2,2,(b+e)/2],[c-a,1,e-b],0xad7241)
     const {x,z}=d.focus
-    miniature.beveledBox([x,4,z],[10,4,6],cream)
-    for(const s of [-1,1])miniature.box([x,6.6,z+s*1.5],[11,.8,4],red,[s*.45,0,0])
-    if(d.id==='technology')miniature.rock([x,7,z],[4.3,4.1,4.3],0xa3c4c4)
-    if(d.id==='lighthouse'||d.id==='experience'){
-      for(let i=0;i<5;i++)miniature.post([x,5+i*2,z],[x,7+i*2,z],2-i*.13,
-        i%2||d.id==='experience'?cream:red)
-      miniature.rock([x,15,z],[2.1,1.8,2.1],red)
+    if(d.id==='open-source'){
+      for(const [u,v,w,depth,h] of [[-72,-30.8,11,11,9],[-60.72,-20.3,8.5,10.3,6]]){
+        const center=yardFrame.point(u,v)
+        miniature.box([center.x,h/2+1,center.z],[w,h-2,depth],0x94603b)
+        for(const side of [-1,1])miniature.box([center.x+side*w*.25,h+.81,center.z],
+          [w*.64,.56,depth+.78],0xc59059,[0,0,-side*.49])
+      }
+      const bow=yardFrame.point(-72,-12.4)
+      for(let i=0;i<9;i++){
+        const r=1.3+1.62*Math.sin(i*Math.PI/9)
+        miniature.ring([bow.x,4.5,bow.z-i*1.45],[r,2.44,1],gold)
+      }
+    }else if(d.id==='technology'){
+      miniature.rock([x,4.51,z],[11,5.1,9.47],0xae7954)
+      miniature.post([x,7,z],[x,8.21,z],7.54,0xd4b895)
+      miniature.post([x,8.21,z],[x,13.74,z],5.12,cream)
+      miniature.post([x,13.74,z],[x,14.17,z],5.29,0x65727b)
+      miniature.rock([x,14,z],[5.26,5.06,5.18],0xf2f3eb)
+      miniature.post([x,15,z],[x+1.86,18.22,z+6.28],.81,0x425767)
+      miniature.box([x-8,3.2,z+10.56],[8.27,.52,1.98],0x9f6433)
+      miniature.rock([x-11.2,4.44,z-3.2],[11.2,5.1,7.47],0x8fa34b)
+      miniature.box([x-13.8,5.33,z+3.67],[4.58,6.8,1.12],0x74d3d3,[-.23,0,0])
+    }else if(d.id==='lighthouse'){
+      const {x:u,z:v}=world.lighthouse.boundaries.land
+      miniature.post([u,1.86,v],[u,5.72,v],11.9,0x836d58)
+      miniature.post([u,5.72,v],[u,6.16,v],11.36,0x91ad48)
+      miniature.box([u-2.43,7.84,v+2.12],[6.1,3.52,4.7],cream)
+      for(const s of [-1,1])miniature.box([u-2.43,10.62,v+2.12+s*1.34],[6.7,.37,3.41],red,[s*.64,0,0])
+      const tx=u+3.32,tz=v+3.36
+      for(let i=0;i<5;i++)miniature.post([tx,6.16+i*2.58,tz],[tx,8.74+i*2.58,tz],2.78-i*.165,i%2?cream:red)
+      miniature.post([tx,19.06,tz],[tx,19.76,tz],2.75,0x37434c)
+      miniature.post([tx,19.76,tz],[tx,23.85,tz],1.57,cream)
+      miniature.rock([tx,23.96,tz],[1.91,1.19,1.91],red)
+    }else if(d.id==='experience'){
+      const x=world.experience.boundaries.land.x,z=world.experience.boundaries.land.z
+      miniature.box([x-2,2,z],[17,3,23],0xdac4a4)
+      for(const [u,v,w,h,d] of [[3,0,5,6,21],[-3,-10,11,6,4],[-4,10,9,3,4]]){
+        miniature.box([x+u,3.5+h/2,z+v],[w,h,d],cream)
+        miniature.box([x+u,4+h,z+v],[w+.45,1,d+.45],red)
+      }
+      miniature.box([x,10.5,z],[3.9,15,3.9],0xce855f)
+      miniature.post([x-2,13,z],[x-2.2,13,z],1.16,cream)
+      for(let i=0;i<6;i++)miniature.box([x,18.4+i*.69,z],[4.3-i*.72,.78,4.3-i*.72],red)
+    }else if(d.id==='projects'){
+      const shedZ=-89.68
+      miniature.box([x,5,shedZ],[13.8,6.75,24.64],cream)
+      miniature.box([x,10,shedZ],[4.3,2.82,24.7],0x52606a)
+      for(const side of [-1,1]){
+        miniature.box([x+side*4.6,9.15,shedZ],[5.75,.49,25.4],0x81868a,[0,0,-side*.337])
+        miniature.box([x+side*1.11,11.55,shedZ],[2.5,.47,25.4],0x979b99,[0,0,-side*.318])
+        miniature.box([x+side*3.4,4.2,-77.3],[4.24,4.2,.35],0x495964)
+      }
+      const {x:u,z:v}=channel.crane
+      miniature.post([u,2,v],[u,9,v],1.15,gold)
+      miniature.post([u,9,v],[u-9.6,16.6,v],.68,gold)
+      miniature.post([u-9.6,16.6,v],[u-9.6,5,v],.19,0x442e25)
+      miniature.box([u-9.6,4,v],[2,2,2],0xb17d49)
+    }else{
+      miniature.beveledBox([x,4,z],[10,4,6],cream)
+      for(const s of [-1,1])miniature.box([x,6.6,z+s*1.5],[11,.8,4],red,[s*.45,0,0])
     }
-    if(d.id==='projects'){
-      miniature.post([x-9,2,z],[x-9,11,z],1.15,gold)
-      miniature.post([x-9,11,z],[x-16,16,z],.68,gold)
-      miniature.post([x-16,16,z],[x-16,10,z],.26,0x442e25)
-    }
-    if(d.id==='open-source')for(let j=0;j<6;j++)miniature.ring([x-13+j*1.4,5,z],[3,3,1],gold,[0,Math.PI/2,0])
-    for(let i=-1;i<=1;i++)miniature.box([x+i*3,4.1,z+3.1],[1.24,2.6,.33],0x254650)
+    if(d.id!=='projects'&&d.id!=='experience'&&d.id!=='technology'&&d.id!=='lighthouse')for(let i=-1;i<=1;i++)miniature.box([x+i*3,4.1,z+3.1],[1.24,2.6,.33],0x254650)
     if(d.id==='home'){
       for(const dx of [-6,6]){
         miniature.box([x+dx,4,z],[3.7,4.1,5.4],cream)

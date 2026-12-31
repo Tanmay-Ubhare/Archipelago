@@ -1,6 +1,6 @@
 import {
   BoxGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial,
-  Raycaster, Vector2, type PerspectiveCamera, type Scene,
+  Raycaster, Vector2, type PerspectiveCamera, type Object3D,
 } from 'three'
 import { display } from './projectPort'
 
@@ -27,7 +27,7 @@ export function align(element:HTMLElement, [x,y,w,h]:Rect) {
   })
 }
 
-export function instruments(scene:Scene, reader:HTMLDialogElement, lens:PerspectiveCamera,
+export function instruments(scene:Object3D, reader:HTMLDialogElement, lens:PerspectiveCamera,
     enabled:()=>boolean, signal:AbortSignal) {
   const box=new BoxGeometry()
   const disc=new CylinderGeometry(.5,.5,1,32).rotateX(Math.PI/2)

@@ -39,15 +39,15 @@ export function landing(g:Geometry){
   g.post([-16.6,4.26,-.83],[-16.6,4.26,.83],.095,oak)
   g.post([-16.6,4.26,0],[-16.6,2.55,0],.02,brass)
   // The mooring pontoon sits outside the turning circle.
-  for(let i=0;i<26;i++)g.beveledBox([4.12,.87,-1.7+i*.28],[1.48,.17,.27],i%3?0xad7747:0xc58b56)
-  for(const u of [3.58,4.67]){
+  for(let i=0;i<26;i++)g.beveledBox([9,.87,-1.7+i*.28],[2.54,.17,.27],i%3?0xad7747:0xc58b56)
+  for(const u of [7.91,10.09]){
     g.box([u,.62,1.8],[.22,.35,7.26],oak)
     for(const z of [-1.62,.66,2.94,5.22]){
       g.post([u,-1,z],[u,1.53,z],.139,oak)
       g.post([u,1.51,z],[u,1.63,z],.15,brass)
       for(let i=0;i<3;i++)g.ring([u,1.21+i*.049,z],[.155,.155,.34],0xd6b17a,[Math.PI/2,0,0])
-      if(u>4&&z<5)g.post([u,1.38,z],[u,1.38,z+2.28],.028,0xd2ae70)
-      if(u<4)g.ring([3.42,.61,z+.21],[.29,.29,.69],0x283135,[0,Math.PI/2,0])
+      if(u>9&&z<5)g.post([u,1.38,z],[u,1.38,z+2.28],.028,0xd2ae70)
+      if(u<9)g.ring([7.75,.61,z+.21],[.29,.29,.69],0x283135,[0,Math.PI/2,0])
     }
     lamp(g,u,1.62,-1.62)
   }

@@ -87,14 +87,12 @@ export function createDockProps(scene: Scene, signal: AbortSignal) {
     // Keep the physical boards clear of the pavilion roof and the signal
     // mast from above, including when the launch faces out of the berth.
     const { x, z } = dock.id === 'home' ? { x: -4.75, z: 1.5 }
-      : dock.id === 'projects' ? { x: -7.65, z: -61.55 }
-      : dock.id === 'lighthouse' ? { x: dock.dock.x+5.2, z: dock.dock.z+.1 }
       : dock.marker
     const y = deckHeights[dock.id]
     group.position.set(x, y, z)
-    // Home signboard aims toward the opening camera (~0.74, 12.7, 14.1).
+    // Present the Home sign to the arriving camera.
     group.rotation.y = dock.id === 'home'
-      ? Math.atan2(.74 - x, 14.1 - z)
+      ? Math.atan2(32 - x, -32 - z)
       : Math.atan2(dock.approach.x - x, dock.approach.z - z)
 
     const pitch = -.42
@@ -206,7 +204,7 @@ export function createDockProps(scene: Scene, signal: AbortSignal) {
   const helpX = -4.65, helpZ = 4.05
   helpBoard.position.set(helpX, .96, helpZ)
   helpBoard.rotation.order = 'YXZ'
-  helpBoard.rotation.y = Math.atan2(.74 - helpX, 14.1 - helpZ)
+  helpBoard.rotation.y = Math.atan2(32 - helpX, -32 - helpZ)
   const helpPitch = -.48
   const helpGeo = new Geometry()
   helpGeo.post([-1.28, -.12, -.16], [-1.28, 2.18, -.16], .075, timber)
@@ -235,15 +233,18 @@ export function createDockProps(scene: Scene, signal: AbortSignal) {
     rows.forEach((line, i) => ctx.fillText(line, 384, 152 + i * 74, 710))
   }, textures)
   addBoardFace(helpBoard, 2.82, 1.62, helpTex, 0xffe09c, 1.48, .062, helpPitch).material.emissiveIntensity = .22
+  const helpBack=addBoardFace(helpBoard,2.82,1.62,helpTex,0xffe09c,1.48,-.068,helpPitch)
+  helpBack.face.rotation.y=Math.PI
+  helpBack.material.emissiveIntensity=.22
   scene.add(helpBoard)
 
   // 4. Quick Portfolio signpost: side post so nothing crosses the cream-on-dark-green text.
   const portfolioSign = new Group()
   portfolioSign.name = 'Quick Portfolio signpost'
-  const portX = 3.85, portZ = -.45
+  const portX = 9.16, portZ = -.45
   portfolioSign.position.set(portX, .96, portZ)
   portfolioSign.rotation.order = 'YXZ'
-  portfolioSign.rotation.y = Math.atan2(.74 - portX, 14.1 - portZ)
+  portfolioSign.rotation.y = Math.atan2(32 - portX, -32 - portZ)
   const portPitch = -.42
   const postGeo = new Geometry()
   // Place supporting timber post to the outer right (+X) and slightly behind (-Z), never crossing the sign text.
@@ -285,7 +286,10 @@ export function createDockProps(scene: Scene, signal: AbortSignal) {
   )
   portfolioFace.position.set(-.08, 2.24, .062)
   portfolioFace.rotation.x = portPitch
-  portfolioSign.add(beaconCore, portfolioFace)
+  const reverse=portfolioFace.clone()
+  reverse.position.z=-.067
+  reverse.rotation.y=Math.PI
+  portfolioSign.add(beaconCore, portfolioFace, reverse)
   scene.add(portfolioSign)
 
   return {

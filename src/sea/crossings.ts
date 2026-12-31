@@ -4,16 +4,19 @@ import { raceCircuit } from './routes'
 
 // Endpoints are inside the banks. Longer viaducts space their piers either
 // side of the sailing lane. Each span has over three metres of headroom.
+const villageViaduct = { from:[55,-11], to:[111,-31], spans:3 } as const
 export const crossings = [
   { from:[-61,-112], to:[-70,-90], spans:1 },
   { from:[-35,-113], to:[-16,-93], spans:1 },
   { from:[-31,-132], to:[47,-133], spans:4 },
-  { from:[55,-11], to:[111,-31], spans:3 },
+  villageViaduct,
 ] as const
 
-export function addCrossings(g:Geometry,bounds?:Boundaries){
+export function addCrossings(coast:Geometry,bounds?:Boundaries,villageBridge=coast){
   const stone=0xb7afa0, trim=0xe3d5b9
-  for(const {from:[x,z],to:[ex,ez],spans} of crossings){
+  for(const crossing of crossings){
+    const {from:[x,z],to:[ex,ez],spans}=crossing
+    const g=crossing===villageViaduct?villageBridge:coast
     const distance=Math.hypot(ex-x,ez-z), segment=distance/spans
     const dx=(ex-x)/distance,dz=(ez-z)/distance,yaw=Math.atan2(-dz,dx)
     const p=(s:number,h:number,offset=0):Point=>[x+s*dx-offset*dz,h,z+s*dz+offset*dx]

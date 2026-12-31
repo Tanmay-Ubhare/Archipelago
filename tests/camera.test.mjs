@@ -165,6 +165,24 @@ test('actual pier, cliff, palms and crane leave the launch visible during orbit 
   }
 })
 
+test('Home arrival frames the market, launch and bridge before handing over to the helm', () => {
+  for (const [width,height] of [[1440,900],[390,844]]) {
+    const camera = new PerspectiveCamera(74,1,.35,500)
+    const rig = new FollowCamera(camera,[])
+    rig.resize(width,height,width<height)
+    rig.showHarbour()
+    rig.update(home,0,0,false)
+    camera.updateMatrixWorld()
+    for (const [x,y,z] of [[0,0,0],[-5.25,6,12.7],[0,4,-15.92],[-4.75,2.6,1.5]]) {
+      const point = new Vector3(x,y,z).project(camera)
+      assert.ok(Math.max(Math.abs(point.x), Math.abs(point.y), Math.abs(point.z)) < 1)
+    }
+    for (let i=0;i<120;i++) rig.update(home,2,1/60,false)
+    assert.ok(camera.position.z > 20)
+    near(camera.zoom,1)
+  }
+})
+
 test('overhead framing shows the launch and jetty, then the crane on approach', () => {
   const camera = new PerspectiveCamera(74, 1, 0.35, 500)
   for (const [width, height] of [[1440, 900], [390, 844], [844, 390], [1024, 768], [320, 568]]) {

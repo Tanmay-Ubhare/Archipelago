@@ -1,4 +1,4 @@
-import { Mesh, PlaneGeometry, ShaderMaterial, SRGBColorSpace, Texture, type Scene } from 'three'
+import { Mesh, PlaneGeometry, ShaderMaterial, SRGBColorSpace, Texture, type Object3D } from 'three'
 
 // One foreground request and one speculative request. Visible and incoming
 // textures stay pinned until the reveal has completed.
@@ -71,7 +71,7 @@ export class SlideCache {
   }
 }
 
-export function slideScreen(scene:Scene,cover:Texture,signal:AbortSignal) {
+export function slideScreen(scene:Object3D,cover:Texture,signal:AbortSignal) {
   const cache=new SlideCache()
   const uniforms={
     outgoing:{value:cover},incoming:{value:cover},progress:{value:1},direction:{value:1},

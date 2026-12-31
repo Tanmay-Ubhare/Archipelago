@@ -1,4 +1,5 @@
 import { InstancedMesh, Matrix4, Mesh, MathUtils, Raycaster, Vector3, type Intersection, type Object3D, type PerspectiveCamera } from 'three'
+import { explorationSites } from './geography.ts'
 import { angleDelta, propulsion, type Pose } from './simulation.ts'
 
 export function frameHarbour(camera: PerspectiveCamera, width: number, height: number, touch = false) {
@@ -64,6 +65,8 @@ function sampleObstacles(obstacles: Object3D[]) {
   return new Float32Array(points)
 }
 
+type HarbourSite = 'home' | 'shipyard' | 'projects' | 'experience' | 'technology' | 'lighthouse'
+const harbourPitch = MathUtils.degToRad(30.6)
 const minPitch = MathUtils.degToRad(25)
 const maxPitch = MathUtils.degToRad(65)
 const damping = (rate: number, dt: number) => 1 - Math.exp(-rate * dt)
@@ -100,6 +103,22 @@ export class FollowCamera {
   private baseOffsetY = 0
   private dockBlend = 0
   private manualTimer = 0
+  private arrival = false
+  private arrivalBlend = 0
+  private marketBlend = 0
+  get villageView() { return this.marketBlend }
+  private harbourSite: HarbourSite = 'home'
+
+  // Look back at the waterfront until the helm or orbit controls take over.
+  showHarbour(site: HarbourSite = 'home') {
+    this.harbourSite = site
+    this.arrival = true
+    this.arrivalBlend = 1
+    const heading = {home:140, shipyard:-35, projects:40, experience:-54, technology:-39, lighthouse:-47}
+    this.yaw = this.bearing = MathUtils.degToRad(heading[site])
+    this.pitch = this.elevation = harbourPitch
+    this.lastProbe.x = Infinity
+  }
 
   constructor(camera: PerspectiveCamera, obstacles: Object3D[]) {
     this.camera = camera
@@ -119,6 +138,10 @@ export class FollowCamera {
   }
 
   reset(pose?: Pose, reduced = false) {
+    this.arrival = false
+    this.arrivalBlend = 0
+    this.marketBlend = 0
+    this.harbourSite = 'home'
     this.dockBlend = 0
     this.manualTimer = 0
     this.snap = !!pose
@@ -139,6 +162,7 @@ export class FollowCamera {
   }
 
   recenter() {
+    this.arrival = false
     this.manual = false
     this.manualTimer = 0
     this.elevation = this.base.pitch
@@ -147,6 +171,7 @@ export class FollowCamera {
 
   orbit(dx: number, dy: number) {
     if (!dx && !dy) return
+    this.arrival = false
     if (!this.manual) {
       this.bearing = this.yaw
       this.elevation = this.pitch
@@ -245,6 +270,12 @@ export class FollowCamera {
   }
 
   update(pose: Pose, speed: number, seconds: number, reduced: boolean, exhibit?: Pick<Pose, 'x' | 'z'>) {
+    const berthYaw = this.harbourSite === 'experience' || this.harbourSite === 'lighthouse' ? Math.PI / 2 : this.harbourSite === 'projects' ? Math.PI : 0
+    if (this.arrival && (Math.abs(speed) > .04 || Math.abs(angleDelta(berthYaw, pose.yaw)) > .01 || exhibit)) {
+      this.recenter()
+      if (reduced) this.yaw = this.base.yaw
+    }
+    if (this.arrival) this.elevation = harbourPitch
     const view = this.camera.view!
     const panel = view.width >= 900 && view.height >= 540 ? MathUtils.clamp(view.width * .37, 440, 540) : 0
     this.dockBlend += (Number(!!exhibit) - this.dockBlend) * (reduced ? 1 : damping(6, seconds))
@@ -269,7 +300,7 @@ export class FollowCamera {
     if (exhibit && !reduced) {
       const towardShore=Math.atan2(pose.x-exhibit.x,pose.z-exhibit.z)
       this.yaw += angleDelta(this.yaw, towardShore) * damping(4, seconds)
-    } else if (this.manual) {
+    } else if (this.manual || this.arrival) {
       this.yaw += angleDelta(this.yaw, this.bearing) * manual
     } else {
       this.yaw += angleDelta(this.yaw, this.base.yaw - (reduced ? 0 : pose.yaw)) * damping(5, seconds)
@@ -326,16 +357,72 @@ export class FollowCamera {
     // A close quay contact can push the camera under the crane hook. Keep
     // the transom framed even when the sightline forces a very short arm.
     const clearanceDistance = MathUtils.lerp(12.5, 19, 1 - MathUtils.smoothstep(this.camera.aspect, .46, .8))
-    const zoom = (1 - .16 * portrait) * Math.min(1, this.distance / clearanceDistance)
+    // A longer lens keeps the quay and the near arch at comparable scales.
+    // Ease back to the ordinary boom along the same sightline on departure.
+    this.arrivalBlend = this.arrival ? 1 : reduced ? 0 : this.arrivalBlend * Math.exp(-6 * seconds)
+    if (this.arrivalBlend < .001) this.arrivalBlend = 0
+    const arrival = this.arrivalBlend
+    const {dock,anchor}=explorationSites.fishing
+    const watching=!reduced && !this.manual && !arrival && !exhibit && Math.abs(speed)<.08 &&
+      Math.hypot(pose.x-dock.x,pose.z-dock.z)<3.95 && Math.abs(angleDelta(dock.yaw,pose.yaw))<.82
+    this.marketBlend+=(Number(watching)-this.marketBlend)*(reduced?1:damping(watching?3.25:8,seconds))
+    if(this.marketBlend<.001)this.marketBlend=0
+    if(this.marketBlend>.999)this.marketBlend=1
+    const market=this.marketBlend
+    // The Shipyard berth lies east of the slip. Frame the rail line and sheds
+    // together, leaving the launch in the near right of the composition.
+    const shipyard = this.harbourSite === 'shipyard' ? arrival : 0
+    const extension = (98 - this.distance) * arrival
+    const framing = this.harbourSite === 'shipyard' || this.harbourSite === 'technology' ? .79 : .864
+    const lens = (this.distance + extension) / MathUtils.lerp(this.distance, this.base.distance * framing * this.zoomScale, arrival)
+    const normalZoom = lens * (1 - .16 * portrait) * Math.min(1, this.distance / clearanceDistance)
+    const marketZoom = 98 / (this.base.distance * .71 * this.zoomScale) * Math.min(1,this.camera.aspect/1.15)
+    const zoom = MathUtils.lerp(normalZoom,marketZoom,market)
     const offset = -.06 * view.width * portrait * Math.sin(this.yaw + pose.yaw) + panel * .5 * this.dockBlend
-    const offsetY = this.baseOffsetY * MathUtils.smoothstep(this.distance, 6, 14)
+    const offsetY = (this.baseOffsetY + view.height * (.039 * arrival + .08 * market)) * MathUtils.smoothstep(this.distance, 6, 14)
     if (this.camera.zoom !== zoom || view.offsetX !== offset || view.offsetY !== offsetY) {
       this.camera.zoom = zoom
       view.offsetX = offset
       view.offsetY = offsetY
       this.camera.updateProjectionMatrix()
     }
-    this.camera.position.copy(this.focus).addScaledVector(this.direction, this.distance)
-    this.camera.lookAt(this.focus)
+    this.camera.position.copy(this.focus).addScaledVector(this.direction, this.distance + extension)
+    if(market>0){
+      const tx=anchor.x-2.5,tz=anchor.z
+      this.eye.set(tx-65.02,51.1,tz+54.35)
+      this.camera.position.lerp(this.eye,market)
+      this.eye.set(tx,2.3,tz).lerp(this.focus,1-market)
+      this.camera.lookAt(this.eye)
+    } else if (this.harbourSite === 'lighthouse' && arrival > 0) {
+      // Frame the finial and the offshore name board on opposite sides of the cliff.
+      const dx = 25.5 * arrival, dy = 6.32 * arrival
+      this.camera.position.x += dx
+      this.camera.position.y += dy
+      this.camera.lookAt(this.focus.x + dx, this.focus.y + dy, this.focus.z)
+    } else if (this.harbourSite === 'technology' && arrival > 0) {
+      // Look over the footbridge toward the dome and the falls.
+      const dy = 5.54 * arrival, dz = -21.8 * arrival
+      this.camera.position.y += dy
+      this.camera.position.z += dz
+      this.camera.lookAt(this.focus.x, this.focus.y + dy, this.focus.z + dz)
+    } else if (this.harbourSite === 'experience' && arrival > 0) {
+      // The clock, pool and gate share the axis running inland from the T-head.
+      const dx = 21.5 * arrival, dy = 4.35 * arrival
+      this.camera.position.x += dx
+      this.camera.position.y += dy
+      this.camera.lookAt(this.focus.x + dx, this.focus.y + dy, this.focus.z)
+    } else if (this.harbourSite === 'projects' && arrival > 0) {
+      // Aim past the launch at the apron between the crane and the east loading bay.
+      const dz = -17 * arrival
+      this.camera.position.z += dz
+      this.camera.lookAt(this.focus.x, this.focus.y, this.focus.z + dz)
+    } else if (shipyard > 0) {
+      const wide = MathUtils.smoothstep(this.camera.aspect, .5, 1.5)
+      const dx = -(7 + 4 * wide) * shipyard
+      const dz = -(8 + 3 * wide) * shipyard
+      this.camera.position.x += dx
+      this.camera.position.z += dz
+      this.camera.lookAt(this.focus.x + dx, this.focus.y, this.focus.z + dz)
+    } else this.camera.lookAt(this.focus)
   }
 }

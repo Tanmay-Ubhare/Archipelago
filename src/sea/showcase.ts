@@ -1,5 +1,5 @@
 import {
-  CanvasTexture, Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Quaternion,
+  CanvasTexture, Group, Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Quaternion,
   SRGBColorSpace, Vector3, type Scene, type Texture,
 } from 'three'
 import { world } from './world'
@@ -110,7 +110,15 @@ export function createShowcase(host:HTMLElement,scene:Scene,docking:Docking,sign
   const eye=new Vector3(...world.projects.camera.eye)
   const target=new Vector3(...world.projects.camera.target)
   const forward=new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(eye,target,lens.up))
-  const controls=instruments(scene,reader,lens,()=>state.mode==='active',signal)
+  const galleryFrame=new Group()
+  galleryFrame.name='Warehouse exhibition'
+  galleryFrame.visible=false
+  scene.add(galleryFrame)
+  const backing=new Mesh(new PlaneGeometry(display.width+.36,display.height+.36),
+    new MeshBasicMaterial({color:0x253e43}))
+  backing.position.set(display.x,display.y,display.z-.06)
+  galleryFrame.add(backing)
+  const controls=instruments(galleryFrame,reader,lens,()=>state.mode==='active',signal)
   const selectors=[...reader.querySelectorAll<HTMLButtonElement>('#selector button')]
   const gallery=find('#gallery-bar')
   const arrows=[...gallery.querySelectorAll('button')]
@@ -129,8 +137,8 @@ export function createShowcase(host:HTMLElement,scene:Scene,docking:Docking,sign
     map:lettering.texture,transparent:true,depthWrite:false,toneMapped:false,
   }))
   place(preview,[0,0,1200,640],.27,0)
-  scene.add(banner,preview)
-  const screen=slideScreen(scene,cover.texture,signal)
+  galleryFrame.add(banner,preview)
+  const screen=slideScreen(galleryFrame,cover.texture,signal)
   let compact=false, reduced=false, lastWidth=0, lastHeight=0, boardWidth=0, centre=0
   let swing=0
   const dots:HTMLButtonElement[]=[]
@@ -405,6 +413,10 @@ export function createShowcase(host:HTMLElement,scene:Scene,docking:Docking,sign
     }
     if(screen.update(dt,reduce)===1 && state.transition==='revealing') state.transition='idle'
     const t=state.progress
+    galleryFrame.visible=t>0
+    const reveal=Math.min(1,t*1.6)
+    galleryFrame.scale.y=reveal
+    galleryFrame.position.y=(display.y-display.height/2)*(1-reveal)
     if(!t) return camera
     const mix=transfer
     lens.position.copy(camera.position).lerp(eye,mix)
