@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Docking } from '../src/sea/docking.ts'
-import { Voyage, tick } from '../src/sea/simulation.ts'
-import { world } from '../src/sea/world.ts'
-import { Boundaries } from '../src/sea/collisions.ts'
+import { Docking } from '../src/sea/navigation/docking.ts'
+import { Voyage, tick } from '../src/sea/navigation/simulation.ts'
+import { world } from '../src/sea/world/world.ts'
+import { Boundaries } from '../src/sea/navigation/collisions.ts'
 
 const held = { throttle:1, steer:1, brake:false, boost:true }
 const neutral = { throttle:0, steer:0, brake:false, boost:false }

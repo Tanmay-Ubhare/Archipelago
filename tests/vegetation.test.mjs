@@ -5,7 +5,7 @@ import { gunzipSync } from 'node:zlib'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
 test('vegetation runtime models preserve the supplied geometry and palettes', async () => {
-  const source = new URL('../models/', import.meta.url)
+  const source = new URL('../asset-sources/vegetation/', import.meta.url)
   const runtime = new URL('../src/assets/vegetation/', import.meta.url)
   const inputs = (await readdir(source)).filter(name => name.endsWith('.glb')).sort()
   assert.deepEqual((await readdir(runtime)).filter(name => name.endsWith('.glb.gz')).sort(),

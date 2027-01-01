@@ -9,14 +9,14 @@ test('shore field follows the island outlines and stays fixed while the water gr
     optimizeDeps: { noDiscovery: true },
   })
   t.after(() => vite.close())
-  const { coasts } = await vite.ssrLoadModule('/src/sea/islands.ts')
-  const { sampleIslandCoast } = await vite.ssrLoadModule('/src/sea/world.ts')
-  const { sampleHeroSand } = await vite.ssrLoadModule('/src/sea/sampleIsland.ts')
+  const { coasts } = await vite.ssrLoadModule('/src/sea/world/islands.ts')
+  const { sampleIslandCoast } = await vite.ssrLoadModule('/src/sea/world/world.ts')
+  const { sampleHeroSand } = await vite.ssrLoadModule('/src/sea/terrain/sampleIsland.ts')
   for (const [x,z] of sampleIslandCoast.outline) {
     assert.ok(Math.abs(sampleHeroSand(x,z).t - 1) < 1e-6, 'sand must follow the collision ring')
   }
-  const { createWater, radius } = await vite.ssrLoadModule('/src/sea/water.ts')
-  const { Geometry } = await vite.ssrLoadModule('/src/sea/geometry.ts')
+  const { createWater, radius } = await vite.ssrLoadModule('/src/sea/water/water.ts')
+  const { Geometry } = await vite.ssrLoadModule('/src/sea/terrain/geometry.ts')
   const fixtures = new Geometry()
   fixtures.post([4, -.9, 32], [4, 1.1, 32], .36, 0x674734)
   fixtures.rock([8, .14, 32], [.68,.6,.64], 0x7d5948)

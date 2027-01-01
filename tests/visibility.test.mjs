@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Color, InstancedMesh, Matrix4, MeshStandardMaterial, PerspectiveCamera, Scene, SphereGeometry } from 'three'
-import { createVisibility } from '../src/sea/visibility.ts'
+import { createVisibility } from '../src/sea/rendering/visibility.ts'
 
 test('camera turns immediately restore occluded props, their colors and the full shadow batch', () => {
   const camera = new PerspectiveCamera(55, 1, .1, 100)

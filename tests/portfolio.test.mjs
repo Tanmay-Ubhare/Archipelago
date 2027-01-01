@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { content, publishContent } from '../src/content/index.ts'
-import { renderPortfolio } from '../src/portfolio.ts'
-import { projectLink, projectSlug } from '../src/navigation.ts'
+import { renderPortfolio } from '../src/app/portfolio.ts'
+import { projectLink, projectSlug } from '../src/app/navigation.ts'
 
 const template = readFileSync(new URL('../sea/index.html', import.meta.url), 'utf8')
 
@@ -90,7 +90,7 @@ test('the reading view uses native links and matching jump targets', () => {
   for (const [, target] of html.matchAll(/href="#([^"]+)"/g)) assert.ok(ids.includes(target), target)
   assert.doesNotMatch(html, /{{|<canvas|three\.js|renderer/i)
   assert.match(html, /<button id="explore"[^>]*hidden>/)
-  assert.match(html, /<script type="module" src="\/src\/entry\.ts"><\/script>/)
+  assert.match(html, /<script type="module" src="\/src\/app\/entry\.ts"><\/script>/)
 })
 
 test('empty groups and drafts leave no headings or navigation links', () => {

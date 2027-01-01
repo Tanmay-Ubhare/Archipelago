@@ -2,10 +2,10 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { PerspectiveCamera, Vector3, Raycaster, Scene } from 'three'
 import { createServer } from 'vite'
-import { FollowCamera, frameHarbour } from '../src/sea/camera.ts'
-import { channel } from '../src/sea/world.ts'
-import { explorationSites, landmarks, slurperVortex } from '../src/sea/geography.ts'
-import { Voyage, propulsion, steering, tick } from '../src/sea/simulation.ts'
+import { FollowCamera, frameHarbour } from '../src/sea/navigation/camera.ts'
+import { channel } from '../src/sea/world/world.ts'
+import { explorationSites, landmarks, slurperVortex } from '../src/sea/world/geography.ts'
+import { Voyage, propulsion, steering, tick } from '../src/sea/navigation/simulation.ts'
 
 const home = { x: 0, z: 0, yaw: 0 }
 const open = () => {}

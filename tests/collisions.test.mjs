@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { PerspectiveCamera, Vector3, Scene } from 'three'
-import { FollowCamera } from '../src/sea/camera.ts'
+import { FollowCamera } from '../src/sea/navigation/camera.ts'
 import { createServer } from 'vite'
-import { Boundaries, hull, safeSpawn } from '../src/sea/collisions.ts'
-import { destinations, world } from '../src/sea/world.ts'
-import { Voyage, propulsion, tick } from '../src/sea/simulation.ts'
+import { Boundaries, hull, safeSpawn } from '../src/sea/navigation/collisions.ts'
+import { destinations, world } from '../src/sea/world/world.ts'
+import { Voyage, propulsion, tick } from '../src/sea/navigation/simulation.ts'
 
 const boost = { throttle: 1, steer: 0, boost: true, brake: false }
 const reverse = { ...boost, throttle: -1, boost: false }

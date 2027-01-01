@@ -9,8 +9,8 @@ test('north-up chart, harbour loading, clearance and blocked travel', async t =>
     optimizeDeps:{ noDiscovery:true },
   })
   t.after(() => vite.close())
-  const { project, frame, prepareTravel, available, range, seascape } = await vite.ssrLoadModule('/src/sea/chart.ts')
-  const { world, homeCoast } = await vite.ssrLoadModule('/src/sea/world.ts')
+  const { project, frame, prepareTravel, available, range, seascape } = await vite.ssrLoadModule('/src/sea/navigation/chart.ts')
+  const { world, homeCoast } = await vite.ssrLoadModule('/src/sea/world/world.ts')
   const { addHarbour } = await vite.ssrLoadModule('/src/sea/harbour.ts')
   const scene = new Scene()
   const { bounds, prepare } = addHarbour(scene)

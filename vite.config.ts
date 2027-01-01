@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite'
 import { content } from './src/content'
-import { renderPortfolio } from './src/portfolio'
+import { renderPortfolio } from './src/app/portfolio'
 
 export default defineConfig({
   plugins: [{
@@ -10,12 +10,12 @@ export default defineConfig({
     },
   }],
   server: {
-    watch: { ignored: ['**/evidence/**', '**/models/**', '**/archipelago-kit/**'] },
+    watch: { ignored: ['**/evidence/**', '**/asset-sources/**'] },
     fs: {
       // Vite replaces its default deny list when this option is set.
       deny: [
         '.env', '.env.*', '*.{crt,pem}', '**/.git/**',
-        '**/docs/**', '**/tests/**', '**/evidence/**', '**/models/**', '**/archipelago-kit/**', '*.md',
+        '**/tests/**', '**/evidence/**', '**/asset-sources/**', '*.md',
       ],
     },
   },

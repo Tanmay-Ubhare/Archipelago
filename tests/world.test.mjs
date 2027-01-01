@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { DataUtils, Scene } from 'three'
 import { createServer } from 'vite'
-import { channel, destinations, DockZones, world } from '../src/sea/world.ts'
-import { tick, Voyage } from '../src/sea/simulation.ts'
+import { channel, destinations, DockZones, world } from '../src/sea/world/world.ts'
+import { tick, Voyage } from '../src/sea/navigation/simulation.ts'
 
 test('registry has unique finite entries and only built docks can activate', () => {
   assert.equal(new Set(destinations.map(d => d.id)).size, destinations.length)
@@ -44,10 +44,10 @@ test('live colliders clear each launch, full turning area, approaches and both c
   })
   t.after(() => vite.close())
   const { addHarbour } = await vite.ssrLoadModule('/src/sea/harbour.ts')
-  const { planPassage, clearLeg } = await vite.ssrLoadModule('/src/sea/routes.ts')
+  const { planPassage, clearLeg } = await vite.ssrLoadModule('/src/sea/navigation/routes.ts')
   const scene = new Scene()
   const { bounds, vegetation } = addHarbour(scene)
-  const { vegetationAssets } = await vite.ssrLoadModule('/src/sea/vegetationAssets.ts')
+  const { vegetationAssets } = await vite.ssrLoadModule('/src/sea/vegetation/vegetationAssets.ts')
   const retired = new Set(['mature-mangrove','mangrove-sapling','mossy-stump','cattail-patch','sea-grass'])
   const requiredPlants = Object.keys(vegetationAssets).filter(id=>!retired.has(id)).sort()
   const lowScene = new Scene()
@@ -64,8 +64,8 @@ test('live colliders clear each launch, full turning area, approaches and both c
     assert.ok(worldScene.getObjectByName('Naval east quay shoreline'))
   }
   const mask = scene.getObjectByName('Lagoon').material.uniforms.shore.value.image
-  const { region } = await vite.ssrLoadModule('/src/sea/oceanFields.ts')
-  const { geographyCoasts } = await vite.ssrLoadModule('/src/sea/geography.ts')
+  const { region } = await vite.ssrLoadModule('/src/sea/water/oceanFields.ts')
+  const { geographyCoasts } = await vite.ssrLoadModule('/src/sea/world/geography.ts')
   const shoreDistance = (x, z) => DataUtils.fromHalfFloat(mask.data[
     Math.floor((z - region.z) / region.depth * mask.height) * mask.width +
     Math.floor((x - region.x) / region.width * mask.width)

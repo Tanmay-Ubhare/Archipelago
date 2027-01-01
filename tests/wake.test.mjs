@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { DataTexture, Group, Vector4 } from 'three'
-import { Wake, wakeLifetime } from '../src/sea/wake.ts'
-import { waveHeight } from '../src/sea/waves.ts'
-import { propulsion } from '../src/sea/simulation.ts'
+import { Wake, wakeLifetime } from '../src/sea/water/wake.ts'
+import { waveHeight } from '../src/sea/water/waves.ts'
+import { propulsion } from '../src/sea/navigation/simulation.ts'
 
 const boost = { speed: propulsion.boostSpeed, power: 1, boost: 1 }
 const idle = { speed: 0, power: 0, boost: 0 }

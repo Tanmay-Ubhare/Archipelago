@@ -8,8 +8,8 @@ test('endurance circuit timing and gate order', async t => {
     optimizeDeps: { noDiscovery: true },
   })
   t.after(() => vite.close())
-  const { EnduranceRace } = await vite.ssrLoadModule('/src/sea/raceTiming.ts')
-  const { lapLength, raceGrid, raceEntry, atDistance, raceMark, gates } = await vite.ssrLoadModule('/src/sea/raceCourse.ts')
+  const { EnduranceRace } = await vite.ssrLoadModule('/src/sea/racing/raceTiming.ts')
+  const { lapLength, raceGrid, raceEntry, atDistance, raceMark, gates } = await vite.ssrLoadModule('/src/sea/racing/raceCourse.ts')
   assert.ok(lapLength > 320)
   assert.ok(raceGrid.x < raceMark.x && raceGrid.z === raceMark.z)
   assert.ok(atDistance(2).x > raceMark.x)

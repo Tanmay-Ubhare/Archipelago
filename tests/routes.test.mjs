@@ -7,11 +7,11 @@ test('marked passages clear the hull and cached scenery survives repeated travel
   const vite=await createServer({server:{middlewareMode:true,watch:null,hmr:false,ws:false},optimizeDeps:{noDiscovery:true}})
   t.after(()=>vite.close())
   const {addHarbour}=await vite.ssrLoadModule('/src/sea/harbour.ts')
-  const {sights,clearLeg,westernChannel,geographicRoutes,passages,raceCircuit,routeGates,planPassage}=await vite.ssrLoadModule('/src/sea/routes.ts')
-  const {explorationSites,landmarks,slurperVortex}=await vite.ssrLoadModule('/src/sea/geography.ts')
-  const {hull}=await vite.ssrLoadModule('/src/sea/collisions.ts')
-  const {destinations,world}=await vite.ssrLoadModule('/src/sea/world.ts')
-  const {prepareTravel}=await vite.ssrLoadModule('/src/sea/chart.ts')
+  const {sights,clearLeg,westernChannel,geographicRoutes,passages,raceCircuit,routeGates,planPassage}=await vite.ssrLoadModule('/src/sea/navigation/routes.ts')
+  const {explorationSites,landmarks,slurperVortex}=await vite.ssrLoadModule('/src/sea/world/geography.ts')
+  const {hull}=await vite.ssrLoadModule('/src/sea/navigation/collisions.ts')
+  const {destinations,world}=await vite.ssrLoadModule('/src/sea/world/world.ts')
+  const {prepareTravel}=await vite.ssrLoadModule('/src/sea/navigation/chart.ts')
   const scene=new Scene()
   const harbour=addHarbour(scene)
   await t.test('removed crossings leave open water and the beacon channel runs through',()=>{
@@ -133,7 +133,7 @@ test('marked passages clear the hull and cached scenery survives repeated travel
       start=point
     }
   }
-  const {Boundaries}=await vite.ssrLoadModule('/src/sea/collisions.ts')
+  const {Boundaries}=await vite.ssrLoadModule('/src/sea/navigation/collisions.ts')
   const span=new Boundaries()
   span.span(-10,-22,10,-21,3.76)
   assert.ok(clearLeg(world.home.spawn,world.projects.dock,span))
@@ -141,7 +141,7 @@ test('marked passages clear the hull and cached scenery survives repeated travel
   assert.equal(clearLeg(world.home.spawn,world.projects.dock,span),false)
   span.rectangle(-4,-69,4,-59)
   assert.deepEqual(planPassage(world.home.spawn,'projects',span),[])
-  const {dialTime}=await vite.ssrLoadModule('/src/sea/portAuthority.ts')
+  const {dialTime}=await vite.ssrLoadModule('/src/sea/locations/portAuthority.ts')
   assert.equal(dialTime(new Date(2026,1,1,12)),0)
   assert.equal(dialTime(new Date(2026,1,1,18)),360)
   assert.equal(planPassage(world.home.spawn,'secret',harbour.bounds).length,0)
@@ -150,7 +150,7 @@ test('marked passages clear the hull and cached scenery survives repeated travel
 test('a lightweight float moves along the contact normal, stays tethered and settles',async t=>{
   const vite=await createServer({server:{middlewareMode:true,watch:null,hmr:false,ws:false},optimizeDeps:{noDiscovery:true}})
   t.after(()=>vite.close())
-  const {FloatingBody,wakeStrength}=await vite.ssrLoadModule('/src/sea/waterProps.ts')
+  const {FloatingBody,wakeStrength}=await vite.ssrLoadModule('/src/sea/water/waterProps.ts')
   const barrel=new FloatingBody(.72,-1.9,.52,1.55)
   const tether=new FloatingBody(.72,-1.9,.52,.23)
   const boat={x:0,z:0,yaw:0}

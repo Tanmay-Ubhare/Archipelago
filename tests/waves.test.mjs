@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Scene, Group } from 'three'
 import { createServer } from 'vite'
-import { Voyage, tick } from '../src/sea/simulation.ts'
-import { Buoyancy, waveHeight } from '../src/sea/waves.ts'
+import { Voyage, tick } from '../src/sea/navigation/simulation.ts'
+import { Buoyancy, waveHeight } from '../src/sea/water/waves.ts'
 
 const home = { x: 0, z: 0, yaw: 0 }
 const idle = { throttle: 0, steer: 0, boost: false, brake: false }
@@ -92,8 +92,8 @@ test('anchored buoys share water time and stay fixed horizontally, including red
   const vite = await createServer({ server: { middlewareMode: true, ws: false, watch: null }, optimizeDeps: { noDiscovery: true } })
   t.after(() => vite.close())
   const { addHarbour } = await vite.ssrLoadModule('/src/sea/harbour.ts')
-  const { buoyStations } = await vite.ssrLoadModule('/src/sea/routes.ts')
-  const { world } = await vite.ssrLoadModule('/src/sea/world.ts')
+  const { buoyStations } = await vite.ssrLoadModule('/src/sea/navigation/routes.ts')
+  const { world } = await vite.ssrLoadModule('/src/sea/world/world.ts')
   const scene = new Scene(), launch = new Group()
   const harbour = addHarbour(scene)
   const buoys = scene.children.filter(o => o.name === 'Channel buoy')

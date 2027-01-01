@@ -1,6 +1,6 @@
 import { MathUtils } from 'three'
-import type { Attitude } from '../waves'
-import { propulsion, steering, type Drive, type Pose } from '../simulation'
+import type { Attitude } from '../water/waves'
+import { propulsion, steering, type Drive, type Pose } from '../navigation/simulation'
 import { createConsole, createInterior } from './cockpit'
 import { createEngine } from './engine'
 import { createFittings } from './fittings'

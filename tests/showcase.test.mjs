@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { content } from '../src/content/index.ts'
-import { renderPortfolio } from '../src/portfolio.ts'
-import { destinations } from '../src/sea/world.ts'
+import { renderPortfolio } from '../src/app/portfolio.ts'
+import { destinations } from '../src/sea/world/world.ts'
 
 const template = readFileSync(new URL('../sea/index.html', import.meta.url), 'utf8')
 test('one destination and one accessible selector serve every published project', () => {
@@ -36,8 +36,8 @@ test('gallery sources remain inert until selected and have independent controls'
   }
 })
 
-import { ShowcaseState } from '../src/sea/showcaseState.ts'
-import { SlideCache } from '../src/sea/showcaseMedia.ts'
+import { ShowcaseState } from '../src/sea/exhibits/showcaseState.ts'
+import { SlideCache } from '../src/sea/exhibits/showcaseMedia.ts'
 
 test('cyclic navigation keeps a complete committed record during requests and cancels on exit', () => {
   const state=new ShowcaseState([{id:'first',images:[1,2,3]},{id:'last',images:[]}])

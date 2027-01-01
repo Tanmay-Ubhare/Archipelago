@@ -1,7 +1,7 @@
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { gzipSync } from 'node:zlib'
 
-const source = new URL('../models/', import.meta.url)
+const source = new URL('../asset-sources/vegetation/', import.meta.url)
 const output = new URL('../src/assets/vegetation/', import.meta.url)
 await mkdir(output, { recursive: true })
 

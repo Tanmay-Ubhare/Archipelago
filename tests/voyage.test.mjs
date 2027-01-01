@@ -2,10 +2,10 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Box3, BoxGeometry, Mesh, MeshBasicMaterial, PerspectiveCamera, Raycaster, Scene, Vector3 } from 'three'
 import { createServer } from 'vite'
-import { FollowCamera } from '../src/sea/camera.ts'
-import { Boundaries, limits } from '../src/sea/collisions.ts'
-import { propulsion, tick, Voyage } from '../src/sea/simulation.ts'
-import { Wake } from '../src/sea/wake.ts'
+import { FollowCamera } from '../src/sea/navigation/camera.ts'
+import { Boundaries, limits } from '../src/sea/navigation/collisions.ts'
+import { propulsion, tick, Voyage } from '../src/sea/navigation/simulation.ts'
+import { Wake } from '../src/sea/water/wake.ts'
 
 const idle = { throttle: 0, steer: 0, brake: false, boost: false }
 const forward = { ...idle, throttle: 1 }

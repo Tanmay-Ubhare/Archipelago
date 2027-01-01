@@ -2,14 +2,15 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { Box3, Mesh, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
-const folder = new URL('../src/assets/home/', import.meta.url)
+const originals = new URL('../asset-sources/home/', import.meta.url)
+const runtime = new URL('../src/assets/home/', import.meta.url)
 const loader = new GLTFLoader()
 const packed = {}
 const vertex = new Vector3()
 const round = value => Math.round(value * 10000) / 10000
 
 for (const name of ['wall', 'pillarWood', 'planks', 'hedge']) {
-  const file = await readFile(new URL(name + '.glb', folder))
+  const file = await readFile(new URL(name + '.glb', originals))
   const { scene } = await loader.parseAsync(Uint8Array.from(file).buffer, '')
   const box = new Box3().setFromObject(scene)
   const span = box.getSize(new Vector3())
@@ -31,4 +32,4 @@ for (const name of ['wall', 'pillarWood', 'planks', 'hedge']) {
   })
   packed[name] = parts
 }
-await writeFile(new URL('modules.json', folder), JSON.stringify(packed) + '\n')
+await writeFile(new URL('modules.json', runtime), JSON.stringify(packed) + '\n')

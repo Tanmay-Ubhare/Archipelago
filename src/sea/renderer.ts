@@ -1,33 +1,33 @@
-import { createVisibility } from './visibility'
-import { raceGrid } from './raceCourse'
-import { racePanel } from './raceTiming'
+import { createVisibility } from './rendering/visibility'
+import { raceGrid } from './racing/raceCourse'
+import { racePanel } from './racing/raceTiming'
 import {
   DirectionalLight, Fog, Group, InstancedMesh, Mesh, NoToneMapping, PCFShadowMap, SRGBColorSpace,
   type Camera, PerspectiveCamera, Scene, WebGLRenderer,
 } from 'three'
-import { explorationSites, landmarks } from './geography'
-import { FollowCamera } from './camera'
-import { bindControls } from './controls'
+import { explorationSites, landmarks } from './world/geography'
+import { FollowCamera } from './navigation/camera'
+import { bindControls } from './navigation/controls'
 import { addHarbour } from './harbour'
 import { createLaunch } from './boat'
-import { type Pose, propulsion, steering, Voyage } from './simulation'
-import { Buoyancy } from './waves'
-import { Wake, wakeLifetime } from './wake'
-import { destinations, DockZones, world } from './world'
-import { safeSpawn } from './collisions'
-import { prepareTravel } from './chart'
-import { bindChart } from './chartView'
-import { Docking } from './docking'
-import { bindDockUI } from './dockUI'
-import { lightHarbour } from './lighting'
-import { createSunlightPass } from './atmosphere'
-import { createShowcase } from './showcase'
-import { createContact } from './contact'
-import { createConsole } from './skillsConsole'
-import { harbourSignals } from './harbourSignals'
-import { updateTreeFadeFocus } from './treeKit'
-import { createVegetation } from './vegetation'
-import type { DockNavigation } from '../navigation'
+import { type Pose, propulsion, steering, Voyage } from './navigation/simulation'
+import { Buoyancy } from './water/waves'
+import { Wake, wakeLifetime } from './water/wake'
+import { destinations, DockZones, world } from './world/world'
+import { safeSpawn } from './navigation/collisions'
+import { prepareTravel } from './navigation/chart'
+import { bindChart } from './navigation/chartView'
+import { Docking } from './navigation/docking'
+import { bindDockUI } from './navigation/dockUI'
+import { lightHarbour } from './rendering/lighting'
+import { createSunlightPass } from './rendering/atmosphere'
+import { createShowcase } from './exhibits/showcase'
+import { createContact } from './exhibits/contact'
+import { createConsole } from './exhibits/skillsConsole'
+import { harbourSignals } from './world/harbourSignals'
+import { updateTreeFadeFocus } from './vegetation/treeKit'
+import { createVegetation } from './vegetation/vegetation'
+import type { DockNavigation } from '../app/navigation'
 
 export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () => void,
     onFirstFrame: () => void, navigation: DockNavigation, onMode: () => void) {
@@ -103,7 +103,7 @@ export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () =
   if (import.meta.env.DEV) {
     const debug = new URLSearchParams(location.search).get('debug')
     if(debug==='layout'){
-      void import('./worldDebug').then(({createLayoutView})=>{
+      void import('./debug/worldDebug').then(({createLayoutView})=>{
         if(signal.aborted)return
         const overview=createLayoutView(scene,signal)
         scene.fog=null
@@ -115,7 +115,7 @@ export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () =
       })
     }
     if (debug === 'world' || debug === 'survey' || debug === 'terrain') {
-      void import('./worldDebug').then(({ addWorldDebug, addSurveyRoutes, createWorldSurvey }) => {
+      void import('./debug/worldDebug').then(({ addWorldDebug, addSurveyRoutes, createWorldSurvey }) => {
         if (signal.aborted) return
         if (debug !== 'terrain') debugFrame = addWorldDebug(scene, harbour.bounds, signal, debug === 'survey')
         if (debug === 'survey') addSurveyRoutes(scene, harbour.bounds, signal)

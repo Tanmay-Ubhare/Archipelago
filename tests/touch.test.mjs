@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { setStick } from '../src/sea/controls.ts'
-import { propulsion, Voyage } from '../src/sea/simulation.ts'
+import { setStick } from '../src/sea/navigation/controls.ts'
+import { propulsion, Voyage } from '../src/sea/navigation/simulation.ts'
 
 test('stick uses a circular dead zone and continuous radial travel', () => {
   const axes = {}
