@@ -50,7 +50,7 @@ function landscape(g:Geometry){
     [.72,-5.85],[-1.39,-6.53]],hill-.2,summit)
   terrace(g,[[3.14,-4.31],[6.19,-8.71],[9.44,-5.92],[11.25,-3.54],[8.24,-1.03],
     [5.88,-1.73]],farm-.15,fields)
-  // A low shoulder carries the final stair of the eastern bridge.
+  // A low grass shoulder overlooks the eastern channel.
   terrace(g,[[-14.45,1.78],[-11.58,-1.92],[-9.76,-2.16],[-10.72,.73],[-13.29,2.35]],farm-.1,fields)
 }
 

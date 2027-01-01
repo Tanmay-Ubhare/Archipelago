@@ -482,8 +482,8 @@ export function portAuthority(bounds: Pick<Boundaries, 'outline' | 'shore'>, win
   const flag=waterfront(g)
   officer(g,75.23,1.38,34.31)
   officer(g,83.16,plaza,31.43)
-  const boats=[launch(bounds,70.96,29.97,true),launch(bounds,69,43.15,false),
-    tender(bounds,83.4,57.15,false),tender(bounds,57.4,44.51,true)]
+  const boats=[launch(bounds,70.96,29.97,true),launch(bounds,70.5,43.15,false),
+    tender(bounds,83.4,57.15,false),tender(bounds,54,44.51,true)]
   const palms=new PalmGrove(wind)
   for(const [u,y,v,h,a] of [[78.6,3.32,26.5,4.29,1],[78.82,3.32,43.12,4.64,-.74],
     [81.54,3.3,42.53,4.85,.4],[81.9,2.64,21.3,5.49,-1.32],[93.9,3.26,40.3,6.57,1.73],

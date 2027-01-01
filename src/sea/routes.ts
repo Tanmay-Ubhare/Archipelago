@@ -12,19 +12,21 @@ const basinNorth=point(0,-54)
 const west=point(-63,1)
 const east=point(43,-45)
 const inlet=point(82,-47)
-const authorityApproach=point(32,-98)
+const beaconJunction=point(82,-6)
+const authorityApproach=point(30,-98)
 export const westernChannel=point(-105,-7)
 export const passages = [
   {id:'projects',points:[world.home.dock,basinNorth,world.projects.dock]},
-  {id:'technology',points:[basinNorth,east,inlet,point(91,-62),point(101,-61),world.technology.dock]},
-  {id:'experience',points:[basinNorth,point(32,-72),authorityApproach,world.experience.dock]},
+  {id:'technology',points:[basinNorth,east,inlet,point(91,-62),world.technology.approach,world.technology.dock]},
+  {id:'experience',points:[basinNorth,point(30,-55),authorityApproach,point(30,-116),world.experience.dock]},
   {id:'open-source',points:[world.home.dock,south,point(-43,-24.5),point(-47,0),west,world['open-source'].dock]},
-  {id:'lighthouse',points:[basinNorth,east,inlet,point(82,-6),world.lighthouse.dock]},
+  {id:'lighthouse',points:[basinNorth,east,inlet,beaconJunction,world.lighthouse.dock]},
 ] as const
 
 export const geographicRoutes = [
   {id:'race',points:raceCircuit},
-  {id:'race-connection',points:[westernChannel,point(-119,23),point(-162,28),point(raceEntry.x,10),raceEntry]},
+  {id:'race-connection',points:[westernChannel,point(-112,-46),point(-133,raceEntry.z),raceEntry]},
+  {id:'beacon-passage',points:[beaconJunction,point(81,23),point(81,55)]},
   {id:'wreck',points:[westernChannel,explorationSites.wreck.anchor]},
   {id:'waterfall',points:[inlet,point(69,-50),explorationSites.waterfall.anchor]},
   {id:'fishing',points:[inlet,point(86,-35),explorationSites.fishing.dock]},
@@ -36,7 +38,7 @@ export const routeGates = [
   {id:'projects',x:0,z:-18,dx:0,dz:-1,span:6},
   {id:'projects',x:0,z:-46,dx:0,dz:-1,span:6},
   {id:'technology',x:46,z:-45,dx:1,dz:0,span:5.2},
-  {id:'experience',x:32,z:-94,dx:0,dz:-1,span:6},
+  {id:'experience',x:30,z:-94,dx:0,dz:-1,span:6},
   {id:'open-source',x:-64,z:-8,dx:0,dz:-1,span:7.5},
   {id:'lighthouse',x:82,z:-11,dx:0,dz:1,span:5.4},
 ] as const

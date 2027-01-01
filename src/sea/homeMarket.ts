@@ -38,22 +38,74 @@ function cottage(g:Geometry,x:number,z:number,w:number,d:number,h:number,plaster
     g.box([a,e+rise+.95,b],[.71,.19,.71],chalk)
     g.box([a,e+rise+1.05,b],[.44,.04,.47],iron)
   }
-  function windowBay(u:number,y:number,flowers:boolean){
-    g.box([u,y,z-.035],[1.21,1.55,.13],chalk)
-    g.box([u,y,z-.115],[.96,1.33,.09],sea)
-    g.box([u,y,z-.17],[.075,1.37,.06],oak)
-    g.box([u,y+.22,z-.17],[.96,.075,.06],oak)
+  function windowBay(u:number,y:number,flowers:boolean,side=-1,paint=trim){
+    const face=side>0?z+d:z
+    g.box([u,y,face+side*.035],[1.21,1.55,.13],chalk)
+    g.box([u,y,face+side*.115],[.96,1.33,.09],sea)
+    g.box([u,y,face+side*.17],[.075,1.37,.06],oak)
+    g.box([u,y+.22,face+side*.17],[.96,.075,.06],oak)
     for(const s of [-1,1]){
-      g.box([u+s*.69,y,z-.12],[.34,1.4,.13],trim)
-      for(let i=0;i<7;i++)g.box([u+s*.69,y-.54+i*.18,z-.2],[.31,.043,.05],0x244d53)
+      g.box([u+s*.69,y,face+side*.12],[.34,1.4,.13],paint)
+      for(let i=0;i<7;i++)g.box([u+s*.69,y-.54+i*.18,face+side*.2],[.31,.043,.05],0x244d53)
     }
-    g.box([u,y-.77,z-.18],[1.38,.14,.38],sandstone)
+    g.box([u,y-.77,face+side*.18],[1.38,.14,.38],sandstone)
     if(!flowers)return
-    g.box([u,y-.65,z-.36],[1.24,.27,.34],oak)
+    g.box([u,y-.65,face+side*.36],[1.24,.27,.34],oak)
     for(let j=-3;j<=3;j++){
-      g.rock([u+j*.17,y-.48,z-.39],[.17,.17,.17],0x5d983c)
-      g.rock([u+j*.17,y-.33+.07*Math.sin(j*4),z-.47],[.105,.11,.095],j%2?0xff6782:gold)
+      g.rock([u+j*.17,y-.48,face+side*.39],[.17,.17,.17],0x5d983c)
+      g.rock([u+j*.17,y-.33+.07*Math.sin(j*4),face+side*.47],[.105,.11,.095],j%2?0xff6782:gold)
     }
+  }
+
+  if(z>12){
+    const back=z+d, paint=gable?0x358c84:style==='balcony'?0x356681:x<0?0x638e54:0x378d91
+    const bays=w>6?3:2
+    const balcony=style==='balcony'
+    const level=e-2.52
+    for(let i=0;i<bays;i++){
+      const u=x+w*((i+.5)/bays-.5)
+      windowBay(u,e-1.42,!balcony||i===0,1,paint)
+      if(i!==(x<0?0:bays-1)){
+        windowBay(u,floor+1.46,i===1,1,paint)
+        continue
+      }
+      g.box([u,floor+1.17,back+.07],[1.48,2.34,.19],chalk)
+      for(let k=-3;k<=3;k++)g.box([u+k*.17,floor+1.07,back+.19],[.163,2.14,.12],k%2?paint:0x285761)
+      for(const y of [.27,1.18,1.98])g.box([u,floor+y,back+.27],[1.16,.1,.06],walnut)
+      g.box([u,floor+1.62,back+.28],[.76,.56,.04],sea)
+      g.box([u,floor+1.62,back+.32],[.05,.56,.04],chalk)
+      g.rock([u+.39,floor+.99,back+.34],[.08,.08,.08],gold)
+      g.box([u,floor+.08,back+.32],[1.52,.16,.63],stone[2])
+    }
+    g.box([x,level,back+.06],[w,.15,.21],sandstone)
+    if(balcony){
+      g.box([x,level,back+.58],[w-.3,.18,1.22],oak)
+      for(const y of [.19,1.04])g.box([x,level+y,back+1.15],[w-.26,.1,.12],walnut)
+      for(let i=0;i<=18;i++){
+        const u=x+(i/18-.5)*(w-.44)
+        g.box([u,level+.55,back+1.15],[.065,1,.065],oak)
+        if(i%6===0)g.post([u,level-.89,back],[u,level-.06,back+1.06],.105,walnut)
+        if(i===0||i===18)g.box([u,level+1.04,back+.6],[.11,.1,1.16],walnut)
+      }
+    }
+    if(!gable&&x>-6){
+      const y=floor+(balcony?3.14:2.63)
+      for(let i=-5;i<=5;i++){
+        const u=x+i*(w-.46)/11,tint=i%2?lime:balcony?0xd55b38:0x259389
+        g.box([u,y,back+.79],[(w-.45)/11,.09,1.64],tint,[.27,0,0])
+        g.box([u,y-.34,back+1.56],[(w-.45)/11,.27,.1],tint)
+      }
+      for(const side of [-1,1]){
+        const u=x+side*(w/2-.38)
+        g.post([u,y-1,back],[u,y-.25,back+1.52],.052,iron)
+      }
+    }
+    if(gable){
+      g.post([x,e+.48,back],[x,e+.48,back+.14],.39,chalk)
+      g.post([x,e+.48,back+.14],[x,e+.48,back+.16],.29,paint)
+    }
+    for(const side of [-1,1])for(let j=0;j<5;j++)
+      g.box([x+side*(w/2-.16),floor+.61+j*.43,back+.04],[j%2?.42:.29,.39,.14],stone[j%4])
   }
   if(h>4){
     const count=w>6?3:2
@@ -225,33 +277,6 @@ function promenade(g:Geometry){
   for(const [x,z] of [[-8,7],[-2.2,6.9],[-1.22,7],[12.3,8.7],[13.2,8.4],[12.8,7.5],[4.2,8.9]])cargo(g,x,floor,z,x===-8||x===13.2)
 }
 
-// Split the stone deck into voussoirs. The channel arch leaves full mast clearance.
-function bridge(g:Geometry,bounds:Boundaries|undefined,x:number,z:number,endX:number,endZ:number,rise:number){
-  const dx=endX-x,dz=endZ-z,len=Math.hypot(dx,dz)
-  const point=(t:number,h:number,v:number):Point=>[x+dx*t-v*dz/len,h,z+dz*t+v*dx/len]
-  const top=(t:number)=>1.51+rise*Math.sin(t*Math.PI)
-  const under=(t:number)=>-.24+(rise+.92)*Math.sqrt(Math.max(0,4*t*(1-t)))
-  const steps=Math.ceil(len/.44)
-  for(let i=0;i<steps;i++){
-    const a=i/steps,b=(i+1)/steps,ta=top(a),tb=top(b),ha=under(a),hb=under(b)
-    g.face(stone[i%4],point(a,ta,-1.26),point(a,ta,1.26),point(b,tb,1.26),point(b,tb,-1.26))
-    g.face(0xa78e78,point(a,ha,-1.26),point(a,ha,1.26),point(b,hb,1.26),point(b,hb,-1.26))
-    for(const s of [-1,1]){
-      const w=s*1.26
-      g.face(sandstone,point(a,ha,w),point(b,hb,w),point(b,tb,w),point(a,ta,w))
-      g.face(stone[(i+1)%4],point(a,ha,w*1.01),point(b,hb,w*1.01),point(b,hb+.33,w*1.01),point(a,ha+.33,w*1.01))
-      g.post(point(a,ta+.19,w),point(b,tb+.19,w),.24,stone[i%4])
-      g.post(point(a,ta+.41,w),point(b,tb+.41,w),.125,chalk)
-    }
-    if(Math.min(ha,hb)<2){
-      const [u,,v]=point((a+b)/2,0,0)
-      bounds?.rectangle(u-(Math.abs(dz)*1.26+.23*Math.abs(dx))/len,v-(Math.abs(dx)*1.26+.23*Math.abs(dz))/len,
-        u+(Math.abs(dz)*1.26+.23*Math.abs(dx))/len,v+(Math.abs(dx)*1.26+.23*Math.abs(dz))/len)
-    }
-  }
-  for(const t of [0,1])for(const s of [-1,1])g.box(point(t,1.61,1.22*s),[.56,1.39,.56],sandstone)
-}
-
 function harbourBoard(g:Geometry){
   const at=(u:number,y:number,v=0):Point=>[12.66+(v-u)*.707,y,-16.5-(u+v)*.707]
   for(const s of [-1,1])g.post(at(s*2,.24),at(s*2,5.26),.21,walnut)
@@ -269,10 +294,70 @@ function harbourBoard(g:Geometry){
   }
 }
 
+// Local +Z faces the open sea. Timber piles carry the walk across the uneven shore.
+function seaWalk(g:Geometry){
+  const edge=23.22
+  const timber=[0xb47a48,0xbc8755,0xcd9761,0xad7146]
+  for(let i=0;i<86;i++){
+    const x=-11.6+(i+.5)*.3
+    g.box([x,floor-.12,21.28],[.29,.22,3.92],timber[(i*7+Math.floor(i/3))%4])
+  }
+  g.box([1.3,floor-.36,edge-.12],[25.84,.32,.26],walnut)
+  for(let i=0;i<=12;i++){
+    const x=-11.54+i*2.14
+    g.post([x,-.68,edge],[x,3.07,edge],.145,walnut)
+    g.post([x,3.07,edge],[x,3.13,edge],.155,0xdca46b)
+    for(let j=0;j<3;j++)g.ring([x,2.88-j*.051,edge],[.15,.15,.22],chalk,[Math.PI/2,0,0])
+    if(i===12)break
+    g.post([x,.46,edge],[x+2.14,1.92,edge],.108,oak)
+    const rope=(t:number):Point=>[x+2.14*t,2.84-.27*Math.sin(t*Math.PI),edge]
+    for(let j=0;j<5;j++)g.post(rope(j/5),rope((j+1)/5),.035,stone[2])
+    if(i%3===1){
+      g.ring([x+1.07,1.69,edge+.16],[.42,.42,1],iron)
+      g.post([x+1.07,2.17,edge],[x+1.07,2.06,edge+.16],.042,oak)
+    }
+  }
+  for(let i=0;i<9;i++){
+    const y=floor-i*.192
+    g.box([-11.79-i*.38,y/2,20.6],[.38,y,1.98],stone[i%4])
+  }
+  // The western gable stands on the beach beyond the end of the deck.
+  for(let i=0;i<6;i++){
+    const y=floor-i*.185
+    g.box([-17.7,y/2,17.12+i*.39],[1.92,y,.39],stone[i%4])
+  }
+  const random=randomSequence(801)
+  for(const [x,z] of [[-10.96,20.58],[-5.36,21.35],[2.56,21.23],[9.16,21.09],[13.58,20.38]]){
+    g.post([x,floor,z],[x,2.94,z],.37,clay)
+    g.post([x,2.81,z],[x,2.96,z],.44,0xee9256)
+    for(let j=0;j<16;j++){
+      const a=j*2.4,r=.16+random()*.34
+      const u=x+Math.cos(a)*r,v=z+Math.sin(a)*r,y=3.06+random()*.52
+      g.rock([u,y,v],[.31,.27,.26],j%2?0x5b963f:0x90b73d)
+      if(j%3)g.rock([u,y+.22,v+.12],[.145,.138,.16],j%2?0xf54b73:0xff96ac)
+    }
+  }
+  for(const x of [-10.6,3.23,12.98]){
+    g.post([x,1.86,23.18],[x,2.42,23.18],.13,iron)
+    g.post([x,floor,23.2],[x,4.29,23.2],.055,iron)
+    g.box([x,4.47,23.2],[.28,.42,.28],gold)
+    for(const y of [4.24,4.71])g.box([x,y,23.2],[.4,.09,.4],iron)
+    g.post([x,4.75,23.2],[x,4.89,23.2],.088,iron)
+  }
+  cargo(g,10.22,floor,21.1,true)
+  cargo(g,11.18,floor,21.32)
+  cargo(g,-9.83,floor,20.64,true)
+  pedestrian(g,-3.1,22.14,blue,.56,0xbd8056)
+  pedestrian(g,7.6,22.24,clay,-.83,0xe2a678)
+}
+
 export function homeMarket(shore:Geometry,bounds?:Boundaries){
   const g=new Geometry()
   const setback=2.1
   promenade(g)
+  seaWalk(g)
+  bounds?.rectangle(-11.69,13.5+setback,14.25,23.38+setback)
+  bounds?.rectangle(-15.02,19.61+setback,-11.6,21.59+setback)
   bounds?.rectangle(-11,5.63+setback,15,13.5+setback)
   bounds?.rectangle(15,6.7+setback,18.1,8.8+setback)
   cottage(g,9.7,9.28,4.6,4.46,3.12,lime,'shed')
@@ -286,7 +371,7 @@ export function homeMarket(shore:Geometry,bounds?:Boundaries){
   gateway(g)
   bounds?.rectangle(-13.3,4.02+setback,-10.96,13.5+setback)
   // Round orchard crowns behind the roofline and on the end of the quay.
-  for(const [x,z,y] of [[14,16.7,7.4],[9,19,8.6],[2.6,19.7,10],[-6,19.42,9.77],[-12.4,17.6,9.49]]){
+  for(const [x,z,y] of [[15.1,16.7,7.4],[9.16,15,8.6],[2.53,16.1,10],[-5.36,14.2,9.77],[-12.4,16.5,9.49]]){
     g.post([x,.83,z],[x,y,z],.16,oak)
     for(let i=0;i<4;i++){
       const a=i*2.4,u=x+Math.sin(a)*1.18,v=z+Math.cos(a)*1.16,h=y+(i%3)*.83
@@ -313,9 +398,6 @@ export function homeMarket(shore:Geometry,bounds?:Boundaries){
     bounds?.rectangle(x-1.31,start,x+1.31,end)
     for(let i=0;i<7;i++)shore.box([x,.86,start+(end-start)*(i+.5)/7],[2.62,.19,(end-start)/7-.01],i%2?oak:0xb48054)
   }
-  bridge(shore,bounds,-11.8,-4.45,-10,-14.36,1.37)
-  const span=new Geometry()
-  bridge(span,bounds,-9.26,-15.92,9.41,-15.92,2.88)
   harbourBoard(shore)
   for(const side of [-1,1]){
     shore.box([-15+side*.91,1.14,-15],[.15,1.37,.61],oak)
@@ -326,6 +408,6 @@ export function homeMarket(shore:Geometry,bounds?:Boundaries){
     shore.box([-15,2.04+j*.18,-14.69],[2.39,.155,.11],oak)
   }
   for(const [x,z] of [[-13,-17.7],[-14,-17.5],[10.6,-18.1],[11.6,-18.3]])cargo(shore,x,1.23,z,x===-13||x===11.6)
-  return {market,footbridge:span.build('Home channel footbridge',true)}
+  return market
 }
 

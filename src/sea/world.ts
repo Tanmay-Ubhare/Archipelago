@@ -36,7 +36,7 @@ export type Destination = Readonly<{
 }>
 
 const jetty = { edge: -4, length: 12, width: 2.65, boathouse: { x: -16.2, z: 5.86 } }
-const crane = { x: -13.4, z: -74.6, baseWidth: 4.4 }
+const crane = { x: -9.1, z: -64, baseWidth: 4.4 }
 const quay = { x: -1, z: -75, width: 34, depth: 13.3 }
 export const channel = { crane, jetty, quay, gates: [-18, -46], halfWidth: 6, buoyRadius: .61 } as const
 
@@ -182,6 +182,8 @@ export const lighthouseSource = {
 } as const satisfies Destination
 export const labSource = {
     ...berth('technology', 'Technology Observatory', 'skills', 52, -15, 0, -1),
+    // Turn north of the village breakwater, keeping the full turning circle.
+    approach: { x:52, z:-11 },
     enabled: true, spawn: { x: 52, z: -12.5, yaw: 0 },
     focus: { x: 62, z: -42 }, marker: { x: 53, z: -20.2 },
     camera: consoleFrame,
@@ -229,7 +231,7 @@ export const world = {
       land: coasts[4],
       piers: [
         [quay.x - quay.width / 2, quay.z - quay.depth / 2, quay.x + quay.width / 2, quay.z + quay.depth / 2],
-        [-11.38, -68.35, -8.62, -58.85],
+        [crane.x - crane.baseWidth / 2, -68.35, crane.x + crane.baseWidth / 2, -58.85],
       ],
     },
   },

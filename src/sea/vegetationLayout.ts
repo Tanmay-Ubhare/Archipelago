@@ -1,3 +1,4 @@
+import { terrainSampler } from './terrainSampler'
 import { Matrix4, Quaternion, Raycaster, Vector3, type Mesh, type Object3D } from 'three'
 import type { Boundaries } from './collisions'
 import { randomSequence } from './geometry'
@@ -165,10 +166,7 @@ export function plantCoast(terrain: Mesh, coast: SiteCoast, planting: Planting, 
   const crowns: { x: number; y: number; z: number; radius: number }[] = []
   terrain.updateWorldMatrix(true, false)
   outcrops?.updateWorldMatrix(true, true)
-  const sample = (x: number, z: number) => {
-    ray.ray.origin.set(x, 24, z)
-    return ray.intersectObject(terrain, false)[0]
-  }
+  const sample = terrainSampler(terrain)
 
   function place(id: VegetationId, x: number, z: number, scale: number, yaw: number) {
     const plant = vegetationAssets[id]
@@ -216,6 +214,7 @@ export function plantCoast(terrain: Mesh, coast: SiteCoast, planting: Planting, 
       const edge = sample(edgeX, edgeZ)
       if (!edge || planting.clear?.(edgeX, edgeZ)) return false
       const ground = edge.point.y
+      if (outcrops) ray.ray.origin.set(edgeX, 24, edgeZ)
       if (outcrops && ray.intersectObject(outcrops, true).some(hit => hit.point.y > ground + .08)) return false
       const air = tidalRoots && ground < -.18 ? .105 : .045
       seat = Math.min(seat, ground - foot.y + air)

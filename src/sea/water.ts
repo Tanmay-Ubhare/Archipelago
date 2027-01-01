@@ -137,11 +137,13 @@ export function createWater(coasts: Coast[], low = typeof navigator !== 'undefin
   water.receiveShadow = true
   // Blend over opaque sand and submerged fittings, before glass and wake.
   water.renderOrder = -1
-  const sand = new Mesh(seabed(mask), new ShaderMaterial({
+  const {floor,banks} = seabed(mask)
+  const sand = new Mesh(floor, new ShaderMaterial({
     vertexShader: bedVertex, fragmentShader: bedFragment, fog: true,
     uniforms: { ...UniformsUtils.clone(UniformsLib.fog), ...shared }, defines,
   }))
   sand.name = 'Submerged sand'
+  for (const bank of banks) sand.add(new Mesh(bank, sand.material))
   const mesh = new Group()
   mesh.add(sand, reefShelves(coasts, shoreDistance), water)
   return {

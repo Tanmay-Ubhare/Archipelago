@@ -262,19 +262,6 @@ function shipwright(g:Geometry,x:number,z:number,angle:number,shirt:number){
   g.box(p(.19,1.46,.32),[.13,.115,.29],iron,[0,angle,0])
 }
 
-export const yardBuoys=[[-95,-26],[-88,-26],[-95,-22],[-88,-22],[-95,-14.25],[-88,-14.25],[-94,-11.35],[-87,-11.35]]
-export const gateZ=-18.16
-export const gatePosts=[-96.21,-85.79]
-function courseGate(g:Geometry){
-  for(const x of gatePosts){
-    g.beveledBox([x,.17,gateZ],[1.42,1.19,1.42],0xb4aa93)
-    g.box([x,3.43,gateZ],[.47,5.84,.47],iron)
-    g.box([x,6.36,gateZ],[.59,.15,.59],0x444340)
-  }
-  for(let i=0;i<14;i++)for(let j=0;j<3;j++)
-    g.box([-91+(i-6.5)*.72,4.46+j*.69,gateZ],[.72,.69,.113],(i+j)%2?0xfff6e3:0x202531)
-}
-
 function yardSign(g:Geometry){
   const at=(u:number,h:number,v=0):Point=>[-76.94+.8*u-.6*v,h,1.16+.6*u+.8*v]
   for(const side of [-1,1])g.box(at(side*2.34,1.97),[.26,3.57,.26],dark,[0,-.6435,0])
@@ -315,7 +302,6 @@ export function shipyard(){
       g.rock([u,y,v],[1.62,1.85,1.65],[0x66913f,0x87ab47,0x487b42][j%3])
     }
   }
-  courseGate(g)
   yardSign(g)
   unfinishedShip(g)
   shipwright(g,-76.13,-19.15,1.5,0xb14536)

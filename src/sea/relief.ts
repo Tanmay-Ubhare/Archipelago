@@ -6,7 +6,7 @@ import { frame, available } from './chart'
 import { raceCircuit } from './routes'
 import { buildLandmarks } from './landmarks'
 import { landmarks } from './geography'
-import { addCrossings, raceRails } from './crossings'
+import { raceRails } from './crossings'
 import type { Pose } from './simulation'
 
 // One metre in the ocean is one unit on the chart. Compensate the inclined
@@ -140,7 +140,6 @@ export function relief(signal:AbortSignal){
     stage.add(flag)
     pins.set(d.id,flag)
   }
-  addCrossings(miniature)
   raceRails(miniature)
   for(let i=1;i<raceCircuit.length;i++){
     const a=raceCircuit[i-1],b=raceCircuit[i],n=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/5)

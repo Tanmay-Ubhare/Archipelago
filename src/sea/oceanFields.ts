@@ -1,5 +1,5 @@
 import {
-  BufferGeometry, DataTexture, DataUtils, HalfFloatType, Float32BufferAttribute, LinearFilter, LinearMipmapLinearFilter,
+  Box3, BufferGeometry, DataTexture, Sphere, Vector3, DataUtils, HalfFloatType, Float32BufferAttribute, LinearFilter, LinearMipmapLinearFilter,
   NoColorSpace, PlaneGeometry, RedFormat, RepeatWrapping,
 } from 'three'
 import { randomSequence } from './geometry'
@@ -77,7 +77,11 @@ export function bakeShore(coasts: Coast[]) {
   }
   const data = new Uint16Array(distance.length)
   for (let i = 0; i < data.length; i++) {
-    data[i] = DataUtils.toHalfFloat(land[i] ? -distance[i] : distance[i])
+    // A texel centre can coincide exactly with a second, overlapping
+    // coastline. Preserve the union's sign even if half floats flush
+    // subnormals to zero. Keep distances relative to each authored rim.
+    const metres = Math.max(distance[i], 2 ** -14)
+    data[i] = DataUtils.toHalfFloat(land[i] ? -metres : metres)
   }
   const texture = new DataTexture(data, width, height, RedFormat, HalfFloatType)
   texture.colorSpace = NoColorSpace
@@ -90,6 +94,7 @@ export function bakeShore(coasts: Coast[]) {
 export function seabed(mask: DataTexture) {
   const data = mask.image.data!
   const points: number[] = [], indices: number[] = []
+  const tiles = new Map<number, number[]>()
   const stride = width / density
   for (let j = 0; j < height; j += density) {
     for (let i = 0; i < width; i += density) {
@@ -111,10 +116,14 @@ export function seabed(mask: DataTexture) {
       // Extend beyond the translucent band so oblique rays cannot expose
       // the edge of the bed where the surface still has some transmission.
       if (i && j && d < 23 && d > -4) {
-        indices.push(n - stride - 1, n - 1, n, n - stride - 1, n, n - stride)
+        const id = Math.floor(i / (48*density)) + 32*Math.floor(j / (48*density))
+        let tile = tiles.get(id)
+        if (!tile) tiles.set(id, tile = [])
+        tile.push(n - stride - 1, n - 1, n, n - stride - 1, n, n - stride)
       }
     }
   }
+  for (const tile of tiles.values()) for (const index of tile) indices.push(index)
   const deep = points.length / 3
   for (const [fx, fz] of [[-450, -450], [-450, 450], [450, 450], [450, -450]] as const) {
     points.push(fx, -8.2, fz)
@@ -124,7 +133,25 @@ export function seabed(mask: DataTexture) {
   geometry.setAttribute('position', new Float32BufferAttribute(points, 3))
   geometry.setIndex(indices)
   geometry.computeVertexNormals()
-  return geometry
+  // Share smooth normals and positions across tile boundaries. Only the
+  // index ranges differ, so the GPU uploads the vertex arrays once.
+  const vertex = new Vector3()
+  let start = 0
+  function section(count: number) {
+    const part = new BufferGeometry()
+    part.attributes = geometry.attributes
+    part.setIndex(geometry.index)
+    part.setDrawRange(start, count)
+    const box = new Box3()
+    for (let i = start; i < start + count; i++) {
+      box.expandByPoint(vertex.fromBufferAttribute(geometry.attributes.position, indices[i]))
+    }
+    part.boundingSphere = box.getBoundingSphere(new Sphere())
+    start += count
+    return part
+  }
+  const banks = Array.from(tiles.values(), tile => section(tile.length))
+  return { floor: section(6), banks }
 }
 
 // One shared index buffer across the near grid and its expanding outer bands.

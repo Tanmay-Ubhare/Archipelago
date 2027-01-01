@@ -1,4 +1,5 @@
-import { Float32BufferAttribute, InstancedMesh, Mesh, MeshDepthMaterial, Raycaster, Vector3,
+import { terrainSampler } from './terrainSampler'
+import { Float32BufferAttribute, InstancedMesh, Mesh, MeshDepthMaterial, Vector3,
   type MeshStandardMaterial } from 'three'
 import type { WindUniform } from './foliage'
 import { coastWind } from './coastWind'
@@ -118,10 +119,9 @@ export function palm(g: PalmGrove, root: Point, h: number, bearing: number, lean
 // Plant directly on the rendered triangles, including on the steep side of
 // a grassy knoll where an analytic height approximation can leave a gap.
 export function islandGround(terrain: Mesh) {
-  const ray = new Raycaster(new Vector3(), new Vector3(0,-1,0))
+  const sample = terrainSampler(terrain)
   return (x: number, z: number) => {
-    ray.ray.origin.set(x, 24, z)
-    return ray.intersectObject(terrain, false)[0]?.point.y
+    return sample(x,z)?.point.y
   }
 }
 

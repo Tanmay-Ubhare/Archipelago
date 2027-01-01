@@ -20,7 +20,7 @@ const blankContact = () => ({ x: 0, z: 0, nx: 0, nz: 0 })
 export class Boundaries {
   private edges: Edge[] = []
   private grid = new Map<number, Edge[]>()
-  private interiors: Ring[] = []
+  private interiors = new Map<number, Ring[]>()
   private hit = blankContact()
   private depth = 0
   private resistance = 0
@@ -72,7 +72,23 @@ export class Boundaries {
   }
 
   outline(ring: Ring, radius = 0, solid = true, beach = false) {
-    if (solid) this.interiors.push(ring)
+    if (solid && ring.length) {
+      let west=Infinity, east=-Infinity, north=Infinity, south=-Infinity
+      for(const [x,,z] of ring){
+        west=Math.min(west,x)
+        east=Math.max(east,x)
+        north=Math.min(north,z)
+        south=Math.max(south,z)
+      }
+      for(let i=Math.floor(west/cell);i<=Math.floor(east/cell);i++){
+        for(let j=Math.floor(north/cell);j<=Math.floor(south/cell);j++){
+          const id=key(i,j)
+          let rings=this.interiors.get(id)
+          if(!rings)this.interiors.set(id,rings=[])
+          rings.push(ring)
+        }
+      }
+    }
     ring.forEach(([x, , z], i) => {
       const [nextX, , nextZ] = ring[(i + 1) % ring.length]
       this.edge(x, z, nextX - x, nextZ - z, radius, beach)
@@ -120,7 +136,9 @@ export class Boundaries {
     const { x, z, yaw } = pose
     if (!Number.isFinite(x + z + yaw) || x <= limits[0] || z <= limits[1] ||
         x >= limits[2] || z >= limits[3] || this.probe(pose, margin)) return false
-    for (const ring of this.interiors) {
+    const rings=this.interiors.get(key(Math.floor(x/cell),Math.floor(z/cell)))
+    if(!rings)return true
+    for (const ring of rings) {
       let inside = false
       for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
         const a = ring[i], b = ring[j]

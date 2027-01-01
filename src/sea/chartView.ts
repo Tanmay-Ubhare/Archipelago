@@ -119,7 +119,7 @@ export function bindChart(canvas: HTMLCanvasElement, signal: AbortSignal, naviga
       d && !scenic && !visited.has(d.id)?'Dock here to unlock return travel.':''
     find('travel').textContent = 'Travel here'
     find('destination').innerHTML = d && d.id !== 'secret'
-      ? `<strong>${d.name} · ${Math.round(range(pose,d))} m</strong><br>${d.id==='race'?'Cross the start line heading south. Pass both checkpoints in order each lap. Finish after 60 seconds and at least three laps.':scenic?'Sail to the offshore viewpoint.':symbols[d.id][1]}`
+      ? `<strong>${d.name} · ${Math.round(range(pose,d))} m</strong><br>${d.id==='race'?'Cross the start line heading east. Pass both checkpoints in order each lap. Finish after 60 seconds and at least three laps.':scenic?'Sail to the offshore viewpoint.':symbols[d.id][1]}`
       : 'Select a harbour to plan your passage.'
   }
   function cancelGuide() {

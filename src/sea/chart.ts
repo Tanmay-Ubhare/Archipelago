@@ -65,7 +65,7 @@ export function seascape() {
     <g stroke="#175d63" stroke-width=".7" stroke-dasharray="2 2" fill="none">${tracks}</g>
     <g stroke="#397b75" stroke-width=".65" stroke-dasharray="1.2 1.8" fill="none">${geographicTracks}</g>
     <g fill="#174955" stroke="#afd5ce" stroke-width=".65" paint-order="stroke" font-size="3.8">${sites}</g>
-    <path d="M${raceMark.x-railOffset} ${raceMark.z}h${railOffset*2}" stroke="#a4422d" stroke-width="1" stroke-dasharray="1.3 1.3"/>
+    <path d="M${raceMark.x} ${raceMark.z-railOffset}v${railOffset*2}" stroke="#a4422d" stroke-width="1" stroke-dasharray="1.3 1.3"/>
     ${gates}
     <g transform="translate(-151 47)" fill="#174955" text-anchor="middle">
       <circle r="10" fill="none" stroke="currentColor" stroke-width=".3"/>

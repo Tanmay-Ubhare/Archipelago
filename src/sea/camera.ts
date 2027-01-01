@@ -1,6 +1,7 @@
 import { raceGrid } from './raceCourse.ts'
 import { InstancedMesh, Matrix4, Mesh, MathUtils, Raycaster, Vector3, type Intersection, type Object3D, type PerspectiveCamera } from 'three'
 import { explorationSites, landmarks } from './geography.ts'
+import { channel } from './world.ts'
 import { angleDelta, propulsion, type Pose } from './simulation.ts'
 
 export function frameHarbour(camera: PerspectiveCamera, width: number, height: number, touch = false) {
@@ -119,7 +120,6 @@ export class FollowCamera {
   private mineBlend = 0
   get trackView(){return this.onGrid?this.ridgeBlend:0}
   private onGrid=false
-  get villageView() { return this.marketBlend }
   private harbourSite: HarbourSite = 'home'
 
   // Look back at the waterfront until the helm or orbit controls take over.
@@ -416,14 +416,14 @@ export class FollowCamera {
     this.onGrid=grid
     const southStop=grid?raceGrid:atoll?atollStop:explorationSites.ridge.anchor
     const facingSouthStop=stopped && Math.hypot(pose.x-southStop.x,pose.z-southStop.z)<3.6 &&
-      Math.abs(angleDelta(Math.PI,pose.yaw))<.82
+      Math.abs(angleDelta(grid?Math.PI/2:Math.PI,pose.yaw))<.82
     this.ridgeBlend+=(Number(facingSouthStop)-this.ridgeBlend)*(reduced?1:damping(facingSouthStop?3.25:8,seconds))
     if(this.ridgeBlend<.001)this.ridgeBlend=0
     if(this.ridgeBlend>.999)this.ridgeBlend=1
     const ridge=this.ridgeBlend
-    const channel=explorationSites.submarine.anchor
-    const naval=Math.hypot(pose.x-channel.x,pose.z-channel.z)<14
-    const northStop=naval?channel:explorationSites.mine.anchor
+    const inlet=explorationSites.submarine.anchor
+    const naval=Math.hypot(pose.x-inlet.x,pose.z-inlet.z)<14
+    const northStop=naval?inlet:explorationSites.mine.anchor
     const facingNorthStop=stopped && Math.hypot(pose.x-northStop.x,pose.z-northStop.z)<3.6 &&
       Math.abs(angleDelta(0,pose.yaw))<.92
     this.mineBlend+=(Number(facingNorthStop)-this.mineBlend)*(reduced?1:damping(facingNorthStop?3.25:8,seconds))
@@ -457,9 +457,14 @@ export class FollowCamera {
       (Math.max(northHeight,33/this.camera.aspect)*this.zoomScale)
     const lagoonZoom=MathUtils.lerp(MathUtils.lerp(scenicZoom,fireZoom,fire),ruinsZoom,ruins)
     const circuitZoom=197*2*Math.tan(MathUtils.degToRad(this.camera.fov/2)) /
-      (Math.max(121,161/this.camera.aspect)*this.zoomScale)
-    const zoom=MathUtils.lerp(lagoonZoom,grid?circuitZoom:ridgeAndMineZoom,Math.max(ridge,mine))
-    const offset = -.06 * view.width * portrait * Math.sin(this.yaw + pose.yaw) + panel * .5 * this.dockBlend
+      (Math.max(121,178/this.camera.aspect)*this.zoomScale)
+    // The raised trolley is closer to the lens than the quay. Give its
+    // westward overhang room on narrow screens as the launch heads north.
+    const approach = (1 - MathUtils.smoothstep(Math.hypot(pose.x, pose.z-channel.crane.z), 8, 33)) *
+      MathUtils.smoothstep(Math.cos(this.yaw), .6, .98) * (1-arrival) * (1-blend)
+    const craneFrame = approach * (1 - MathUtils.smoothstep(this.camera.aspect, .46, .91))
+    const zoom=MathUtils.lerp(lagoonZoom,grid?circuitZoom:ridgeAndMineZoom,Math.max(ridge,mine)) * (1-.44*craneFrame)
+    const offset = -.06 * view.width * (portrait * Math.sin(this.yaw + pose.yaw) + craneFrame) + panel * .5 * this.dockBlend
     const offsetY = (this.baseOffsetY*(1-cove-fire-ruins-ridge-mine) + view.height * (.039 * arrival + .08 * market)) * MathUtils.smoothstep(this.distance, 6, 14)
     if (this.camera.zoom !== zoom || view.offsetX !== offset || view.offsetY !== offsetY) {
       this.camera.zoom = zoom

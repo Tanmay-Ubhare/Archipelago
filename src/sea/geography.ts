@@ -1,4 +1,4 @@
-import { courseX, courseZ, raceMark } from './raceCourse.ts'
+import { courseXZ, raceMark } from './raceCourse.ts'
 import type { Coast } from './oceanFields'
 
 type Vertex = readonly [x: number, z: number]
@@ -25,14 +25,14 @@ export const landmarks = {
   fire: { name:'Volcano Outpost', anchor:{x:2,z:-174} },
   atoll: { name:'Turtle Atoll', anchor:{x:-87,z:27} },
   ruins: { name:'Sunken Ruins', anchor:{x:54,z:22} },
-  cove: { name:'Smuggler’s Cove', anchor:{x:-150,z:-4} },
+  cove: { name:'Smuggler’s Cove', anchor:{x:-138,z:-4} },
   fish: { name:'Fishing Village', anchor:{x:114,z:-47} },
   falls: { name:'Waterfall Cove', anchor:{x:69,z:-71} },
   race: { name:'Racing Track', anchor:raceMark },
 } as const
 
 function placed(name:string,height:number,offset:Vertex,corners:Vertex[]){
-  if(name.startsWith('Race '))corners=corners.map(([x,z])=>[courseX(x),courseZ(z)])
+  if(name.startsWith('Race '))corners=corners.map(([x,z])=>courseXZ(x,z))
   const [dx,dz]=offset
   return {...bank(name,height,corners.map(([x,z])=>[x+dx,z+dz])),dx,dz}
 }
@@ -48,7 +48,7 @@ export const explorationSites = {
   submarine: { name:landmarks.base.name, anchor:{x:-117,z:-106} },
   ruins: { name:landmarks.ruins.name, anchor:{x:56,z:40} },
   volcano: { name:landmarks.fire.name, anchor:{x:2,z:-147} },
-  wreck: { name:landmarks.cove.name, anchor:{x:-134,z:-3} },
+  wreck: { name:landmarks.cove.name, anchor:{x:landmarks.cove.anchor.x+19,z:landmarks.cove.anchor.z+1} },
   fishing: {
     name:fishingCoast.name, anchor:landmarks.fish.anchor,
     dock:{x:92,z:-35,yaw:Math.PI/2}, spawn:{x:91,z:-35,yaw:-Math.PI/2},
@@ -84,8 +84,7 @@ export const geographyCoasts = [
   // The ridge faces the northern channel, with local +Z toward the pier.
   ridgeCoast,
   placed('Beacon point',2.2,[0,0],[
-    [68,26],[74,29],[82,37],[90,43],[102,43],[112,41],[122,34],[122,43],
-    [108,48],[88,49],[76,44],[66,34],
+    [68,26],[73,28],[75,32],[74,38],[70,37],[66,34],
   ]),
   placed('Lighthouse sign rock',1.54,[0,0],[
     [89.88,36.46],[91.74,33.39],[95.67,32.34],[98.24,34.88],[97.87,37.49],
@@ -211,4 +210,8 @@ export const geographyCoasts = [
   placed('Race bridge island',1.37,[0,0],[[-119,-52],[-114,-56],[-109,-50],[-109,-39],[-113,-34],[-118,-38],[-119,-44]]),
   placed('Race beach',1.21,[0,0],[[-141,-39],[-137,-42],[-135,-36],[-137,-29],[-143,-26],[-151,-29],[-152,-37]]),
   placed('Race sign island',1.31,[0,0],[[-133,-19],[-127,-22],[-120,-18],[-122,-13],[-128,-12],[-133,-14]]),
+  // The detached spit leaves a through channel west of the lighthouse sign.
+  placed('Beacon spit',2.2,[0,0],[
+    [89,44],[102,43],[112,41],[122,34],[122,43],[108,48],[92,49],[87,47],
+  ]),
 ] as const

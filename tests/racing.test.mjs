@@ -9,8 +9,10 @@ test('endurance circuit timing and gate order', async t => {
   })
   t.after(() => vite.close())
   const { EnduranceRace } = await vite.ssrLoadModule('/src/sea/raceTiming.ts')
-  const { lapLength, raceEntry, atDistance, raceMark, gates } = await vite.ssrLoadModule('/src/sea/raceCourse.ts')
+  const { lapLength, raceGrid, raceEntry, atDistance, raceMark, gates } = await vite.ssrLoadModule('/src/sea/raceCourse.ts')
   assert.ok(lapLength > 320)
+  assert.ok(raceGrid.x < raceMark.x && raceGrid.z === raceMark.z)
+  assert.ok(atDistance(2).x > raceMark.x)
   const dt = 1 / 60
   function run(secondsPerLap) {
     const race = new EnduranceRace()
@@ -35,7 +37,7 @@ test('endurance circuit timing and gate order', async t => {
   const race = new EnduranceRace()
   let time = 1
   function cross(gate, dir) {
-    for (const s of [-1, 1]) race.step({ x: gate.x, z: gate.z + s * dir * .1 }, time += dt, dt)
+    for (const s of [-1, 1]) race.step({ x: gate.x + s * dir * .1, z: gate.z }, time += dt, dt)
   }
   cross(raceMark, -1)
   assert.equal(race.display().target, 0)
@@ -49,6 +51,6 @@ test('endurance circuit timing and gate order', async t => {
   race.step(raceMark, time, 0)
   assert.equal(race.display(), undefined)
   cross(raceMark, 1)
-  race.step({ x: raceEntry.x, z: raceEntry.z+16 }, time += dt, dt)
+  race.step({ x: raceEntry.x+16, z: raceEntry.z }, time += dt, dt)
   assert.equal(race.display(), undefined)
 })

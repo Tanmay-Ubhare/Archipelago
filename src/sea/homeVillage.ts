@@ -1,4 +1,5 @@
-import { BufferGeometry, Float32BufferAttribute, Group, InstancedMesh, LOD, Mesh, Raycaster, Vector3 } from 'three'
+import { terrainSampler } from './terrainSampler'
+import { BufferGeometry, Float32BufferAttribute, Group, InstancedMesh, LOD, Mesh, Vector3 } from 'three'
 import { Geometry, randomSequence, type Point } from './geometry'
 import { channel } from './world'
 import { homeModule, type Placement } from './homeModules'
@@ -18,10 +19,9 @@ const dark = 0x324e4b
 // meet the Stage 16 relief even where elevations change between buildings.
 export function groundSampler(shore: Group) {
   const terrain = shore.children.find(mesh => mesh instanceof Mesh && !(mesh instanceof InstancedMesh))!
-  const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0))
+  const sample = terrainSampler(terrain as Mesh, 20)
   return (x: number, z: number) => {
-    ray.ray.origin.set(x, 20, z)
-    return ray.intersectObject(terrain, false)[0]?.point.y ?? -1
+    return sample(x,z)?.point.y ?? -1
   }
 }
 export type Ground = ReturnType<typeof groundSampler>

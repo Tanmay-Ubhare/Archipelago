@@ -1,4 +1,4 @@
-import { courseScale, courseX, courseZ, type RacePoint } from './raceCourse'
+import { courseScale, courseXZ, courseTurn, type RacePoint } from './raceCourse'
 import { racingTrack } from './racingTrack'
 import { Group, Mesh, MeshStandardMaterial } from 'three'
 import type { Boundaries } from './collisions'
@@ -46,8 +46,7 @@ export function buildLandmarks(bounds?:Boundaries){
   }
   const coast=new Group()
   const town=new Geometry()
-  const {market:quayside,footbridge}=homeMarket(town,bounds)
-  coast.add(quayside,footbridge)
+  coast.add(homeMarket(town,bounds))
   mooredVessels(town,bounds)
   coast.add(town.build('Harbour quays and vessels',true))
   const animate:((time:number,heightAt?:(x:number,z:number)=>number,player?:RacePoint)=>void)[]=[]
@@ -70,11 +69,14 @@ export function buildLandmarks(bounds?:Boundaries){
       case 'cove': smugglersCove(site,g,bounds,animate); break
       case 'fish': fishingVillage(site,g,bounds,animate); break
       case 'falls': falls(g,site,animate); block(0,1,10,5); break
-      case 'race':
-        site.position.set(courseX(0),0,courseZ(0))
+      case 'race': {
+        const [ox,oz]=courseXZ(0,0)
+        site.position.set(ox,0,oz)
+        site.rotation.y=courseTurn
         site.scale.set(courseScale,1,courseScale)
         racingTrack(site,g,bounds,animate)
         break
+      }
     }
     site.add(g.build(name+' scenery',true,.8,undefined,key==='race'?6:10))
     if(key==='mine'||key==='fire'||key==='base'){
@@ -91,7 +93,7 @@ export function buildLandmarks(bounds?:Boundaries){
     }
     coast.add(site)
   }
-  return {coast,footbridge,update(t:number,heightAt?:(x:number,z:number)=>number,player?:RacePoint){
+  return {coast,update(t:number,heightAt?:(x:number,z:number)=>number,player?:RacePoint){
     for(const move of animate)move(t,heightAt,player)
   }}
 }

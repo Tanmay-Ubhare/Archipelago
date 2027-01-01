@@ -1,6 +1,7 @@
-import { courseX, courseZ } from './raceCourse'
+import { terrainSampler } from './terrainSampler'
+import { courseXZ } from './raceCourse'
 import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, Matrix4, Mesh, MeshDepthMaterial,
-  MeshStandardMaterial, Raycaster, ShapeUtils, Vector2, Vector3 } from 'three'
+  MeshStandardMaterial, ShapeUtils, Vector2, Vector3 } from 'three'
 import { beachClub, dressIsland, palm, PalmGrove } from './tropical'
 import { coastalPalette } from './coastalPalette'
 import { explorationSites, geographyCoasts, landmarks } from './geography'
@@ -293,7 +294,6 @@ export function shapeCoastalBanks(bounds:Boundaries, low = false) {
   const time={value:0}
   const sectors:Sector[]=[]
   const vegetation: VegetationPlacement[][] = []
-  const ray=new Raycaster(new Vector3(),new Vector3(0,-1,0))
   const testPoint=new Vector3()
   for(const [index,bank] of geographyCoasts.entries()){
     const {dx,dz}=bank
@@ -308,7 +308,7 @@ export function shapeCoastalBanks(bounds:Boundaries, low = false) {
         'Race bridge island':[[-115,-50,3.9,1.48,1],[-115,-38,4.72,3,.87]],
         'Race sign island':[[-131,-16,3.96,2,.54],[-123,-16,3.59,.23,.93]],
       }
-      const palms=groves[bank.name]?.map(([x,z,...rest])=>[courseX(x),courseZ(z),...rest])
+      const palms=groves[bank.name]?.map(([x,z,...rest])=>[...courseXZ(x,z),...rest])
       if(palms)terrain.add(dressIsland(mesh,time,palms,palms.map(([x,z])=>[x+.45,z+.31,1.14])))
       continue
     }
@@ -377,9 +377,9 @@ export function shapeCoastalBanks(bounds:Boundaries, low = false) {
     const mangrove=/mangrove/i.test(bank.name)
     const sandbar=/sandbar/i.test(bank.name)
     const cell=mangrove?2.85:3.6, sectorSize=64
+    const groundAt=terrainSampler(mesh,16)
     const sample=(x:number,z:number)=>{
-      ray.ray.origin.set(x,16,z)
-      const hit=ray.intersectObject(mesh,false)[0]
+      const hit=groundAt(x,z)
       if(!hit || !hit.face) return
       testPoint.copy(hit.face.normal)
       return { y:hit.point.y, slope:Math.abs(testPoint.y) }
@@ -417,7 +417,7 @@ export function shapeCoastalBanks(bounds:Boundaries, low = false) {
       continue
     }
     if(bank.name==='Home sign beach'||bank.name==='Home bridge garden'){
-      // Follow the actual bank mesh between the bridge abutments and the sign.
+      // Follow the actual bank mesh along the two garden paths.
       const garden=bank.name==='Home bridge garden'
       const path=new Geometry(), plants=new GroundCoverBuilder(low)
       const count=garden?14:10

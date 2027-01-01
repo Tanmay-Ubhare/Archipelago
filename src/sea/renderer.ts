@@ -1,3 +1,4 @@
+import { createVisibility } from './visibility'
 import { raceGrid } from './raceCourse'
 import { racePanel } from './raceTiming'
 import {
@@ -262,7 +263,6 @@ export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () =
         launch.propeller, voyage.yawRate, reducedMotion.matches)
       follow.update(pose, drive.speed, dt, reducedMotion.matches,
         docking.mode !== 'undocking' && docking.destination?.id==='home' ? docking.destination.focus : undefined)
-      harbour.frameVillage(follow.villageView)
       if(scene.fog instanceof Fog){
         scene.fog.near=92+104*follow.trackView
         scene.fog.far=305+75*follow.trackView
@@ -377,8 +377,10 @@ export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () =
   // The exhibit desks added after camera setup need their world transforms
   // before the first clearance ray is cast from the Home launch.
   scene.updateMatrixWorld(true)
+  const selectVisible = createVisibility(scene, context, signal)
+  scene.onBeforeRender = (_renderer, _scene, view) => selectVisible(view)
   if(import.meta.env.DEV && inspect==='volcano')relocate({...explorationSites.volcano.anchor,yaw:0})
-  else if(import.meta.env.DEV && inspect==='race')relocate({...raceGrid,yaw:Math.PI})
+  else if(import.meta.env.DEV && inspect==='race')relocate({...raceGrid,yaw:Math.PI/2})
   else follow.showHarbour()
   resume()
   return {

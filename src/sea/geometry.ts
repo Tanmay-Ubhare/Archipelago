@@ -122,6 +122,7 @@ export class Geometry {
         mesh.setMatrixAt(i, matrix)
         mesh.setColorAt(i, new Color(color))
       })
+      mesh.userData.staticInstances = true
       mesh.castShadow = mesh.receiveShadow = shadows
       group.add(mesh)
     }
@@ -148,6 +149,7 @@ export class Geometry {
         mesh.setColorAt(i, new Color(color))
       })
       mesh.castShadow = mesh.receiveShadow = shadows
+      mesh.userData.staticInstances = true
       mesh.userData.isRock = true
       group.add(mesh)
       if (this.bounds) for (const stone of items) {

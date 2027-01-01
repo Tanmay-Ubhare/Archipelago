@@ -1,4 +1,4 @@
-import { courseScale, localX, localZ, gates, lapLength, nearestLane, raceCircuit, type RacePoint } from './raceCourse.ts'
+import { courseScale, centre, modelPoint, gates, lapLength, nearestLane, raceCircuit, type RacePoint } from './raceCourse.ts'
 
 const duration=60,minimumLaps=3
 function format(seconds:number){
@@ -33,7 +33,8 @@ export class EnduranceRace {
   step(pose:RacePoint,time:number,dt:number){
     this.now=time
     const {x,z}=pose
-    if(!dt||localX(x)< -173||localX(x)> -92||localZ(z)< -105||localZ(z)> -16){
+    const local=modelPoint(pose)
+    if(!dt||local.x< -173||local.x> -92||local.z< -105||local.z> -16){
       if(this.near||!dt)this.clear()
       this.previous=undefined
       this.near=false
@@ -58,12 +59,12 @@ export class EnduranceRace {
     if(this.running)this.progress+=step
 
     const gate=gates[this.next]
-    if((prev.z-gate.z)*gate.dir>=0||(z-gate.z)*gate.dir<0||Math.abs(x-gate.x)>6.15*courseScale)return
+    if((prev.x-gate.x)*gate.dir>=0||(x-gate.x)*gate.dir<0||Math.abs(z-gate.z)>6.15*courseScale)return
     if(this.next!==0){
       this.next=(this.next+1)%gates.length
       return
     }
-    const crossed=time-dt*(z-gate.z)/(z-prev.z)
+    const crossed=time-dt*(x-gate.x)/(x-prev.x)
     if(!this.running){
       this.clear()
       this.start=this.lapStart=crossed
@@ -104,15 +105,17 @@ export function racePanel(host:HTMLElement,signal:AbortSignal){
   const panel=document.createElement('div')
   panel.className='race-panel'
   panel.hidden=true
-  const track=raceCircuit.map(p=>localX(p.x)+','+localZ(p.z)).join(' ')
-  panel.innerHTML='<svg viewBox="-169 -104 76 86" aria-hidden="true"><polyline points="'+track+'" fill="none" stroke="#9cbab6" stroke-width="4" stroke-linejoin="round"/><circle r="5" fill="#ffc759"/><path d="M0 -6 L4 4 L0 2 L-4 4 Z" fill="white" stroke="#153344" stroke-width="1.2"/></svg><div><strong></strong><span aria-live="polite"></span></div>'
+  const mapX=(x:number)=>(x-centre.x)/courseScale
+  const mapZ=(z:number)=>(z-centre.z)/courseScale
+  const track=raceCircuit.map(p=>mapX(p.x)+','+mapZ(p.z)).join(' ')
+  panel.innerHTML='<svg viewBox="-43 -38 86 76" aria-hidden="true"><polyline points="'+track+'" fill="none" stroke="#9cbab6" stroke-width="4" stroke-linejoin="round"/><circle r="5" fill="#ffc759"/><path d="M0 -6 L4 4 L0 2 L-4 4 Z" fill="white" stroke="#153344" stroke-width="1.2"/></svg><div><strong></strong><span aria-live="polite"></span></div>'
   const title=panel.querySelector('strong')!,detail=panel.querySelector('span')!
   const target=panel.querySelector('circle')!,boat=panel.querySelector('path')!
   host.append(panel)
   signal.addEventListener('abort',()=>panel.remove(),{once:true})
   function move(node:SVGCircleElement,p:RacePoint){
-    node.setAttribute('cx',String(localX(p.x)))
-    node.setAttribute('cy',String(localZ(p.z)))
+    node.setAttribute('cx',String(mapX(p.x)))
+    node.setAttribute('cy',String(mapZ(p.z)))
   }
   return {race,draw(pose:RacePoint & {yaw:number}){
     const state=race.display()
@@ -121,6 +124,6 @@ export function racePanel(host:HTMLElement,signal:AbortSignal){
     if(title.textContent!==state.title)title.textContent=state.title
     if(detail.textContent!==state.detail)detail.textContent=state.detail
     move(target,gates[state.target])
-    boat.setAttribute('transform','translate('+localX(pose.x)+' '+localZ(pose.z)+') rotate('+(pose.yaw*180/Math.PI)+')')
+    boat.setAttribute('transform','translate('+mapX(pose.x)+' '+mapZ(pose.z)+') rotate('+(pose.yaw*180/Math.PI)+')')
   }}
 }

@@ -2,17 +2,17 @@ import { BufferAttribute, BufferGeometry, DoubleSide, Mesh, MeshBasicMaterial, t
 import type { Boundaries } from './collisions'
 import { Geometry, type Point } from './geometry'
 import { glyphs } from './homeVillage'
-import { courseScale, courseX, courseZ, localX, localZ, atDistance as sample, gates as worldGates, lapLength as worldLength, nearestLane as nearest, type RacePoint } from './raceCourse'
+import { courseScale, courseXZ, courseTurn, raceEntry, modelPoint, atDistance as sample, gates as worldGates, lapLength as worldLength, nearestLane as nearest, type RacePoint } from './raceCourse'
 
-const gates=worldGates.map(g=>({...g,x:localX(g.x),z:localZ(g.z)}))
+const gates=worldGates.map(g=>({...g,...modelPoint(g)}))
 const raceMark=gates[0]
 const lapLength=worldLength/courseScale
 function atDistance(d:number){
   const p=sample(d*courseScale)
-  return {x:localX(p.x),z:localZ(p.z),yaw:p.yaw}
+  return {...modelPoint(p),yaw:p.yaw-courseTurn}
 }
 function nearestLane(x:number,z:number){
-  return {gap:nearest(courseX(x),courseZ(z)).gap/courseScale}
+  return {gap:nearest(...courseXZ(x,z)).gap/courseScale}
 }
 type TrackBounds=Pick<Boundaries,'circle'|'rectangle'|'span'>
 type Motion=(t:number,wave?:(x:number,z:number)=>number,player?:RacePoint)=>void
@@ -332,7 +332,7 @@ function racingFleet(site:Group,bounds:TrackBounds|undefined,animate:Motion[]){
     boat.rotation.set(0,pi/2,0,'YXZ')
     bounds?.rectangle(-150.52,z-.71,-146.17,z+.71)
     animate.push((t,wave)=>{
-      boat.position.y=wave?.(courseX(-148.48),courseZ(z))??0
+      boat.position.y=wave?.(...courseXZ(-148.48,z))??0
       boat.rotation.z=.03*Math.sin(t*1.52+z)
     })
   }
@@ -368,20 +368,21 @@ function racingFleet(site:Group,bounds:TrackBounds|undefined,animate:Motion[]){
     const initial=lane(i*lapLength/8)
     boat.position.set(initial.x,0,initial.z)
     animate.push((t,wave,player)=>{
-      if(player&&player.x>courseX(-101)+105){
+      if(player&&player.x>raceEntry.x+105){
         boat.visible=spray.visible=false
         return
       }
       const distance=i*lapLength/8+t*(i%2?9.9:9.32)
       const a=lane(distance-1.58),b=lane(distance+1.58)
       const x=(a.x+b.x)/2,z=(a.z+b.z)/2
-      const separation=player?Math.hypot(player.x-courseX(x),player.z-courseZ(z)):30
+      const [wx,wz]=courseXZ(x,z)
+      const separation=player?Math.hypot(player.x-wx,player.z-wz):30
       const opacity=Math.max(0,Math.min(1,(separation-5)/5))
       boat.visible=opacity>0
       spray.visible=boat.visible&&t!==0&&separation<172
       if(!boat.visible)return
       for(const material of materials)material.opacity=opacity
-      boat.position.set(x,(wave?.(courseX(x),courseZ(z))??0)+.057,z)
+      boat.position.set(x,(wave?.(wx,wz)??0)+.057,z)
       boat.rotation.set(-.046,Math.atan2(b.x-a.x,b.z-a.z),.032*Math.sin(t*3+i),'YXZ')
       boat.scale.setScalar(.86)
       spray.material.opacity=.63*opacity
@@ -392,7 +393,7 @@ function racingFleet(site:Group,bounds:TrackBounds|undefined,animate:Motion[]){
         for(let k=0;k<4;k++){
           const spread=(k<2?-1:1)*(.31+j*.061+(k%2?1:-1)*w)
           const u=p.x+(offset+spread)*c,v=p.z-(offset+spread)*s
-          vertices.setXYZ(j*4+k,u,(wave?.(courseX(u),courseZ(v))??0)+.052,v)
+          vertices.setXYZ(j*4+k,u,(wave?.(...courseXZ(u,v))??0)+.052,v)
         }
       }
       vertices.needsUpdate=true
@@ -401,10 +402,11 @@ function racingFleet(site:Group,bounds:TrackBounds|undefined,animate:Motion[]){
 }
 
 export function racingTrack(site:Group,g:Geometry,world:Boundaries|undefined,animate:Motion[]){
+  // Model east becomes world north. Swap the X endpoints for ordered bounds.
   const bounds:TrackBounds|undefined=world&&{
-    rectangle:(a,b,c,d)=>world.rectangle(courseX(a),courseZ(b),courseX(c),courseZ(d)),
-    circle:(x,z,r)=>world.circle(courseX(x),courseZ(z),r*courseScale),
-    span:(a,b,c,d,h)=>world.span(courseX(a),courseZ(b),courseX(c),courseZ(d),h),
+    rectangle:(a,b,c,d)=>world.rectangle(...courseXZ(c,b),...courseXZ(a,d)),
+    circle:(x,z,r)=>world.circle(...courseXZ(x,z),r*courseScale),
+    span:(a,b,c,d,h)=>world.span(...courseXZ(c,b),...courseXZ(a,d),h),
   }
   arches(g,bounds)
   stands(g,bounds)

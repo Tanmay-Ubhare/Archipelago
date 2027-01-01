@@ -1,11 +1,11 @@
-import { type Group, type Scene, Mesh, Material } from 'three'
+import { type Group, type Scene } from 'three'
 import { Boundaries } from './collisions'
 import { authorityFrame, labFrame, yardFrame, channel, destinations, lighthouseFrame, world, type Destination } from './world'
 import { Geometry } from './geometry'
 import { addIslands, coasts } from './islands'
 import { shapeCoastalBanks } from './coastalBanks'
 import { buildLandmarks } from './landmarks'
-import { addCrossings, raceRails } from './crossings'
+import { raceRails } from './crossings'
 import { createWater } from './water'
 import { addHomeJetty, homeDockCorner } from './homeJetty'
 import { homeContactShading, shadeHomeDetail } from './homeShading'
@@ -15,7 +15,7 @@ import { addHomeLife, fishingSkiff } from './homeLife'
 import { lighthouse } from './lighthouse'
 import { observatory } from './observatory'
 import { portAuthority } from './portAuthority'
-import { gatePosts, gateZ, shipyard, yardBuoys } from './shipyard'
+import { shipyard } from './shipyard'
 import { buoyStations } from './routes'
 import { floatingProps, wakeStrength } from './waterProps'
 import type { Pose } from './simulation'
@@ -30,13 +30,6 @@ export function addHarbour(scene: Scene, low = false) {
   const islands = addIslands(near, far, bounds, foliageWind, low)
   const coastalBanks = shapeCoastalBanks(bounds, low)
   const landmarks = buildLandmarks(bounds)
-  // Keep the camera above the arch while sailing underneath it.
-  const {footbridge}=landmarks
-  scene.add(footbridge)
-  const bridgeMaterials=new Set<Material>()
-  footbridge.traverse(child=>{
-    if(child instanceof Mesh && child.material instanceof Material)bridgeMaterials.add(child.material)
-  })
   const jetty = new Geometry()
   addHomeJetty(jetty)
   const port = projectPort(bounds)
@@ -65,20 +58,6 @@ export function addHarbour(scene: Scene, low = false) {
     if (dock.enabled) for (const rect of dock.boundaries.piers) bounds.rectangle(...rect)
   }
   const floating = floatingProps(scene)
-  for(const u of gatePosts){
-    const p=yardFrame.point(u,gateZ)
-    bounds.rectangle(p.x-.71,p.z-.71,p.x+.71,p.z+.71)
-  }
-  for(const [u,v] of yardBuoys){
-    const {x,z}=yardFrame.point(u,v)
-    const float=new Geometry()
-    float.post([0,-.26,0],[0,.35,0],.42,0xbf3f2f)
-    float.post([0,.35,0],[0,.58,0],.36,paper)
-    float.post([0,.58,0],[0,.97,0],.28,0xe44b32)
-    float.rock([0,.98,0],[.24,.15,.24],0xde4327)
-    floating.add(float.build('Slipway course buoy',false),x,z,.42,.14)
-    bounds.circle(x,z,.42)
-  }
   for(const [x,z] of [[34.8,-126.8],[40.3,-131.3]]){
     const buoy=new Geometry()
     buoy.post([0,-.21,0],[0,.29,0],.52,0xb14829)
@@ -113,14 +92,6 @@ export function addHarbour(scene: Scene, low = false) {
       bounds.circle(x, z, channel.buoyRadius)
   }
   const gate=new Geometry()
-  const easternSpan=new Geometry()
-  addCrossings(far,bounds,easternSpan)
-  const villageBridge=easternSpan.build('Eastern village viaduct',true,.9)
-  let villageBlend=0
-  const spanMaterials=new Set<Material>()
-  villageBridge.traverse(part=>{
-    if(part instanceof Mesh && part.material instanceof Material)spanMaterials.add(part.material)
-  })
   raceRails(gate,bounds)
   const shore = near.build('Home shore', true, .94)
   const village = addHomeVillage(shore)
@@ -133,7 +104,6 @@ export function addHarbour(scene: Scene, low = false) {
     shore,
     homeJetty, gate.build('Racing barriers',false),
     far.build('Distant coast', true, .90),
-    villageBridge,
     coastalBanks.terrain,
     landmarks.coast,
     port.quay,
@@ -159,20 +129,6 @@ export function addHarbour(scene: Scene, low = false) {
   const fallback:Pose={x:0,z:0,yaw:0}
   return {
     floating,
-    // Fade the foreground arch only during the stationary market view.
-    frameVillage(blend:number){
-      if(blend===villageBlend)return
-      villageBlend=blend
-      villageBridge.visible=blend<.999
-      for(const material of spanMaterials){
-        material.opacity=1-blend
-        if(material.transparent!==(blend>0)){
-          material.transparent=blend>0
-          material.depthWrite=blend===0
-          material.needsUpdate=true
-        }
-      }
-    },
     office:light.office,
     pavilion:lab.pavilion,
     careerPavilion:authority.pavilion,
@@ -194,16 +150,6 @@ export function addHarbour(scene: Scene, low = false) {
       const seconds=reduced?0:time
       foliageWind.value=seconds
       landmarks.update(seconds,water.heightAt,pose)
-      const distance=Math.max(Math.abs(pose.z+15.92),Math.abs(pose.x)-5)
-      const opacity=Math.max(.13,Math.min(1,(distance-2.7)/3.8))
-      for(const material of bridgeMaterials){
-        material.opacity=opacity
-        if(material.transparent!==(opacity<1)){
-          material.transparent=opacity<1
-          material.depthWrite=opacity===1
-          material.needsUpdate=true
-        }
-      }
       coastalBanks.update(pose.x,pose.z,seconds)
       if(near(0,-64))port.update(seconds,water.heightAt)
       const beacon = world.lighthouse.boundaries.land

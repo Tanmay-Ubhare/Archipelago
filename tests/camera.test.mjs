@@ -81,6 +81,20 @@ test('the crane sits west of the full 12 m channel at the project berth', () => 
   assert.deepEqual(channel.gates, [-18, -46])
 })
 
+test('portrait approach keeps the suspended cargo and the outer trolley on screen', () => {
+  const camera = new PerspectiveCamera(74, 1, .35, 500)
+  const rig = new FollowCamera(camera, [])
+  rig.resize(390,844)
+  for (const z of [-46,-54,-64,-65]) {
+    rig.update({x:0,z,yaw:0},0,2,false)
+    camera.updateMatrixWorld()
+    for (const y of [2,17.2]) {
+      const tip = new Vector3(channel.crane.x-10.5,y,channel.crane.z).project(camera)
+      assert.ok(Math.abs(tip.x)<1 && Math.abs(tip.y)<1, JSON.stringify({z,y,tip}))
+    }
+  }
+})
+
 test('follow stays level through acceleration, turns and stopping at 30/60/120 fps', () => {
   const runs = [30, 60, 120].map(fps => {
     const boat = new Voyage()
@@ -165,7 +179,7 @@ test('actual pier, cliff, palms and crane leave the launch visible during orbit 
   }
 })
 
-test('Home arrival frames the market, launch and bridge before handing over to the helm', () => {
+test('Home arrival frames the market, launch and channel before handing over to the helm', () => {
   for (const [width,height] of [[1440,900],[390,844]]) {
     const camera = new PerspectiveCamera(74,1,.35,500)
     const rig = new FollowCamera(camera,[])

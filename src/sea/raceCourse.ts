@@ -2,11 +2,19 @@
 // sample the same rounded course, including the two counter-steered bends.
 export type RacePoint=Readonly<{x:number;z:number}>
 export const courseScale=1.5
-export const courseX=(x:number)=>-218+(x+131)*courseScale
-export const courseZ=(z:number)=>-74+(z+61)*courseScale
-export const localX=(x:number)=>(x+218)/courseScale-131
-export const localZ=(z:number)=>(z+74)/courseScale-61
-const point=(x:number,z:number):RacePoint=>({x:courseX(x),z:courseZ(z)})
+// North is -Z. Rotate the model a quarter turn anticlockwise on the chart.
+export const courseTurn=Math.PI/2
+export const centre={x:-218,z:-74}
+export const courseXZ=(x:number,z:number):[number,number]=>[
+  centre.x+(z+61)*courseScale,centre.z-(x+131)*courseScale,
+]
+export const modelPoint=({x,z}:RacePoint)=>({
+  x:(centre.z-z)/courseScale-131,z:(x-centre.x)/courseScale-61,
+})
+function point(u:number,v:number):RacePoint{
+  const [x,z]=courseXZ(u,v)
+  return {x,z}
+}
 export const raceMark=point(-161,-74)
 export const raceGrid=point(-161,-81)
 export const raceEntry=point(-114,-26)

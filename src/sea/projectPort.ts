@@ -412,7 +412,7 @@ export function projectPort(bounds:Boundaries) {
   yard(g)
   const hook = gantry(g)
   factory(g)
-  const boats=[workboat(bounds,-13.65,-62.65,true),workboat(bounds,-6.86,-63.12,false)]
+  const boats=[workboat(bounds,-13.65,-62.65,true),workboat(bounds,11.4,-62.7,false)]
   for(const [x,z,r] of [[-19.51,-64.2,1.63],[-17.91,-63.1,.58],[14.53,-68.42,.74],[17.3,-68.89,1.03],[19.42,-71.2,.79],[20.12,-74.66,.55]]){
     g.rock([x,.12,z],[r,r*1.28,r*.93],0x968779,[.17,x,.22])
     bounds.circle(x,z,r)
