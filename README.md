@@ -2,6 +2,8 @@
 
 The portfolio starts at `/sea/`. The root page redirects there. Visitors can read the Quick Portfolio or explore the same content by boat.
 
+https://archipelago.tanmayubhare11012006.workers.dev/sea/
+
 ## Run locally
 
 Use Node.js 22.18 or newer.
