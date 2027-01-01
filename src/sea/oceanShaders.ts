@@ -1,7 +1,12 @@
 import { shoreBreak } from './shoreBreak'
-import { landmarks } from './geography'
+import { landmarks, slurperVortex } from './geography'
 import { bedProfile } from './oceanFields'
 import { waveGLSL } from './waves'
+
+const vortexGLSL = /* glsl */ `
+const vec2 slurperCenter = vec2(${slurperVortex.x.toFixed(2)}, ${slurperVortex.z.toFixed(2)});
+const float slurperRadius = ${slurperVortex.radius.toFixed(2)};
+`
 
 export const bedVertex = /* glsl */ `
 #include <fog_pars_vertex>
@@ -57,6 +62,7 @@ export const surfaceVertex = /* glsl */ `
 #include <fog_pars_vertex>
 #include <shadowmap_pars_vertex>
 ${waveGLSL}
+${vortexGLSL}
 uniform sampler2D shore;
 uniform vec4 region, hull;
 uniform float waveScale;
@@ -68,6 +74,13 @@ void main() {
   float d = texture2D(shore, (p - region.xy) / region.zw).r;
   float strength = waveScale * smoothstep(.0,1.2,d) * (1. - smoothstep(48.,56.,length(p - hull.xy)));
   vec3 wave = waveSample(p) * strength;
+  vec2 drain = p - slurperCenter;
+  float r = length(drain) / slurperRadius;
+  if (r < 1.) {
+    float depth = ${slurperVortex.depth.toFixed(2)};
+    wave.x -= depth * (1. - smoothstep(0.,1.,r));
+    wave.yz += drain * (6. * depth * (1. - r) / (slurperRadius * slurperRadius));
+  }
   worldPosition.y += wave.x;
   waveSlope = wave.yz;
   vec3 transformedNormal = normalMatrix * normalize(vec3(-waveSlope.x,1.,-waveSlope.y));
@@ -96,6 +109,7 @@ uniform float seconds;
 
 
 ${shoreBreak}
+${vortexGLSL}
 
 // Rounded transom and a tapered stem at the waterline.
 float hullDistance(vec2 p) {
@@ -171,6 +185,25 @@ void main() {
   float contact = texture2D(contacts,uv).r - .5;
   float edge = .06 + .13 * chop.b + .04 * surf.crest;
   foam = max(foam, 1. - smoothstep(edge,edge + aa,contact));
+
+  // Broken spiral crests wind inward to the immersed straw. The tint and
+  // foam are part of the water material and share its waves and shadows.
+  vec2 drain = p - slurperCenter;
+  float r = length(drain) / slurperRadius;
+  if (r < 1.08) {
+    float angle = atan(drain.y, drain.x + .0001);
+    float spin = 2. * angle - r * 13. + seconds * 2.6;
+    float thread = abs(sin(spin * .5 + .56 * (chop.b - .5)));
+    float arms = 1. - smoothstep(.08,.24 + min(.12,fwidth(r) * 2.5),thread);
+    float taper = smoothstep(.09,.24,r) * (1. - smoothstep(.74,1.04,r));
+    float breakup = .48 + .52 * smoothstep(.27,.63,chop.a + .17 * sin(angle * 5. - seconds * 1.6));
+    float collar = crestBand(r,.24 + .032 * sin(angle * 3. + seconds * 2.8),.026,.035);
+    float outerWave = crestBand(r,.86 + .033 * sin(angle * 3. - seconds),.016,.028) *
+      (.32 + .44 * cos(angle - seconds * 1.1) * cos(angle - seconds * 1.1));
+    tint = mix(tint, vec3(.012,.25,.28), .52 * (1. - smoothstep(.10,.87,r)));
+    tint = mix(tint, vec3(.14,.81,.71), taper * (.135 + .12 * cos(spin)));
+    foam = max(foam,max(arms * taper * breakup,max(collar * .75,outerWave * .58)));
+  }
 
   vec2 delta = p - hull.xy;
   float side = 2.;

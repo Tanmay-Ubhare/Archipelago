@@ -116,6 +116,7 @@ export class FollowCamera {
   private coveBlend = 0
   private volcanoBlend = 0
   private ruinsBlend = 0
+  private slurperBlend = 0
   private ridgeBlend = 0
   private mineBlend = 0
   get trackView(){return this.onGrid?this.ridgeBlend:0}
@@ -157,6 +158,7 @@ export class FollowCamera {
     this.coveBlend = 0
     this.volcanoBlend = 0
     this.ruinsBlend = 0
+    this.slurperBlend = 0
     this.ridgeBlend = 0
     this.mineBlend = 0
     this.harbourSite = 'home'
@@ -410,6 +412,13 @@ export class FollowCamera {
     if(this.ruinsBlend<.001)this.ruinsBlend=0
     if(this.ruinsBlend>.999)this.ruinsBlend=1
     const ruins=this.ruinsBlend
+    const slurperStop=explorationSites.slurper.anchor
+    // Leave room to brake after the chart clears the offshore waypoint.
+    const watchingSlurper=stopped && Math.hypot(pose.x-slurperStop.x,pose.z-slurperStop.z)<12.5
+    this.slurperBlend+=(Number(watchingSlurper)-this.slurperBlend)*(reduced?1:damping(watchingSlurper?4.2:8,seconds))
+    if(this.slurperBlend<.001)this.slurperBlend=0
+    if(this.slurperBlend>.999)this.slurperBlend=1
+    const slurper=this.slurperBlend
     const atollStop=explorationSites.atoll.anchor
     const atoll=Math.hypot(pose.x-atollStop.x,pose.z-atollStop.z)<14
     const grid=Math.hypot(pose.x-raceGrid.x,pose.z-raceGrid.z)<13
@@ -456,6 +465,8 @@ export class FollowCamera {
     const ridgeAndMineZoom=98*2*Math.tan(MathUtils.degToRad(this.camera.fov/2)) /
       (Math.max(northHeight,33/this.camera.aspect)*this.zoomScale)
     const lagoonZoom=MathUtils.lerp(MathUtils.lerp(scenicZoom,fireZoom,fire),ruinsZoom,ruins)
+    const slurperZoom=37.6*2*Math.tan(MathUtils.degToRad(this.camera.fov/2)) /
+      (Math.max(23,25.5/this.camera.aspect)*this.zoomScale)
     const circuitZoom=197*2*Math.tan(MathUtils.degToRad(this.camera.fov/2)) /
       (Math.max(121,178/this.camera.aspect)*this.zoomScale)
     // The raised trolley is closer to the lens than the quay. Give its
@@ -463,9 +474,10 @@ export class FollowCamera {
     const approach = (1 - MathUtils.smoothstep(Math.hypot(pose.x, pose.z-channel.crane.z), 8, 33)) *
       MathUtils.smoothstep(Math.cos(this.yaw), .6, .98) * (1-arrival) * (1-blend)
     const craneFrame = approach * (1 - MathUtils.smoothstep(this.camera.aspect, .46, .91))
-    const zoom=MathUtils.lerp(lagoonZoom,grid?circuitZoom:ridgeAndMineZoom,Math.max(ridge,mine)) * (1-.44*craneFrame)
+    const scenicFit=MathUtils.lerp(lagoonZoom,grid?circuitZoom:ridgeAndMineZoom,Math.max(ridge,mine))
+    const zoom=MathUtils.lerp(scenicFit,slurperZoom,slurper) * (1-.44*craneFrame)
     const offset = -.06 * view.width * (portrait * Math.sin(this.yaw + pose.yaw) + craneFrame) + panel * .5 * this.dockBlend
-    const offsetY = (this.baseOffsetY*(1-cove-fire-ruins-ridge-mine) + view.height * (.039 * arrival + .08 * market)) * MathUtils.smoothstep(this.distance, 6, 14)
+    const offsetY = (this.baseOffsetY*(1-cove-fire-ruins-ridge-mine-slurper) + view.height * (.039 * arrival + .08 * market)) * MathUtils.smoothstep(this.distance, 6, 14)
     if (this.camera.zoom !== zoom || view.offsetX !== offset || view.offsetY !== offsetY) {
       this.camera.zoom = zoom
       view.offsetX = offset
@@ -473,7 +485,13 @@ export class FollowCamera {
       this.camera.updateProjectionMatrix()
     }
     this.camera.position.copy(this.focus).addScaledVector(this.direction, this.distance + extension)
-    if(mine>0){
+    if(slurper>0){
+      const {x,z}=landmarks.slurper.anchor
+      this.eye.set(x+8.1,21.6,z-34)
+      this.camera.position.lerp(this.eye,slurper)
+      this.eye.set(x+2.9,4.6,z-1).lerp(this.focus,1-slurper)
+      this.camera.lookAt(this.eye)
+    } else if(mine>0){
       const {x,z}=naval?landmarks.base.anchor:landmarks.mine.anchor
       if(naval)this.eye.set(x-60.6,49.6,z+68.2)
       else this.eye.set(x,46.1,z+87.7)

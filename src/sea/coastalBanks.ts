@@ -4,7 +4,7 @@ import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, Matri
   MeshStandardMaterial, ShapeUtils, Vector2, Vector3 } from 'three'
 import { beachClub, dressIsland, palm, PalmGrove } from './tropical'
 import { coastalPalette } from './coastalPalette'
-import { explorationSites, geographyCoasts, landmarks } from './geography'
+import { explorationSites, geographyCoasts, landmarks, slurperShoal } from './geography'
 import { Geometry, randomSequence, type Point } from './geometry'
 import { addRockCluster, coastalRockPalette } from './rockKit'
 import type { Boundaries } from './collisions'
@@ -39,6 +39,8 @@ function defineBank(bank: Bank, bounds: Boundaries) {
   const ring = bank.outline
   const atoll=atollShore(bank.name)
   const naval=bank.name.startsWith('Naval ')
+  const slurper=bank===slurperShoal
+  const maxEdgeSquared=atoll||naval ? .38 : slurper ? 2.25 : 6.25
   // These coordinates are the same coastline used in the chart and water SDF.
   bounds.shore(ring.map(([x,z])=>[x,0,z]))
   const plan=ring.map(([x,z])=>new Vector2(x,z))
@@ -50,7 +52,7 @@ function defineBank(bank: Bank, bounds: Boundaries) {
     const ab=plan[a].distanceToSquared(plan[b])
     const bc=plan[b].distanceToSquared(plan[c])
     const ca=plan[c].distanceToSquared(plan[a])
-    if(Math.max(ab,bc,ca)<=(atoll||naval ? .38 : 6.25)){
+    if(Math.max(ab,bc,ca)<=maxEdgeSquared){
       faces.push([a,c,b])
       continue
     }
@@ -123,11 +125,12 @@ function defineBank(bank: Bank, bounds: Boundaries) {
     if(bank.name.startsWith('Race '))height=(bank.height+.04)*Math.min(1,d/1.68)-.04
     if(naval)height=.78*Math.min(1,d/.93)-.04
     if(atoll)height=.8*Math.min(1,d/1.25)-.04
+    if(slurper)height=bank.height*Math.min(1,d/1.65)-.057
     positions.push(x,height,z)
     const exposed=Math.min(1,Math.max(0,(height-.39)/.89))
     tint.copy(wetSand).lerp(drySand,beach)
     if(bank.name==='Shipyard slipway')tint.setHex(0xe3bc88).lerp(drySand,1-inland)
-    else if(bank.name!=='Shipyard sand spit' && bank.name !== 'Southwest sandbar') tint.lerp(cliff,exposed*.95).lerp(raised,Math.min(1, inland*1.9))
+    else if(!slurper && bank.name!=='Shipyard sand spit' && bank.name !== 'Southwest sandbar') tint.lerp(cliff,exposed*.95).lerp(raised,Math.min(1, inland*1.9))
     if(bank.name.startsWith('Race '))tint.copy(wetSand).lerp(drySand,beach).lerp(raised,bank.name==='Race sign island'?0:.85*inland)
     if(naval)tint.setHex(0x746e67).lerp(drySand,Math.min(.69,d*.65))
     if(atoll)tint.copy(wetSand).lerp(drySand,Math.min(1,d/1.3))
@@ -191,7 +194,8 @@ function defineBank(bank: Bank, bounds: Boundaries) {
     const j = (i + 1) % boundaryIndices.length
     const a = boundaryIndices[i], b = boundaryIndices[j]
     const sa = skirtStart + i, sb = skirtStart + j
-    faces.push([a, sa, sb], [a, sb, b])
+    if(slurper)faces.push([a, sb, sa], [a, b, sb])
+    else faces.push([a, sa, sb], [a, sb, b])
   }
   const mesh=new Mesh(new BufferGeometry(), new MeshStandardMaterial({
     vertexColors:true, flatShading:false, roughness:.92, side:DoubleSide,
@@ -300,6 +304,7 @@ export function shapeCoastalBanks(bounds:Boundaries, low = false) {
     const mesh=defineBank(bank,bounds)
     terrain.add(mesh)
     mesh.updateMatrixWorld()
+    if(bank===slurperShoal)continue
     if(bank.name.startsWith('Race ')){
       const groves:Record<string,number[][]>={
         'Race north point':[[-160,-106,5,2,.9],[-154,-108,5.7,1,.75],[-147,-107,4.4,2,.6]],

@@ -1,5 +1,6 @@
-import { ShapeUtils, Vector2, type Group } from 'three'
+import { Color, ShapeUtils, Vector2, type Group } from 'three'
 import { Geometry, type Point } from './geometry'
+import { rockCourses } from './geology'
 import type { Boundaries } from './collisions'
 import { landmarks } from './geography'
 import { glyphs } from './homeVillage'
@@ -12,17 +13,30 @@ type Motion=(time:number,heightAt?:(x:number,z:number)=>number)=>void
 
 // Irregular rock courses taper to a grassy shelf with a level walking surface.
 function bluff(g:Geometry,x:number,z:number,w:number,d:number,h:number){
-  const rim=(i:number,k:number):Point=>{
-    const a=i*tau/13, r=[1,.86,.96,.89][k]*(1+.082*Math.sin(5*a+x+k))
-    return [x+w*r*Math.cos(a),[-1,h*.45+.52*Math.sin(3*a),h-.41,h][k],z+d*r*Math.sin(a)]
-  }
-  for(let i=0;i<13;i++){
-    for(let k=0;k<3;k++){
-      const a=rim(i,k),b=rim(i+1,k),c=rim(i+1,k+1),e=rim(i,k+1)
-      g.face(k===2?0x71723e:stone[(i+k)%5],a,b,c)
-      g.face(k===2?0x839243:stone[(i*3+k)%5],a,c,e)
+  const count=39
+  const profiles=Array.from({length:count},(_,i)=>{
+    const a=i*tau/count
+    // Keep the submerged base and turf edge on the authored bluff perimeter.
+    const edge=(phase:number,factor:number,y:number):Point=>{
+      const corner=(index:number):Point=>{
+        const theta=index*tau/13
+        const r=factor*(1+.082*Math.sin(5*theta+x+phase))
+        return [x+w*r*Math.cos(theta),y,z+d*r*Math.sin(theta)]
+      }
+      const u=corner(Math.floor(i/3)),v=corner(Math.floor(i/3)+1),t=i%3/3
+      return [u[0]+(v[0]-u[0])*t,y,u[2]+(v[2]-u[2])*t]
     }
-    g.face(i%2?0x90a443:0x85973e,rim(i,3),rim(i+1,3),[x,h,z])
+    const fracture=Math.sin(5*a+x)
+    const fissure=.09*Math.pow(.5+.5*Math.cos(7*a+x*.38),6)
+    const lean=.24*Math.cos(3*a+z)+.17*Math.sin(5*a+x)
+    const layer=(r:number,y:number):Point=>[x+w*r*Math.cos(a),y,z+d*r*Math.sin(a)]
+    return [edge(0,1,-1),edge(.36,.97,.24),layer(.94+.038*fracture-fissure,h*.24+lean),
+      layer(.89+.052*fracture-fissure,h*.42+lean),layer(.94+.052*fracture-fissure,h*.48+lean),
+      layer(.91+.046*fracture-fissure,h*.72+lean),layer(.93+.05*fracture-fissure*.5,h-.45),edge(3,.89,h)]
+  })
+  rockCourses(g,profiles,[0x514b42,0x585045,0x6b6253,0x62584a,0x7f7361,0x766958,0x827761,0x7c7e45])
+  for(let i=0;i<count;i++){
+    g.face(0x8da043,profiles[i][7],profiles[(i+1)%count][7],[x,h,z])
   }
 }
 
@@ -32,8 +46,8 @@ function hollow(g:Geometry,x:number,y:number,z:number,w:number,h:number){
     return [x+w*Math.cos(a)*r,y+h*Math.sin(a)*r,z+depth]
   }
   for(let i=0;i<9;i++){
-    g.face(stone[i%5],arch(i,1,0),arch(i+1,1,0),arch(i+1,1.36,-.67),arch(i,1.36,-.67))
-    g.face(i%2?0x49372b:0x382d27,arch(i,1,0),arch(i+1,1,0),arch(i+1,.83,-.74),arch(i,.83,-.74))
+    g.face(0x80735f,arch(i,1,0),arch(i+1,1,0),arch(i+1,1.36,-.67),arch(i,1.36,-.67))
+    g.face(0x493b31,arch(i,1,0),arch(i+1,1,0),arch(i+1,.83,-.74),arch(i,.83,-.74))
     g.face(0x211c1b,arch(i,.83,-.74),arch(i+1,.83,-.74),[x,y,z-.74])
   }
 }
@@ -49,19 +63,47 @@ function skull(g:Geometry){
   }))
   holes.push([[0,-.39],[.41,-1.36],[.28,-1.55],[0,-1.4],[-.39,-1.55],[-.42,-1.26]].map(([x,y])=>new Vector2(x,y)))
   const front=(p:Vector2,d=0):Point=>[-3.05+p.x,8.46+p.y,-6.97-.102*p.x*p.x-.136*p.y*p.y+d]
-  const triangles=ShapeUtils.triangulateShape(outline,holes)
+  let triangles=ShapeUtils.triangulateShape(outline,holes)
   const points=[...outline,...holes.flat()]
-  triangles.forEach(([a,b,c],i)=>g.face([0xa38e75,0x98836f,0xa4917c][i%3],front(points[a]),front(points[b]),front(points[c])))
-  for(const ring of [outline,...holes]){
-    const outer=ring===outline
+  let offset=0
+  let rims=[outline,...holes].map(ring=>{
+    const indices=ring.map((_,i)=>offset+i)
+    offset+=ring.length
+    return indices
+  })
+  // Subdivide the curved mask and its bevel edges together so the sockets
+  // stay open and the face stays continuous all the way to each rim.
+  for(let pass=0;pass<2;pass++){
+    const edges=new Map<string,number>()
+    const midpoint=(a:number,b:number)=>{
+      const key=a<b?`${a},${b}`:`${b},${a}`
+      const existing=edges.get(key)
+      if(existing!==undefined)return existing
+      const index=points.length
+      points.push(points[a].clone().lerp(points[b],.5))
+      edges.set(key,index)
+      return index
+    }
+    triangles=triangles.flatMap(([a,b,c])=>{
+      const ab=midpoint(a,b),bc=midpoint(b,c),ca=midpoint(c,a)
+      return [[a,ab,ca],[ab,b,bc],[ca,bc,c],[ab,bc,ca]]
+    })
+    rims=rims.map(ring=>ring.flatMap((index,i)=>[index,midpoint(index,ring[(i+1)%ring.length])]))
+  }
+  const tint=new Color(0xa4937d)
+  g.surface(points.map(p=>front(p)),points.map(({x,y})=>tint.clone().multiplyScalar(
+    1+.058*Math.sin(y*2.7+x*.38)+.039*Math.cos(x*1.8-y*.6),
+  )),triangles.flat())
+  rims.forEach((indices,index)=>{
+    const ring=indices.map(i=>points[i]),outer=index===0
     const center=ring.reduce((sum,p)=>sum.add(p),new Vector2()).divideScalar(ring.length)
     const back=(p:Vector2)=>front(p.clone().lerp(center,outer?-.04:.22),outer?-3.1:-.59)
     ring.forEach((p,i)=>{
       const q=ring[(i+1)%ring.length]
-      g.face(outer?stone[i%5]:i%2?0x42352b:0x574638,front(p),front(q),back(q),back(p))
+      g.face(outer?0x796c5e:0x4b4035,front(p),front(q),back(q),back(p))
       g.face(outer?stone[1]:0x211d1c,back(p),back(q),back(center))
     })
-  }
+  })
   for(let i=-2;i<=2;i++)g.beveledBox([-3.05+i*.52,6.09,-7.47+i*i*-.052],[.46,1.14-.13*Math.abs(i),.83],0xa18a6f,[.16,0,i*.075])
 }
 

@@ -54,11 +54,13 @@ const viewpoints = {
   fire:explorationSites.volcano.anchor, atoll:explorationSites.atoll.anchor, ruins:explorationSites.ruins.anchor,
   cove:explorationSites.wreck.anchor, fish:explorationSites.fishing.dock,
   falls:explorationSites.waterfall.anchor, race:raceGrid,
+  slurper:explorationSites.slurper.anchor,
 } satisfies Record<keyof typeof landmarks,Point>
 export const sights=Object.entries(landmarks).map(([id,site])=>({
   ...site,id,dock:viewpoints[id as keyof typeof viewpoints],interactionRadius:4,
 }))
-markedRoutes.push([west,point(-48,37),point(13,44),viewpoints.ruins],
+const southernReach=point(13,44)
+markedRoutes.push([west,point(-48,37),southernReach,viewpoints.ruins],[southernReach,viewpoints.slurper],
   [basinNorth,point(-28,-54),point(-33,-73),point(-39,-93),viewpoints.mine],
   [westernChannel,point(-104,-34),point(-105,-81),point(-105,-91),viewpoints.base])
 const raceNodes=new Set<Point>(raceCircuit)

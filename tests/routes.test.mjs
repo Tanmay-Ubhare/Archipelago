@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createServer } from 'vite'
-import { Scene, Mesh } from 'three'
+import { Group, Scene, Mesh, Vector3 } from 'three'
 
 test('marked passages clear the hull and cached scenery survives repeated travel and a failed load',async t=>{
   const vite=await createServer({server:{middlewareMode:true,watch:null,hmr:false,ws:false},optimizeDeps:{noDiscovery:true}})
   t.after(()=>vite.close())
   const {addHarbour}=await vite.ssrLoadModule('/src/sea/harbour.ts')
   const {sights,clearLeg,westernChannel,geographicRoutes,passages,raceCircuit,routeGates,planPassage}=await vite.ssrLoadModule('/src/sea/routes.ts')
-  const {explorationSites}=await vite.ssrLoadModule('/src/sea/geography.ts')
+  const {explorationSites,landmarks,slurperVortex}=await vite.ssrLoadModule('/src/sea/geography.ts')
   const {hull}=await vite.ssrLoadModule('/src/sea/collisions.ts')
   const {destinations,world}=await vite.ssrLoadModule('/src/sea/world.ts')
   const {prepareTravel}=await vite.ssrLoadModule('/src/sea/chart.ts')
@@ -35,6 +35,39 @@ test('marked passages clear the hull and cached scenery survives repeated travel
         start=end
       }
     }
+  })
+  await t.test('the straw follows the local water surface while the vortex stays off the sailing track',()=>{
+    const {x,z,radius,depth}=slurperVortex
+    const {anchor}=landmarks.slurper
+    const launch=new Group()
+    launch.position.set(explorationSites.slurper.anchor.x,0,explorationSites.slurper.anchor.z)
+    const site=scene.getObjectByName(landmarks.slurper.name)
+    const straw=site.getObjectByName('Looped straw')
+    const body=site.getObjectByName('Breathing Slurper')
+    const tip=()=>{
+      const points=straw.geometry.attributes.position
+      const point=new Vector3()
+      const center=new Vector3()
+      const count=straw.geometry.parameters.radialSegments
+      for(let i=points.count-count-1;i<points.count-1;i++){
+        center.add(point.fromBufferAttribute(points,i))
+      }
+      return straw.localToWorld(center.divideScalar(count))
+    }
+    harbour.update(0,launch,true)
+    assert.equal(harbour.heightAt(x,z),-depth)
+    assert.equal(harbour.heightAt(x+radius,z),0)
+    const still=body.scale.clone()
+    harbour.update(1.24,launch)
+    const wet=tip()
+    assert.ok(Math.hypot(wet.x-x,wet.z-z)<.001)
+    assert.ok(Math.abs(wet.y-harbour.heightAt(x,z)+.14)<.001)
+    assert.notDeepEqual(body.scale.toArray(),still.toArray())
+    harbour.update(3,launch,true)
+    assert.deepEqual(body.scale.toArray(),still.toArray())
+    assert.ok(!harbour.bounds.clear({...anchor,yaw:0}))
+    assert.ok(!harbour.bounds.clear({x,z,yaw:0}))
+    assert.ok(harbour.bounds.clear({x:x+radius+.5,z,yaw:0}))
   })
   const fishing=explorationSites.fishing
   assert.equal(raceCircuit[0],raceCircuit.at(-1))

@@ -1,6 +1,7 @@
 import { type Group } from 'three'
 import type { Boundaries } from './collisions'
 import { Geometry, type Point } from './geometry'
+import { rockCourses, rockMound } from './geology'
 import { geographyCoasts, landmarks } from './geography'
 import { glyphs } from './homeVillage'
 
@@ -34,32 +35,43 @@ function cone(g:Geometry,hot:Geometry,site:Group,animate:Motion[]){
     const [y,r,bend]=levels[j],a=i*tau/n
     const angle=a+bend*Math.pow(Math.max(0,Math.cos(a)),3)
     const channel=i===0||i===n
-    const radius=r*(1+.066*Math.sin(7*a+j)+.043*Math.sin(11*a-j))
+    const channelBlend=Math.min(1,Math.max(0,(Math.min(i,n-i)-1)/4))
+    const radius=r*(1+.066*Math.sin(7*a+j*(1-.38*channelBlend))+
+      (.043+.004*channelBlend)*Math.sin(11*a-j*(1-.56*channelBlend))+.021*channelBlend*Math.sin(23*a))
     const reach=Math.cos(a)<0 ? .74 : 1
     return [7+radius*Math.sin(angle)*reach,y+(channel?-.27:.45*Math.cos(a*9+j)), -3+radius*Math.cos(angle)*reach]
   }
+  const lip=([x,,z]:Point):Point=>[7+(x-7)*.75,12.51,-3+(z+3)*.75]
+  const cut=(j:number,i:number):Point=>{
+    const a=point(j,i),b=point(j,i+1)
+    const t=i===0?.71-.29*j/6:.29+.29*j/6
+    return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]
+  }
+  const profile=(points:Point[])=>{
+    const [x,,z]=points[6]
+    return [lip(points[0]),...points,[x,5.34,z] as Point]
+  }
+  const rock=[profile(levels.map((_,j)=>cut(j,0)))]
+  for(let i=1;i<=n-1;i+=.5)rock.push(profile(levels.map((_,j)=>point(j,i))))
+  rock.push(profile(levels.map((_,j)=>cut(j,n-1))))
+  rockCourses(g,rock,[0x5b473e,0x53413a,0x4b3d38,0x584841,0x655349,0x52423d,0x5e4b43,0x52443e,0x57453c],false)
+  // The inner rim closes over the first and last strips of the lava cut.
+  g.face(0x544039,lip(point(0,0)),lip(cut(0,0)),cut(0,0),point(0,0))
+  g.face(0x544039,lip(cut(0,n-1)),lip(point(0,n)),point(0,n),cut(0,n-1))
+  for(const i of [0,n-1]){
+    const a=cut(6,i),b=point(6,i===0?0:n)
+    g.face(0x52423d,a,b,[b[0],5.34,b[2]],[a[0],5.34,a[2]])
+  }
   for(let i=0;i<n;i++){
-    const a=point(0,i),b=point(0,i+1)
-    const foot=point(6,i),next=point(6,i+1)
-    g.face(basalt[i%6],foot,next,[next[0],5.34,next[2]],[foot[0],5.34,foot[2]])
-    const lip=([x,,z]:Point):Point=>[7+(x-7)*.75,12.51,-3+(z+3)*.75]
-    g.face(basalt[i%6],a,b,lip(b),lip(a))
-    hot.face(lava[i%4],lip(a),lip(b),[7,12.59,-3])
+    const rim=i===0||i===n-1?[i,i+1]:[i,i+.5,i+1]
+    for(let k=0;k<rim.length-1;k++)hot.face(lava[i%4],lip(point(0,rim[k])),lip(point(0,rim[k+1])),[7,12.59,-3])
     for(let j=0;j<levels.length-1;j++){
-      const p=point(j,i),q=point(j,i+1),r=point(j+1,i+1),s=point(j+1,i)
+      const p=point(j,i),s=point(j+1,i)
       if(i===0||i===n-1){
-        const f=j/6
-        const mix=(a:Point,b:Point,t:number):Point=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]
-        const l=mix(p,q,i===0?.71-.29*f:.29+.29*f)
-        const m=mix(s,r,i===0?.71-.29*(f+1/6):.29+.29*(f+1/6))
-        g.face(basalt[(i+j)%6],l,i===0?q:p,i===0?r:s,m)
-        hot.face(lava[(i+j)%4],l,m,i===0?p:q)
-        hot.face(lava[(i+j+1)%4],m,i===0?p:q,i===0?s:r)
-      }else{
-        g.face(basalt[(i*5+j)%6],p,q,r)
-        g.face(basalt[(i+j*3)%6],r,s,p)
-        if((i===5||i===27||i===16)&&j<4)hot.post(p,s,.091,0xff5a08)
-      }
+        const channel=i===0?0:n,l=cut(j,i),m=cut(j+1,i)
+        hot.face(lava[(i+j)%4],l,m,point(j,channel))
+        hot.face(lava[(i+j+1)%4],m,point(j,channel),point(j+1,channel))
+      }else if((i===5||i===27||i===16)&&j<4)hot.post(p,s,.091,0xff5a08)
     }
   }
   for(let i=0;i<15;i++){
@@ -68,10 +80,14 @@ function cone(g:Geometry,hot:Geometry,site:Group,animate:Motion[]){
     g.rock([x,6.23,z],[.86,.27,.77],basalt[i%5])
   }
   const edge=point(6,0)
-  for(let i=0;i<7;i++)for(let j=0;j<4;j++){
-    const fall=(u:number,v:number):Point=>[edge[0]+(u-3.5)*.261+.16*Math.sin(v*2)+.14*Math.sin(u*3+v*5),edge[1]*(1-v/4),edge[2]+.32*v+.086*Math.sin(u*5)]
-    hot.face(lava[(i*3+j)%4],fall(i,j),fall(i+1,j),fall(i+1,j+1))
-    hot.face(lava[(i+2*j)%4],fall(i,j),fall(i+1,j+1),fall(i,j+1))
+  // Carry the lava over the ledge first, then down the face of the island.
+  const fall=(u:number,v:number):Point=>[
+    edge[0]+(u-3.5)*.261+.10*Math.sin(v*2)+.064*Math.sin(u*3+v*5),
+    v===0?edge[1]+.015:6.41*(1-(v-1)/5),
+    edge[2]+(v===0?-.14:.75+(v-1)*.16)+.046*Math.sin(u*5),
+  ]
+  for(let i=0;i<7;i++)for(let j=0;j<6;j++){
+    hot.face(lava[[0,1,2,2,1,2,0][i]],fall(i,j),fall(i+1,j),fall(i+1,j+1),fall(i,j+1))
   }
   for(let i=0;i<14;i++)hot.rock([edge[0]+1.1*Math.sin(i),.14,edge[2]+1.33+.68*Math.cos(i)],[.69,.26,.65],lava[i%4])
   fumarole(site,animate,7,12.58,-3,1.44)
@@ -218,25 +234,30 @@ function facility(g:Geometry,site:Group,animate:Motion[]){
 function island(g:Geometry){
   const coast=geographyCoasts.find(bank=>bank.name==='Volcano island')!
   const ring=coast.outline.map(([x,z])=>[x-coast.dx,z-coast.dz])
-  const rim=(i:number,k:number):Point=>{
-    const [x,z]=ring[i%ring.length]
-    const f=[1,.92+.043*Math.cos(i*7),.968,.951][k]
-    return [x*f,[-.84,2.97+Math.sin(i*6.7),5.84+.28*Math.sin(i),6.3][k],z*f]
-  }
   for(let i=0;i<ring.length;i++){
-    for(let j=0;j<3;j++){
-      const a=rim(i,j),b=rim(i+1,j),c=rim(i+1,j+1),d=rim(i,j+1)
-      g.face(basalt[(i+j)%6],a,b,d)
-      g.face(basalt[(i*3+j+1)%6],b,c,d)
-    }
-    g.face(i%3?0x705349:0x735748,rim(i,3),rim(i+1,3),[0,6.3,-5])
+    const [x,z]=ring[i],[u,v]=ring[(i+1)%ring.length]
+    g.face(0x72554b,[x*.951,6.3,z*.951],[u*.951,6.3,v*.951],[0,6.3,-5])
     if(i%2===0){
-      const [x,,z]=rim(i,0)
       g.rock([x,.33,z],[1.08,1.46,1.04],basalt[i%6])
     }
   }
+  const profiles=ring.flatMap(([x,z],i)=>{
+    const [u,v]=ring[(i+1)%ring.length]
+    const count=Math.ceil(Math.hypot(u-x,v-z)/1.15)
+    return Array.from({length:count},(_,j)=>{
+      const t=j/count,px=x+(u-x)*t,pz=z+(v-z)*t
+      const cut=.012*Math.sin(px*1.36+pz*.69)+.009*Math.cos(px*2.44-pz*1.8)
+      const seam=.18*Math.sin(px*.53+pz*.57)
+      const p=(scale:number,y:number):Point=>[px*scale,y,pz*scale]
+      return [p(1,-.84),p(.985,.05),p(.957+cut,1.12+seam),p(.928+cut,2.53+seam),
+        p(.952+cut,2.81+seam),p(.953+cut,4.56+seam),p(.968+cut,4.86+seam),p(.962,5.9),p(.951,6.3)]
+    })
+  })
+  rockCourses(g,profiles,[0x433b37,0x443b38,0x554640,0x4c403b,0x625047,0x5d4d45,0x67564a,0x73594d,0x72554b])
   for(const [x,z,r] of [[-5,-14,2.3],[-2,-14,3.76],[.13,-15,4.25],[3.2,-14,2.22],[7,-11.4,2.43],[11,-9,1.93],[14,-7,1.94],[2.81,17.86,1.18],[1.6,17.22,.79],[-4.4,18,.64]]){
-    g.rock([x,z>0?1:6.29,z],[r*1.35,r*1.1,r],basalt[1])
+    if(z>0)g.rock([x,1,z],[r*1.35,r*1.1,r],basalt[1])
+    else rockMound(g,[x,6.06,z],[r*1.35,r*1.17,r],x*.38,
+      [0x51443e,0x564741,0x605047,0x52463f,0x69574c,0x614f46,0x6d5a4d,0x6d5a4d])
   }
   for(const [x,y,z,h] of [[18.45,6.27,2.64,1.32],[-4.39,.87,18.96,1.86]]){
     const top:Point=[x-.38,y+h,z]

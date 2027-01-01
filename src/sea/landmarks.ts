@@ -13,7 +13,8 @@ import { sunkenRuins } from './sunkenRuins'
 import { volcanoOutpost } from './volcanoOutpost'
 import { smugglersCove } from './smugglersCove'
 import { fishingVillage } from './fishingVillage'
-import { landmarks } from './geography'
+import { addSlurper } from './slurper'
+import { landmarks, slurperVortex } from './geography'
 
 function falls(g:Geometry,group:Group,animate:((t:number)=>void)[]){
   for(let i=0;i<25;i++){
@@ -68,6 +69,11 @@ export function buildLandmarks(bounds?:Boundaries){
       case 'ruins': sunkenRuins(site,g,bounds,animate); break
       case 'cove': smugglersCove(site,g,bounds,animate); break
       case 'fish': fishingVillage(site,g,bounds,animate); break
+      case 'slurper':
+        site.rotation.y=Math.PI
+        animate.push(addSlurper(site))
+        bounds?.circle(slurperVortex.x,slurperVortex.z,.28)
+        break
       case 'falls': falls(g,site,animate); block(0,1,10,5); break
       case 'race': {
         const [ox,oz]=courseXZ(0,0)

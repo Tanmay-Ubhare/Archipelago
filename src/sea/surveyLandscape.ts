@@ -1,5 +1,6 @@
 import { Group, ShapeUtils, Vector2 } from 'three'
 import { Geometry, randomSequence, type Point } from './geometry'
+import { rockCourses, rockMound } from './geology'
 import { surveyShore } from './world'
 import type { Boundaries } from './collisions'
 import type { WindUniform } from './foliage'
@@ -9,7 +10,6 @@ import { PalmGrove, palm } from './tropical'
 type Ring=readonly (readonly [number,number])[]
 const sand=0xf2d196, grass=0x97b34c
 const stone=[0x766d65,0x877f72,0x978876,0x6b6763,0xb4a18b]
-const clay=[0xa46543,0xbb7950,0xcc9163,0x9e6347,0xcd956d]
 const water=[0x4faea9,0x319897,0x69c6bb,0x52b6b4,0x90dbcc]
 export const bankY=1.73, summit=8.14
 
@@ -45,12 +45,9 @@ function land(g:Geometry){
   })
   for(let i=0;i<edges.length;i++){
     const a=edges[i],b=edges[(i+1)%edges.length]
-    for(let j=0;j<4;j++){
-      const tint=j<2||i>=9&&i<=13?sand:j===3?0x9aa349:clay[i%5]
-      g.face(tint,a[j],b[j],a[j+1])
-      g.face(j===2&&i>14?clay[(i+1)%5]:tint,b[j],b[j+1],a[j+1])
-    }
+    for(let j=0;j<2;j++)g.face(sand,a[j],b[j],b[j+1],a[j+1])
   }
+  rockCourses(g,edges.map(edge=>edge.slice(2)),[0xc69b70,0x9a795c,grass])
   fill(g,top,bankY,grass)
   g.face(0xe2b97c,[57.01,bankY+.01,-32.22],[58.16,bankY+.01,-32.31],
     [59.42,bankY+.01,-30.17],[57.68,bankY+.01,-29.84])
@@ -60,42 +57,30 @@ function land(g:Geometry){
     g.face(0xb8bc62,[x-.61,bankY+.012,z-.14],[x+.7,bankY+.012,z-.19],
       [x+rand()*.36,bankY+.012,z-.34-rand()*.69])
   }
-  // Irregular triangular buttresses up to the level telescope walk.
+  // Weathered ledges climb to the level walk without changing its outline.
   const ledges:Point[][]=[]
   for(let i=0;i<upland.length;i++){
     const [x,z]=upland[i],[u,v]=upland[(i+1)%upland.length]
-    const n=Math.ceil(Math.hypot(x-u,z-v)/2.36)
+    const n=Math.ceil(Math.hypot(x-u,z-v)/1.13)
     const a=Math.atan2(v-z,u-x)
     for(let j=0;j<n;j++){
       const t=j/n, dx=x+(u-x)*t,dz=z+(v-z)*t
       const p=(r:number,y:number):Point=>[dx+Math.sin(a)*r,y,dz-Math.cos(a)*r]
       const bevel=dz>-41&&dx>43&&dx<54?.51:1.12
-      ledges.push([p(bevel*(.65+rand()*.57),.26),p(bevel*rand(),4.11+rand()*2.26),
-        p(.08+rand()*.22,7.43+rand()*.49),p(0,summit)])
+      const seam=.19*Math.sin(dx*1.1+dz*.73)
+      const form=.20*Math.sin(dx*.85-dz*1.24)+.10*Math.sin(dx*2.2+dz*1.6)
+      ledges.push([p(bevel*1.05,bankY-.46),p(bevel*(1.14+form),2.29+seam),
+        p(bevel*(.74+form),3.42+seam),p(bevel*(.82+form),3.58+seam),
+        p(bevel*(.53+form),5.65+seam),p(bevel*(.58+form),5.82+seam),
+        p(bevel*(.29+form),7.33+seam),p(0,summit)])
     }
   }
-  for(let i=0;i<ledges.length;i++){
-    const a=ledges[i],b=ledges[(i+1)%ledges.length]
-    for(let j=0;j<3;j++){
-      g.face(j===2?0x889842:clay[(i+j)%5],a[j],b[j],a[j+1])
-      g.face(j===2?grass:clay[(i+3*j+1)%5],b[j],b[j+1],a[j+1])
-    }
-  }
+  rockCourses(g,ledges,[0x84694f,0x947357,0xa78364,0x896b53,0xab8666,0x99775e,0xb19775,0x85a041])
   fill(g,upland,summit,0x85a041)
   for(const [x,z,h,r] of [[55,-54,8.37,6.11],[50,-54,5.64,5.18],[59,-57,4.58,5.17],[44,-59,3.2,4.6],[67,-61,3.93,5.83]]){
-    const offset=rand()*3
-    const ring=(i:number,k:number):Point=>{
-      const a=i*Math.PI/5+offset+k*.19,d=r*[1,.69,.39,.12][k]*(1+.14*Math.sin(i*13+offset))
-      return [x+d*Math.sin(a),summit+h*[0,.43,.84,1][k]-.09+.32*Math.cos(a*3),z+d*Math.cos(a)]
-    }
-    for(let i=0;i<10;i++){
-      for(let j=0;j<3;j++){
-        const color=j>0&&h>6?stone:clay
-        g.face(color[(i+j)%5],ring(i,j),ring(i+1,j),ring(i,j+1))
-        g.face(j===1&&i%4===1?grass:color[(i+j+2)%5],ring(i+1,j),ring(i+1,j+1),ring(i,j+1))
-      }
-      g.face(h>6?stone[4]:grass,ring(i,3),ring(i+1,3),[x,summit+h+.06,z])
-    }
+    rockMound(g,[x,summit-.24,z],[r,h,r*.86],rand()*3,h>6
+      ? [0x7c7464,0x877d6c,0x817665,0x8b8073,0x998d7e,0x8f867a,0xa99f90,0xa99f90]
+      : [0x9d795a,0xa87e5d,0xb08867,0xa47b5e,0xb78b6a,0xb28a70,0xc09b7d,0xc09b7d])
   }
 }
 

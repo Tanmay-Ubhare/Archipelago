@@ -60,6 +60,9 @@ export class Geometry {
   private rings: Instance[] = []
   private positions: number[] = []
   private colors: number[] = []
+  private surfacePositions: number[] = []
+  private surfaceColors: number[] = []
+  private surfaceIndices: number[] = []
   private bounds?: Pick<Boundaries, 'outline'>
 
   constructor(bounds?: Pick<Boundaries, 'outline'>) {
@@ -110,6 +113,13 @@ export class Geometry {
       this.positions.push(...point)
       this.colors.push(tint.r, tint.g, tint.b)
     }
+  }
+
+  surface(points: readonly Point[], colors: readonly Color[], indices: readonly number[]) {
+    const offset = this.surfacePositions.length / 3
+    for (const point of points) this.surfacePositions.push(...point)
+    for (const tint of colors) this.surfaceColors.push(tint.r, tint.g, tint.b)
+    for (const index of indices) this.surfaceIndices.push(offset + index)
   }
 
   build(name: string, shadows: boolean, roughness = 0.8, bevelGeometry?: BufferGeometry, postSides=10) {
@@ -166,6 +176,16 @@ export class Geometry {
       const mesh = new Mesh(shape, new MeshStandardMaterial({
         side: DoubleSide, vertexColors: true, flatShading: true, roughness,
       }))
+      mesh.castShadow = mesh.receiveShadow = shadows
+      group.add(mesh)
+    }
+    if (this.surfaceIndices.length) {
+      const shape = new BufferGeometry()
+      shape.setAttribute('position', new Float32BufferAttribute(this.surfacePositions, 3))
+      shape.setAttribute('color', new Float32BufferAttribute(this.surfaceColors, 3))
+      shape.setIndex(this.surfaceIndices)
+      shape.computeVertexNormals()
+      const mesh = new Mesh(shape, new MeshStandardMaterial({ side: DoubleSide, vertexColors: true, roughness }))
       mesh.castShadow = mesh.receiveShadow = shadows
       group.add(mesh)
     }

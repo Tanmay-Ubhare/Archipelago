@@ -1,5 +1,6 @@
 import { Group, ShaderMaterial, CylinderGeometry, Mesh, MeshStandardMaterial } from 'three'
 import { Geometry, randomSequence, type Point } from './geometry'
+import { rockCourses, rockMound } from './geology'
 import { lightCoast, lighthouseSource } from './world'
 import { glyphs } from './homeVillage'
 import { PalmGrove, palm } from './tropical'
@@ -191,19 +192,25 @@ function headland(g:Geometry,rand:()=>number){
     const t=(72-i)%72/14, path=t<=1
     const r=path?stepRadius(t):11.27+.42*Math.sin(a*7)+.26*Math.cos(a*3)
     const y=path?rise(t)-.2:ground
-    return [polar(a,d+.44,-1.3),[u-lightCoast.x,.054,v-lightCoast.z] as Point,
-      polar(a,Math.min(d-.26,r+1.43),path?y*.55:1.34+rand()*1.46),
-      polar(a,r+.84,path?y-.05:4.18+rand()*1.14),polar(a,r-.72,y),
-      polar(a,Math.min(10.31,r-1.21),ground)]
+    const fissure=.21*Math.sin(a*19)+.18*Math.cos(a*11)+.12*Math.sin(a*27)
+    const bend=.24*Math.sin(a*6)+.16*Math.cos(a*11)
+    const lower=Math.min(d-.26,r+1.43)
+    const wall:Point[]=[polar(a,d+.44,-1.3),[u-lightCoast.x,.054,v-lightCoast.z]]
+    if(path){
+      for(const [radius,height] of [[lower,y*.55],[r+1.02,y*.74],[r+.84,y-.05],
+        [r+.28,y-.03],[r-.16,y-.012],[r-.72,y]])wall.push(polar(a,radius,height))
+    }else{
+      for(const [radius,height] of [[lower,1.76+bend],[r+1.22+fissure,2.85+bend],
+        [r+1.04+fissure,3.15+bend],[r+.85+fissure,4.74+bend],
+        [r+.91+fissure,4.91+bend],[r-.72,y]])wall.push(polar(a,radius,height))
+    }
+    return {wall,inner:polar(a,Math.min(10.31,r-1.21),ground)}
   })
+  rockCourses(g,rim.map(({wall})=>wall),[0x514d49,0x56524e,0x655e56,0x736a60,0x605852,0x756b60,0x8a7867,0x8d8e59])
   for(let i=0;i<rim.length;i++){
     const a=rim[i],b=rim[(i+1)%rim.length]
-    for(let j=0;j<5;j++){
-      const shade=()=>j===4&&i>0&&i<58?0x8fa34a:j===3&&rand()<.36?0xb47645:cliff[Math.floor(rand()*5)]
-      g.face(shade(),a[j],a[j+1],b[j])
-      g.face(shade(),a[j+1],b[j+1],b[j])
-    }
-    g.face(0x8ba04a,a[5],b[5],[0,ground,0])
+    g.face(i>0&&i<58?0x8fa34a:cliff[1],a.wall[7],a.inner,b.inner,b.wall[7])
+    g.face(0x8ba04a,a.inner,b.inner,[0,ground,0])
     if(i>3&&i<56&&i%2===0){
       const h=1.23+rand()*2.73
       g.rock(polar(i*tau/72,12.83,h*.43),[1.55+rand(),h,1.24+rand()],cliff[i%5],[.14,i,.09])
@@ -212,8 +219,8 @@ function headland(g:Geometry,rand:()=>number){
   // A second, higher outcrop shelters the store sheds.
   for(const [x,z,h,w] of [[-4.88,6.31,6.17,3.41],[-6.85,4.33,3.42,2.26],
     [-1.97,7.62,3.66,2.39],[-3.16,5.27,3.84,1.94],[-.46,8.47,2.61,1.81]]){
-    g.rock([x,ground+h*.35,z],[w,h*.68,w*.89],cliff[h>5?3:1],[.13,x,.24])
-    g.rock([x+.23,ground+.64,z-.34],[w*.97,1.66,w],cliff[0],[.1,z,.2])
+    rockMound(g,[x,ground-.18,z],[w,h*.93,w*.83],x,
+      [0x686358,0x7a7263,0x756d60,0x8a7e6c,0x857867,0x978973,0x9e9079,0x9e9079])
   }
 }
 

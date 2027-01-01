@@ -5,7 +5,7 @@ import { channel, coasts, destinations, radius, world, yardFrame } from './world
 import { frame, available } from './chart'
 import { raceCircuit } from './routes'
 import { buildLandmarks } from './landmarks'
-import { landmarks } from './geography'
+import { landmarks, slurperShoal } from './geography'
 import { raceRails } from './crossings'
 import type { Pose } from './simulation'
 
@@ -33,7 +33,8 @@ export function relief(signal:AbortSignal){
     const shape=new Shape()
     points.forEach(([x,z],i)=>i?shape.lineTo(x,-z):shape.moveTo(x,-z))
     shape.closePath()
-    for(const [y,bevel,color] of [[-3.8,3.5,0x0a4859],[-2.3,2.45,0x26afaf],[-.67,1.04,0xffd491],[1,.4,0x77a644]]){
+    const top=c===slurperShoal?0xf3d49d:0x77a644
+    for(const [y,bevel,color] of [[-3.8,3.5,0x0a4859],[-2.3,2.45,0x26afaf],[-.67,1.04,0xffd491],[1,.4,top]]){
       const geometry=new ExtrudeGeometry(shape,{depth:1.04,bevelSegments:2,bevelSize:bevel,bevelThickness:.41})
       const mesh=new Mesh(geometry,new MeshStandardMaterial({color,flatShading:true}))
       mesh.rotation.x=-Math.PI/2
@@ -41,6 +42,7 @@ export function relief(signal:AbortSignal){
       mesh.position.y=y
       stage.add(mesh)
     }
+    if(c===slurperShoal)continue
     // Interior-only planting for concave shorelines.
     for(let i=0;i<Math.min(430,c.rx*c.rz*.62);i++){
       const x=c.x+(random()*2-1)*c.rx,z=c.z+(random()*2-1)*c.rz

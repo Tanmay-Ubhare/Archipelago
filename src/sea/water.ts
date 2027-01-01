@@ -8,6 +8,7 @@ import { Geometry, randomSequence, type Point } from './geometry'
 import { limestoneStart } from './rockKit'
 import { bindBeach } from './shoreBreak'
 import { bakeWaterContacts } from './waterContacts'
+import { slurperVortex } from './geography'
 
 export { radius, type Coast } from './oceanFields'
 
@@ -106,6 +107,10 @@ export function createWater(coasts: Coast[], low = typeof navigator !== 'undefin
   function sample(x: number, z: number, seconds: number) {
     return waveHeight(x, z, seconds) * MathUtils.smoothstep(shoreDistance(x, z), 0, 1.2)
   }
+  function vortexHeight(x: number, z: number) {
+    const distance = Math.hypot(x - slurperVortex.x, z - slurperVortex.z)
+    return slurperVortex.depth * (MathUtils.smoothstep(distance, 0, slurperVortex.radius) - 1)
+  }
   const ripples = rippleMap()
   const contacts = bakeWaterContacts(staticContacts,low)
   const { geometry, cell } = surfaceGrid(low)
@@ -148,10 +153,11 @@ export function createWater(coasts: Coast[], low = typeof navigator !== 'undefin
   mesh.add(sand, reefShelves(coasts, shoreDistance), water)
   return {
     bindBeach: (objects: readonly Object3D[]) => bindBeach(objects, surface.uniforms),
-    mesh, sample, shoreline: { texture: mask, region: shoreRegion, distance: shoreDistance },
+    mesh, sample: (x: number, z: number, seconds: number) => sample(x, z, seconds) + vortexHeight(x, z),
+    shoreline: { texture: mask, region: shoreRegion, distance: shoreDistance },
     heightAt(x: number, z: number) {
       const distance = Math.hypot(x - hull.value.x, z - hull.value.y)
-      return sample(x, z, time.value) * waveScale.value * (1 - MathUtils.smoothstep(distance, 48, 56))
+      return sample(x, z, time.value) * waveScale.value * (1 - MathUtils.smoothstep(distance, 48, 56)) + vortexHeight(x, z)
     },
     update(seconds: number, launch: Group, reduced = false, visual = launch) {
       time.value = seconds

@@ -4,6 +4,7 @@ import { PerspectiveCamera, Vector3, Raycaster, Scene } from 'three'
 import { createServer } from 'vite'
 import { FollowCamera, frameHarbour } from '../src/sea/camera.ts'
 import { channel } from '../src/sea/world.ts'
+import { explorationSites, landmarks, slurperVortex } from '../src/sea/geography.ts'
 import { Voyage, propulsion, steering, tick } from '../src/sea/simulation.ts'
 
 const home = { x: 0, z: 0, yaw: 0 }
@@ -92,6 +93,26 @@ test('portrait approach keeps the suspended cargo and the outer trolley on scree
       const tip = new Vector3(channel.crane.x-10.5,y,channel.crane.z).project(camera)
       assert.ok(Math.abs(tip.x)<1 && Math.abs(tip.y)<1, JSON.stringify({z,y,tip}))
     }
+  }
+})
+
+test('the Slurper and vortex fit in portrait after arriving from the west', () => {
+  const camera = new PerspectiveCamera()
+  const rig = new FollowCamera(camera, [])
+  rig.resize(390, 844, true)
+  const approach = explorationSites.slurper.anchor
+  const stop = { x: approach.x + 9, z: approach.z, yaw: Math.PI / 2 }
+  rig.reset(stop)
+  for (let i = 0; i < 180; i++) rig.update(stop, 0, tick, false)
+  camera.updateMatrixWorld()
+  const {x,z}=landmarks.slurper.anchor
+  for (const p of [
+    new Vector3(x, 10.77, z), new Vector3(x - 5.3, 1.2, z),
+    new Vector3(slurperVortex.x + slurperVortex.radius, 0, slurperVortex.z),
+    new Vector3(stop.x, 0, stop.z),
+  ]) {
+    p.project(camera)
+    assert.ok(Math.abs(p.x) < 1 && Math.abs(p.y) < 1, JSON.stringify(p))
   }
 })
 

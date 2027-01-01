@@ -29,6 +29,11 @@ export const landmarks = {
   fish: { name:'Fishing Village', anchor:{x:114,z:-47} },
   falls: { name:'Waterfall Cove', anchor:{x:69,z:-71} },
   race: { name:'Racing Track', anchor:raceMark },
+  slurper: { name:'The Slurper', anchor:{x:23,z:59} },
+} as const
+
+export const slurperVortex = {
+  x:landmarks.slurper.anchor.x+10.7, z:landmarks.slurper.anchor.z-5.2, radius:2.85, depth:.24,
 } as const
 
 function placed(name:string,height:number,offset:Vertex,corners:Vertex[]){
@@ -40,6 +45,10 @@ export const fishingCoast=placed(landmarks.fish.name,4.3,[0,0],[
   [108,-56],[109,-60.5],[115,-64.2],[123,-65],[132,-60],[136,-48],[131,-35],[122,-27],
   [115,-27],[110,-30],[111,-35],[116,-38],[117,-46],[116,-53],[111,-54],
 ])
+export const slurperShoal=placed('Slurper shoal',.91,[landmarks.slurper.anchor.x,landmarks.slurper.anchor.z],[
+  [-8.6,0],[-7.8,-2.4],[-5.7,-4.6],[-2.3,-5.8],[2.7,-5.55],[5.5,-4.3],[7.4,-2.4],
+  [8,.55],[7.2,3],[4.2,4.9],[.4,6],[-3.1,5.5],[-6,4.1],[-7.8,2.2],
+])
 export const explorationSites = {
   atoll: { name:landmarks.atoll.name, anchor:{x:-87,z:7} },
   mine: { name:landmarks.mine.name, anchor:{x:-48,z:-101} },
@@ -49,6 +58,7 @@ export const explorationSites = {
   ruins: { name:landmarks.ruins.name, anchor:{x:56,z:40} },
   volcano: { name:landmarks.fire.name, anchor:{x:2,z:-147} },
   wreck: { name:landmarks.cove.name, anchor:{x:landmarks.cove.anchor.x+19,z:landmarks.cove.anchor.z+1} },
+  slurper: { name:landmarks.slurper.name, anchor:{x:27,z:41} },
   fishing: {
     name:fishingCoast.name, anchor:landmarks.fish.anchor,
     dock:{x:92,z:-35,yaw:Math.PI/2}, spawn:{x:91,z:-35,yaw:-Math.PI/2},
@@ -214,4 +224,5 @@ export const geographyCoasts = [
   placed('Beacon spit',2.2,[0,0],[
     [89,44],[102,43],[112,41],[122,34],[122,43],[108,48],[92,49],[87,47],
   ]),
+  slurperShoal,
 ] as const
