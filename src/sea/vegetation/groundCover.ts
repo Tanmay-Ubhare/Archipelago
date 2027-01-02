@@ -259,6 +259,8 @@ export class GroundCoverBuilder {
       mat.onBeforeCompile = animate
       mat.customProgramCacheKey = () => 'cover/' + swayAmp
       const mesh = new InstancedMesh(geo, mat, items.length)
+      // Include gust displacement and the non-uniform vertical fern scale.
+      if (blooms || geo === sharedFernGeo) mesh.userData.windPadding = swayAmp * 1.5
       if (castShadow) {
         mesh.customDepthMaterial = new MeshDepthMaterial()
         mesh.customDepthMaterial.onBeforeCompile = animate

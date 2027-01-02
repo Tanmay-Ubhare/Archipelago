@@ -1,6 +1,6 @@
 import {
   DepthTexture, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, NoColorSpace, OrthographicCamera, PlaneGeometry,
-  Scene, ShaderMaterial, UnsignedByteType, Vector2, WebGLRenderer, WebGLRenderTarget, type Camera,
+  Scene, ShaderMaterial, UnsignedByteType, Vector2, WebGLRenderer, WebGLRenderTarget, type Camera, type Object3D,
 } from 'three'
 
 const sunlightVertex = /* glsl */ `
@@ -150,8 +150,11 @@ export function createSunlightPass(renderer: WebGLRenderer, low: boolean) {
       pixel.set(1 / w, 1 / h)
       material.uniforms.bloomLevel.value = 2 + Math.log2(pixelRatio)
     },
-    render(scene: Scene, camera: Camera) {
+    render(scene: Scene, camera: Camera, warmup?: Object3D[]) {
       renderer.setRenderTarget(target)
+      // Compile initially hidden effects against the same output format and
+      // lighting as the world. They can finish linking before the first throttle.
+      if (warmup) for (const effect of warmup) renderer.compile(effect, camera, scene)
       renderer.render(scene, camera)
       const { calls, triangles } = renderer.info.render
       inverseProjection.copy(camera.projectionMatrixInverse)

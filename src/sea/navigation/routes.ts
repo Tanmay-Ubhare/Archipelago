@@ -28,7 +28,6 @@ export const geographicRoutes = [
   {id:'race-connection',points:[westernChannel,point(-112,-46),point(-133,raceEntry.z),raceEntry]},
   {id:'beacon-passage',points:[beaconJunction,point(81,23),point(81,55)]},
   {id:'wreck',points:[westernChannel,explorationSites.wreck.anchor]},
-  {id:'waterfall',points:[inlet,point(69,-50),explorationSites.waterfall.anchor]},
   {id:'fishing',points:[inlet,point(86,-35),explorationSites.fishing.dock]},
   {id:'western-shortcut',points:[west,point(-87,-5),westernChannel]},
   {id:'northern-connection',points:[world.experience.dock,point(22,-118),point(18,-140),point(-12,-144)]},
@@ -53,7 +52,7 @@ const viewpoints = {
   mill:explorationSites.ridge.anchor, mine:explorationSites.mine.anchor, base:explorationSites.submarine.anchor,
   fire:explorationSites.volcano.anchor, atoll:explorationSites.atoll.anchor, ruins:explorationSites.ruins.anchor,
   cove:explorationSites.wreck.anchor, fish:explorationSites.fishing.dock,
-  falls:explorationSites.waterfall.anchor, race:raceGrid,
+  race:raceGrid,
   slurper:explorationSites.slurper.anchor,
 } satisfies Record<keyof typeof landmarks,Point>
 export const sights=Object.entries(landmarks).map(([id,site])=>({

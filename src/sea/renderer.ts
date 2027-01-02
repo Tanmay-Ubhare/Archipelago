@@ -33,7 +33,9 @@ export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () =
     onFirstFrame: () => void, navigation: DockNavigation, onMode: () => void) {
   const canvas = document.createElement('canvas')
   canvas.setAttribute('aria-label', 'Motorboat in the Archipelago. Use WASD or arrows to sail, Space to brake, Shift to boost, E to dock, F for harbour bell, M for chart, R to reset and C to recenter.')
-  const context = canvas.getContext('webgl2', { antialias: true })
+  // Request the discrete adapter on hybrid laptops. Browser and OS policy
+  // still decide which GPU is available.
+  const context = canvas.getContext('webgl2', { antialias: true, powerPreference: 'high-performance' })
   if (!context) throw new Error('WebGL2 unavailable')
 
   const scene = new Scene()
@@ -325,12 +327,6 @@ export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () =
         view.updateProjectionMatrix()
         view.position.set(x-60.6,49.6,z+68.2)
         view.lookAt(x,.6,z+7.6)
-      } else if (import.meta.env.DEV && inspect === 'waterfall' && view instanceof PerspectiveCamera) {
-        view.clearViewOffset()
-        view.fov = 48
-        view.updateProjectionMatrix()
-        view.position.set(45.8, 5.8, 30)
-        view.lookAt(45, 2.25, 13)
       }
       vegetation.update(surveyView ?? view, launch.root.position, now)
       // Cut across walls under a short dip to teal. Keep both endpoints live.
@@ -346,7 +342,7 @@ export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () =
       if (surveyView) {
         renderer!.render(scene, surveyView)
       } else {
-        const stats = sunlight.render(scene, view)
+        const stats = sunlight.render(scene, view, firstFrame ? [wake.mesh, wake.spray.mesh] : undefined)
         ;(globalThis as Record<string, unknown>).__harbourMetrics = {
           calls: stats.calls,
           triangles: stats.triangles,
@@ -377,7 +373,7 @@ export function mountSea(host: HTMLElement, signal: AbortSignal, onFailure: () =
   // The exhibit desks added after camera setup need their world transforms
   // before the first clearance ray is cast from the Home launch.
   scene.updateMatrixWorld(true)
-  const selectVisible = createVisibility(scene, context, signal)
+  const selectVisible = createVisibility(scene, context, signal, lighting.sun, plants)
   scene.onBeforeRender = (_renderer, _scene, view) => selectVisible(view)
   if(import.meta.env.DEV && inspect==='volcano')relocate({...explorationSites.volcano.anchor,yaw:0})
   else if(import.meta.env.DEV && inspect==='race')relocate({...raceGrid,yaw:Math.PI/2})

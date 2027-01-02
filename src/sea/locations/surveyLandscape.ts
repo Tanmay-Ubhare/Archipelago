@@ -1,6 +1,7 @@
 import { Group, ShapeUtils, Vector2 } from 'three'
 import { Geometry, randomSequence, type Point } from '../terrain/geometry'
-import { rockCourses, rockMound } from '../terrain/geology'
+import { rockCourses } from '../terrain/geology'
+import { surveyCreek } from '../terrain/alpineSculpture'
 import { surveyShore } from '../world/world'
 import type { Boundaries } from '../navigation/collisions'
 import type { WindUniform } from '../vegetation/foliage'
@@ -10,7 +11,6 @@ import { PalmGrove, palm } from '../vegetation/tropical'
 type Ring=readonly (readonly [number,number])[]
 const sand=0xf2d196, grass=0x97b34c
 const stone=[0x766d65,0x877f72,0x978876,0x6b6763,0xb4a18b]
-const water=[0x4faea9,0x319897,0x69c6bb,0x52b6b4,0x90dbcc]
 export const bankY=1.73, summit=8.14
 
 // Triangulate each concave shelf independently. A centre fan would fill the inlet.
@@ -77,39 +77,25 @@ function land(g:Geometry){
   }
   rockCourses(g,ledges,[0x84694f,0x947357,0xa78364,0x896b53,0xab8666,0x99775e,0xb19775,0x85a041])
   fill(g,upland,summit,0x85a041)
-  for(const [x,z,h,r] of [[55,-54,8.37,6.11],[50,-54,5.64,5.18],[59,-57,4.58,5.17],[44,-59,3.2,4.6],[67,-61,3.93,5.83]]){
-    rockMound(g,[x,summit-.24,z],[r,h,r*.86],rand()*3,h>6
-      ? [0x7c7464,0x877d6c,0x817665,0x8b8073,0x998d7e,0x8f867a,0xa99f90,0xa99f90]
-      : [0x9d795a,0xa87e5d,0xb08867,0xa47b5e,0xb78b6a,0xb28a70,0xc09b7d,0xc09b7d])
-  }
 }
 
 function waterfall(g:Geometry){
   const random=randomSequence(931)
-  // The winding feeder widens to a projecting lip above the plunge pool.
-  const creek=[[45,-59,1.2],[45.9,-54,1.42],[46,-50,1.8],[44.85,-47,1.99],
-    [45.5,-44.1,2.22],[47.8,-41.47,2.08],[48.2,-39.28,2.34]]
-  for(let i=1;i<creek.length;i++){
-    const point=(j:number,k:number):Point=>{
-      const [x,z,r]=creek[j]
-      return [x+k*r/3,summit+.075+.032*Math.sin(j*5+k),z]
-    }
-    for(let j=-3;j<3;j++){
-      g.face(water[(i+j+5)%5],point(i-1,j),point(i,j),point(i,j+1))
-      g.face(water[(i-j+5)%5],point(i-1,j),point(i,j+1),point(i-1,j+1))
-    }
-    for(const s of [-1,1]){
-      const [x,,z]=point(i,3*s)
-      g.rock([x,summit+.07,z],[.77,.74+random()*.45,1.28],stone[i%5],[.12,i,.17])
+  // The alpine water mesh continues across the shelf to this cascade.
+  for (let i = 1; i < surveyCreek.length; i++) {
+    const [x,z,r] = surveyCreek[i]
+    for (const side of [-1,1]) {
+      g.rock([x+side*r,summit+.07,z],[.77,.74+random()*.45,1.28],stone[i%5],[.12,i,.17])
     }
   }
   const gWater=new Group()
   gWater.name='Observatory cascade and foam'
   const motion:((t:number)=>void)[]=[]
   for(let i=0;i<13;i++){
-    const x=45.88+i*.36
-    const p=(t:number,side:number):Point=>[x+.36*side+.1*Math.sin(t*5+(i+side)*.37),
-      summit+.11-8.1*t*t,-39.33+2.31*t+.19*Math.sin((i+side)*2.8)*t]
+    const [centre,lip,radius]=surveyCreek[surveyCreek.length-1]
+    const step=2*radius/13, x=centre-radius+i*step
+    const p=(t:number,side:number):Point=>[x+step*side+.1*t*Math.sin(t*5+(i+side)*.37),
+      summit+.11-8.1*t*t,lip+2.31*t+.19*Math.sin((i+side)*2.8)*t]
     for(let j=0;j<7;j++){
       const a=j/7,b=(j+1)/7
       g.face([0x53bfbd,0x8de0d7,0xb7f1ea,0x6cd2cb][(i+j)%4],p(a,0),p(b,0),p(b,1),p(a,1))
@@ -132,7 +118,7 @@ function waterfall(g:Geometry){
   }
   for(const [x,y,z,w,h,d] of [[45.15,4,-38.33,1.49,4.86,1.54],[51.1,4.44,-38.96,1.36,4.62,1.58],
     [44.4,1.7,-36.98,1.42,2.81,1.65],[52.51,2.65,-37.59,1.62,3.34,1.61],
-    [47.97,4.26,-38.91,.53,4.14,1.04],[53.11,.16,-34.26,1.46,1.48,1.26],
+    [47.97,4.26,-39.65,.53,3.45,.86],[53.11,.16,-34.26,1.46,1.48,1.26],
     [44.74,.21,-34.71,1.21,1.05,1.51],[48.33,.1,-34.51,.5,.51,.53],[50.4,.16,-35.8,.62,.57,.66],
     [56.7,.25,-29.64,1.07,1.32,1],[72,.21,-29.42,1.71,1.69,1.23],[62,.41,-28.47,.73,.56,.59],
     [47.69,.21,-23.6,.61,.61,.74],[68.7,.22,-28.44,.69,.61,.53]]){
@@ -159,7 +145,7 @@ function garden(g:Geometry,wind:WindUniform,low:boolean){
   for(const [x,z,h] of [[34,-37,5.13],[38,-38.5,4.29],[41,-42,4.53],[37,-45,5.53],
     [39,-50,6.21],[43,-53,4.92],[48,-48,3.77],[51.89,-44.16,4.7],[53.77,-46.54,5.14],
     [54,-41.3,4.05],[60,-50,4.96],[64,-51.2,4.72],[69.53,-49.27,5.15],[71,-43.3,4.47],
-    [62,-63,5],[47,-64,5.6],[71,-56,5.31],[40.7,-57,5.42],[55,-66,4.62]]){
+    [40.7,-57,5.42]]){
     grow(x,summit,z,h)
   }
   grow(36,bankY,-29,5.55)

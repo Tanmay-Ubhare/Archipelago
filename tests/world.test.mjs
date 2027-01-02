@@ -44,6 +44,7 @@ test('live colliders clear each launch, full turning area, approaches and both c
   })
   t.after(() => vite.close())
   const { addHarbour } = await vite.ssrLoadModule('/src/sea/harbour.ts')
+  const { terrainSampler } = await vite.ssrLoadModule('/src/sea/terrain/terrainSampler.ts')
   const { planPassage, clearLeg } = await vite.ssrLoadModule('/src/sea/navigation/routes.ts')
   const scene = new Scene()
   const { bounds, vegetation } = addHarbour(scene)
@@ -59,6 +60,17 @@ test('live colliders clear each launch, full turning area, approaches and both c
     for (const name of ['Mangrove Sanctuary','Mangrove shoals shoreline','Eastern mangrove bank shoreline']){
       assert.equal(worldScene.getObjectByName(name),undefined)
     }
+    assert.equal(worldScene.getObjectByName('Jungle sanctuary ruins'), undefined)
+    const stream = worldScene.getObjectByName('Alpine waterfall and meltwater stream')
+    const ridge = worldScene.getObjectByName('Eastern highlands shoreline')
+    ridge.geometry.computeBoundingBox()
+    assert.ok(ridge.geometry.boundingBox.max.y > 36)
+    const groundAt = terrainSampler(ridge, 50)
+    const surface = stream.geometry.getAttribute('position')
+    for (let i = 2; i < surface.count; i += 15) {
+      const ground = groundAt(surface.getX(i), surface.getZ(i))
+      assert.ok(!ground || ground.point.y < surface.getY(i), 'meltwater remains above its channel bed')
+    }
     assert.ok(worldScene.getObjectByName('Submarine Base'))
     assert.ok(worldScene.getObjectByName('Naval west quay shoreline'))
     assert.ok(worldScene.getObjectByName('Naval east quay shoreline'))
@@ -70,6 +82,10 @@ test('live colliders clear each launch, full turning area, approaches and both c
     Math.floor((z - region.z) / region.depth * mask.height) * mask.width +
     Math.floor((x - region.x) / region.width * mask.width)
   ])
+  for (const x of [-99,-83,-66]) {
+    assert.ok(shoreDistance(x,-128)<0, 'restored western plateau in shore mask')
+    assert.equal(bounds.clear({x,z:-128,yaw:0}), false, 'restored western plateau blocks the hull')
+  }
   const onNewLand = (x,z) => geographyCoasts.some(({outline})=>{
     let inside=false
     for(let i=0,j=outline.length-1;i<outline.length;j=i++) {

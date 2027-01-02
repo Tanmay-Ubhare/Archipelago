@@ -187,6 +187,7 @@ export function createVegetation(group: Group, regions: readonly VegetationPlace
         for (const [i, placement] of batch.placements.entries()) mesh.setMatrixAt(i, placement.matrix)
         mesh.computeBoundingSphere()
         mesh.boundingSphere!.radius += .18
+        mesh.userData.windPadding = moving ? .18 : 0
         mesh.customDepthMaterial = depth
         mesh.visible = false
         bufferBytes += mesh.instanceMatrix.array.byteLength
@@ -212,18 +213,21 @@ export function createVegetation(group: Group, regions: readonly VegetationPlace
       for (const batch of batches) {
         const mesh = batch.mesh
         if (!mesh) continue
-        const distance = Math.min(distanceFrom(x, z, batch), distanceFrom(boat.x, boat.z, batch))
-        mesh.visible = distance <= range(batch) + (mesh.visible ? 3 : 0)
+        // Test the same centre-to-edge thresholds without two square roots
+        // per batch. Preserve visibility and detail hysteresis.
+        const distanceSq = Math.min((x-batch.x)**2 + (z-batch.z)**2,
+          (boat.x-batch.x)**2 + (boat.z-batch.z)**2)
+        mesh.visible = distanceSq <= (range(batch) + batch.radius + (mesh.visible ? 3 : 0))**2
         const plant = vegetationAssets[batch.id]
         if (batch.coarse) {
           const threshold = plant.detailDistance * (low ? .66 : 1) + (mesh.geometry === batch.full ? 2 : 0)
-          mesh.geometry = distance > threshold ? batch.coarse : batch.full!
+          mesh.geometry = distanceSq > (threshold + batch.radius)**2 ? batch.coarse : batch.full!
         }
-        mesh.receiveShadow = distance < 76
+        mesh.receiveShadow = distanceSq < (76 + batch.radius)**2
         const shadow = plant.shadow
-        mesh.castShadow = shadow > 0 && mesh.visible && distance < shadow + 33
+        mesh.castShadow = shadow > 0 && mesh.visible && distanceSq < (shadow + 33 + batch.radius)**2
       }
-      if (signal.aborted || pending >= 4 ||
+      if (started.size === byModel.size || signal.aborted || pending >= 4 ||
           now - lastSelection < 170 && Math.hypot(x - lastX, z - lastZ) < 12) return
       lastSelection = now
       lastX = x

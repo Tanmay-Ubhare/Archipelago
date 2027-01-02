@@ -22,9 +22,11 @@ export function frameHarbour(camera: PerspectiveCamera, width: number, height: n
 
 // A sparse set of surface points lets the boom anticipate the sides of an
 // obstacle. The final sightline check still uses the actual harbour meshes.
+const cellSize = 8
+type ObstacleCell = { points: Float32Array, x: number, y: number, z: number, radius: number }
+
 function sampleObstacles(obstacles: Object3D[]) {
   const cells=new Map<number,number[]>()
-  let count=0
   const seen = new Set<number>()
   const matrix = new Matrix4()
   const a = new Vector3(), b = new Vector3(), c = new Vector3(), p = new Vector3()
@@ -33,16 +35,18 @@ function sampleObstacles(obstacles: Object3D[]) {
     const key = Math.round(p.x * 2) * 1000000 + Math.round(p.z * 2) * 100 + Math.round(p.y * 2)
     if (seen.has(key)) return
     seen.add(key)
-    const id=Math.floor(p.x/32)*1024+Math.floor(p.z/32)
+    const id=Math.floor(p.x/cellSize)*1024+Math.floor(p.z/cellSize)
     let points=cells.get(id)
     if(!points)cells.set(id,points=[])
     points.push(p.x,p.y,p.z)
-    count+=3
   }
   for (const root of obstacles) {
     root.updateWorldMatrix(true, true)
     root.traverse(mesh => {
       if (!(mesh instanceof Mesh) || mesh.userData.ignoreCamera) return
+      // Let Mesh.raycast reject misses before walking the triangles of
+      // each rigid prop. Animated vertex buffers must keep their own bounds.
+      if (mesh.userData.staticInstances && !mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox()
       const { index, attributes: { position } } = mesh.geometry
       const count = mesh instanceof InstancedMesh ? mesh.count : 1
       for (let i = 0; i < count; i++) {
@@ -69,7 +73,21 @@ function sampleObstacles(obstacles: Object3D[]) {
       }
     })
   }
-  return {cells:new Map(Array.from(cells,([id,points])=>[id,new Float32Array(points)] as const)),count}
+  const index = new Map<number, ObstacleCell>()
+  for (const [id, values] of cells) {
+    const points = new Float32Array(values)
+    const u = Math.round(id / 1024), v = id - u * 1024
+    const x = (u + .5) * cellSize, z = (v + .5) * cellSize
+    let bottom = Infinity, top = -Infinity
+    for (let i = 1; i < points.length; i += 3) {
+      bottom = Math.min(bottom, points[i])
+      top = Math.max(top, points[i])
+    }
+    const y = (top + bottom) / 2
+    const radius = Math.hypot(cellSize / 2, cellSize / 2, top - y)
+    index.set(id, { points, x, y, z, radius })
+  }
+  return index
 }
 
 type HarbourSite = 'home' | 'shipyard' | 'projects' | 'experience' | 'technology' | 'lighthouse'
@@ -82,9 +100,8 @@ export class FollowCamera {
   private camera: PerspectiveCamera
   private obstacles: Object3D[]
   private samples: ReturnType<typeof sampleObstacles>
-  private nearby: Float32Array
+  private nearby: ObstacleCell[] = []
   private sampleCentre = new Vector3(Infinity, 0, 0)
-  private nearbyCount = 0
   private ray = new Raycaster()
   private hits: Intersection[] = []
   private focus = new Vector3()
@@ -138,7 +155,6 @@ export class FollowCamera {
     this.camera = camera
     this.obstacles = obstacles
     this.samples = sampleObstacles(obstacles)
-    this.nearby = new Float32Array(this.samples.count)
   }
 
   resize(width: number, height: number, touch = false) {
@@ -222,20 +238,12 @@ export class FollowCamera {
   private selectNearby() {
     if (this.sampleCentre.distanceToSquared(this.focus) < 25) return
     this.sampleCentre.copy(this.focus)
-    this.nearbyCount = 0
-    // Only visit cells intersecting the existing boom search radius.
-    const {x,z}=this.focus
-    for(let u=Math.floor((x-86)/32);u<=Math.floor((x+86)/32);u++){
-      for(let v=Math.floor((z-86)/32);v<=Math.floor((z+86)/32);v++){
-        const points=this.samples.cells.get(u*1024+v)
-        if(!points)continue
-        for(let i=0;i<points.length;i+=3){
-          const dx=points[i]-x,dz=points[i+2]-z
-          if(dx*dx+dz*dz>86*86)continue
-          this.nearby[this.nearbyCount++]=points[i]
-          this.nearby[this.nearbyCount++]=points[i+1]
-          this.nearby[this.nearbyCount++]=points[i+2]
-        }
+    this.nearby.length = 0
+    const { x, z } = this.focus
+    for (let u = Math.floor((x - 86) / cellSize); u <= Math.floor((x + 86) / cellSize); u++) {
+      for (let v = Math.floor((z - 86) / cellSize); v <= Math.floor((z + 86) / cellSize); v++) {
+        const cell = this.samples.get(u * 1024 + v)
+        if (cell) this.nearby.push(cell)
       }
     }
   }
@@ -245,41 +253,57 @@ export class FollowCamera {
     // close zoom. Weight by bearing so a passing edge doesn't change pitch.
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw)
     let lift = 0
-    const points = this.nearby
-    for (let i = 0; i < this.nearbyCount; i += 3) {
-      const x = points[i] - this.focus.x, z = points[i + 2] - this.focus.z
-      const r2 = x * x + z * z
-      if (r2 > 121) continue
-      const along = x * sin + z * cos
-      if (along <= 0) continue
-      const side = Math.abs(x * cos - z * sin)
-      const weight = (1 - MathUtils.smoothstep(side, 1, 3.2)) *
-        (1 - MathUtils.smoothstep(r2, 49, 121)) * Math.min(1, along)
-      const height = points[i + 1]
-      // Tall walls can be clear of the centre ray yet hide half the stern.
-      // Give an overhead view enough room to see past their upper edge.
-      const clearance = 2.45 * MathUtils.smoothstep(height,7,10) * MathUtils.smoothstep(this.pitch,.65,.9)
-      const required = Math.min(maxPitch, Math.atan2(height + .55, Math.max(.1, along - clearance)))
-      lift = Math.max(lift, (required - this.pitch) * weight)
+    const reach = 11 + cellSize / 2
+    for (const cell of this.nearby) {
+      if (Math.abs(cell.x - this.focus.x) > reach || Math.abs(cell.z - this.focus.z) > reach) continue
+      const points = cell.points
+      for (let i = 0; i < points.length; i += 3) {
+        const x = points[i] - this.focus.x, z = points[i + 2] - this.focus.z
+        const r2 = x * x + z * z
+        if (r2 > 121) continue
+        const along = x * sin + z * cos
+        if (along <= 0) continue
+        const side = Math.abs(x * cos - z * sin)
+        if (side >= 3.2) continue
+        const weight = (1 - MathUtils.smoothstep(side, 1, 3.2)) *
+          (1 - MathUtils.smoothstep(r2, 49, 121)) * Math.min(1, along)
+        const height = points[i + 1]
+        // Tall walls can be clear of the centre ray yet hide half the stern.
+        // Give an overhead view enough room to see past their upper edge.
+        const clearance = 2.45 * MathUtils.smoothstep(height,7,10) * MathUtils.smoothstep(this.pitch,.65,.9)
+        const required = Math.min(maxPitch, Math.atan2(height + .55, Math.max(.1, along - clearance)))
+        lift = Math.max(lift, (required - this.pitch) * weight)
+      }
     }
     return lift
   }
 
   private anticipate(arm: number) {
-    const points = this.nearby, dir = this.direction
+    const dir = this.direction
     let safe = arm
     const overhead = MathUtils.smoothstep(this.pitch, .65, .9)
-    for (let i = 0; i < this.nearbyCount; i += 3) {
-      const x = points[i] - this.focus.x, z = points[i + 2] - this.focus.z, y = points[i + 1]
-      const along = x * dir.x + y * dir.y + z * dir.z
-      if (along < 3 || along > safe + 1) continue
-      const gap = Math.sqrt(Math.max(0, x * x + y * y + z * z - along * along))
-      // The safety corridor widens with distance to allow time to retract.
-      // Low deck edges well below the boom cannot obstruct its sightline.
-      if(y<2.5 && gap>2.8)continue
-      const weight = MathUtils.smoothstep(gap, 1, MathUtils.lerp(2.5 + along * .32, 2.7, overhead))
-      const stop = Math.max(8, along - 1)
-      safe = Math.min(safe, stop + (arm - stop) * weight)
+    // Reject a cell only when its whole sphere misses the widest part
+    // of the boom corridor. The exact per-point clearance stays unchanged.
+    const width = MathUtils.lerp(2.5 + (arm + 1) * .32, 2.7, overhead)
+    for (const { points, x: cx, y, z: cz, radius } of this.nearby) {
+      const dx = cx - this.focus.x, dz = cz - this.focus.z
+      const projection = dx * dir.x + y * dir.y + dz * dir.z
+      if (projection + radius < 3 || projection - radius > safe + 1) continue
+      if (dx * dx + y * y + dz * dz - projection * projection > (radius + width) ** 2) continue
+      for (let i = 0; i < points.length; i += 3) {
+        const x = points[i] - this.focus.x, z = points[i + 2] - this.focus.z, y = points[i + 1]
+        const along = x * dir.x + y * dir.y + z * dir.z
+        if (along < 3 || along > safe + 1) continue
+        const sx = points[i] - this.sampleCentre.x, sz = points[i + 2] - this.sampleCentre.z
+        if (sx * sx + sz * sz > 86 * 86) continue
+        const gap = Math.sqrt(Math.max(0, x * x + y * y + z * z - along * along))
+        // The safety corridor widens with distance to allow time to retract.
+        // Low deck edges well below the boom cannot obstruct its sightline.
+        if(y<2.5 && gap>2.8)continue
+        const weight = MathUtils.smoothstep(gap, 1, MathUtils.lerp(2.5 + along * .32, 2.7, overhead))
+        const stop = Math.max(8, along - 1)
+        safe = Math.min(safe, stop + (arm - stop) * weight)
+      }
     }
     return safe
   }

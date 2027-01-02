@@ -1,6 +1,6 @@
 import {
   Box3, BufferGeometry, DataTexture, Sphere, Vector3, DataUtils, HalfFloatType, Float32BufferAttribute, LinearFilter, LinearMipmapLinearFilter,
-  NoColorSpace, PlaneGeometry, RedFormat, RepeatWrapping,
+  DynamicDrawUsage, Frustum, Matrix4, NoColorSpace, PlaneGeometry, RedFormat, RepeatWrapping, type Mesh,
 } from 'three'
 import { randomSequence } from '../terrain/geometry'
 import { landmarks } from '../world/geography'
@@ -155,6 +155,65 @@ export function seabed(mask: DataTexture) {
 }
 
 // One shared index buffer across the near grid and its expanding outer bands.
+// The grid expands exponentially at the horizon, so use actual vertex
+// coordinates, not a uniform world-space tile size. Keep one transparent
+// draw and the original triangle order where waves overlap at grazing angles.
+export function clipWaterGrid(water: Mesh<PlaneGeometry>, displacement: number) {
+  const geometry = water.geometry
+  const { widthSegments: cols, heightSegments: rows } = geometry.parameters
+  const position = geometry.getAttribute('position')
+  const index = geometry.index!.setUsage(DynamicDrawUsage)
+  const source = index.array.slice()
+  const frustum = new Frustum(), projection = new Matrix4(), last = new Matrix4()
+  const tile = 10
+  const bands: { row: number; end: number; boxes: Box3[]; left: number; right: number }[] = []
+  for (let row = 0; row < rows; row += tile) {
+    const end = Math.min(row + tile, rows)
+    const boxes: Box3[] = []
+    for (let col = 0; col < cols; col += tile) {
+      const a = row*(cols+1)+col, b = end*(cols+1)+Math.min(col+tile,cols)
+      boxes.push(new Box3(
+        new Vector3(position.getX(a),-displacement,position.getZ(a)),
+        new Vector3(position.getX(b), displacement,position.getZ(b)),
+      ))
+    }
+    bands.push({row,end,boxes,left:0,right:cols})
+  }
+  water.onBeforeRender = (_renderer,_scene,camera) => {
+    projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(water.matrixWorld)
+    if (last.equals(projection)) return
+    last.copy(projection)
+    frustum.setFromProjectionMatrix(projection)
+    let changed = false
+    for (const band of bands) {
+      const boxes = band.boxes
+      let start = 0, end = boxes.length
+      while (start < end && !frustum.intersectsBox(boxes[start])) start++
+      while (end > start && !frustum.intersectsBox(boxes[end-1])) end--
+      const left = Math.min(cols,start*tile), right = Math.min(cols,end*tile)
+      if (band.left !== left || band.right !== right) changed = true
+      band.left = left
+      band.right = right
+    }
+    if (!changed) return
+    let count = 0
+    for (const {row,end,left,right} of bands) {
+      if (right === left) continue
+      for (let r = row; r < end; r++) {
+        const base = r*cols*6
+        index.array.set(source.subarray(base+left*6,base+right*6),count)
+        count += (right-left)*6
+      }
+    }
+    geometry.setDrawRange(0,count)
+    if (count) {
+      index.clearUpdateRanges()
+      index.addUpdateRange(0,count)
+      index.needsUpdate = true
+    }
+  }
+}
+
 export function surfaceGrid(low: boolean) {
   const cell = low ? 1 : 0.5
   // Keep metre spacing through the second buoy gate before expanding into fog.

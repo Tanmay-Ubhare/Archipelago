@@ -108,7 +108,7 @@ export const projectPlanting: Planting = {
 }
 
 export const bankPlanting: Readonly<Partial<Record<string, Planting>>> = {
-  'Waterfall headland': {
+  'Palm headland': {
     specimens: [['weeping-tree-b', 38.0, 11.5, .87, .83], ['screw-pine-a', 34.5, 10.5, .83, 1.10],
       ['weeping-tree-a', 53.65, 12.9, .89, -1.03],
       ['screw-pine-b', 58.15, 13.65, .90, 1.6], ['sea-almond-a', 49.4, 7.55, .88, -.3],
@@ -116,7 +116,6 @@ export const bankPlanting: Readonly<Partial<Record<string, Planting>>> = {
       ['hibiscus', 55.4, 13.6, .82], ['bougainvillea', 35.75, 12.6, .83]],
     patches: [[37.7, 11.9, 2.55, 9, ferns, 1.08, -.37], [54.9, 13.13, 2.48, 9, ferns, 1.06, .31],
       [49.5, 8.18, 2.2, 7, ferns, 1.18, -.11], [58.9, 13.9, 2.2, 7, ['shore-fern', 'spider-lily', 'sea-grape'], .88, .6]],
-    clear: (x, z) => Math.abs(x - 44) < 3.75 && z > 10.8,
   },
   'Southwest sandbar': {
     specimens: [['shore-leaning-palm', -101.1, 74.5, .9, -.45], ['dwarf-palm', -95.4, 74.85, .85, -.78],

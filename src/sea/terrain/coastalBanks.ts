@@ -1,3 +1,5 @@
+import { alpineFoothills, alpineHeight, alpineRunoff, alpineTint } from './alpineRange'
+import { appendAlpineRange } from './alpineSculpture'
 import { terrainSampler } from './terrainSampler'
 import { courseXZ } from '../racing/raceCourse'
 import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, Matrix4, Mesh, MeshDepthMaterial,
@@ -40,25 +42,32 @@ function defineBank(bank: Bank, bounds: Boundaries) {
   const atoll=atollShore(bank.name)
   const naval=bank.name.startsWith('Naval ')
   const slurper=bank===slurperShoal
+  const alpine = bank.name === 'Eastern highlands'
   const maxEdgeSquared=atoll||naval ? .38 : slurper ? 2.25 : 6.25
   // These coordinates are the same coastline used in the chart and water SDF.
   bounds.shore(ring.map(([x,z])=>[x,0,z]))
   const plan=ring.map(([x,z])=>new Vector2(x,z))
   const pending=ShapeUtils.triangulateShape(plan,[]).map(([a,b,c]):Triangle=>[a,b,c])
-  const faces: Triangle[]=[]
+  let faces: Triangle[]=[]
   const midpoints=new Map<number,number>()
+  const edgeKey=(a:number,b:number)=>Math.min(a,b)*65536+Math.max(a,b)
   while(pending.length){
     let [a,b,c]=pending.pop()!
+    const refinesStream = alpine && Math.max(plan[a].x, plan[b].x, plan[c].x) > 91 &&
+      Math.min(plan[a].x, plan[b].x, plan[c].x) < 105 &&
+      Math.max(plan[a].y, plan[b].y, plan[c].y) > -120 &&
+      Math.min(plan[a].y, plan[b].y, plan[c].y) < -108
+    const edgeLimit = alpine ? (refinesStream ? 1.1 : 5.76) : maxEdgeSquared
     const ab=plan[a].distanceToSquared(plan[b])
     const bc=plan[b].distanceToSquared(plan[c])
     const ca=plan[c].distanceToSquared(plan[a])
-    if(Math.max(ab,bc,ca)<=maxEdgeSquared){
+    if(Math.max(ab,bc,ca)<=edgeLimit){
       faces.push([a,c,b])
       continue
     }
     if(bc>ab&&bc>=ca) [a,b,c]=[b,c,a]
     else if(ca>ab) [a,b,c]=[c,a,b]
-    const key=Math.min(a,b)*65536+Math.max(a,b)
+    const key=edgeKey(a,b)
     let m=midpoints.get(key)
     if(m===undefined){
       m=plan.length
@@ -67,11 +76,25 @@ function defineBank(bank: Bank, bounds: Boundaries) {
     }
     pending.push([a,m,c],[m,b,c])
   }
+  if(alpine){
+    // The finer stream triangles can share an edge with a larger rock facet.
+    // Split that facet at the existing edge vertex so the heights meet exactly.
+    const stitched:Triangle[]=[]
+    while(faces.length){
+      let [a,b,c]=faces.pop()!
+      let m=midpoints.get(edgeKey(a,b))
+      if(m===undefined){ [a,b,c]=[b,c,a]; m=midpoints.get(edgeKey(a,b)) }
+      if(m===undefined){ [a,b,c]=[b,c,a]; m=midpoints.get(edgeKey(a,b)) }
+      if(m===undefined)stitched.push([a,b,c])
+      else faces.push([a,m,c],[m,b,c])
+    }
+    faces=stitched
+  }
   const positions:number[]=[], colors:number[]=[]
   const drySand=new Color(0xfff4bd), wetSand=new Color(0xf5d5a9)
   const raised=new Color(0x429b58), cliff=new Color(coastalPalette.laterite), tint=new Color()
   const trail=new Color(0xffc87b)
-  const highland=bank.name==='Western highlands'||bank.name==='Eastern highlands'||bank.name==='Clocktower ridge'
+  const highland=bank.name==='Western highlands'||bank.name==='Clocktower ridge'
   const narrow=Math.min(bank.rx,bank.rz)
   for(const {x,y:z} of plan){
     const d=distanceToBank(x,z,ring)
@@ -93,6 +116,7 @@ function defineBank(bank: Bank, bounds: Boundaries) {
       const ridge=Math.sin(x*.14+Math.sin(z*.16))*.5+.5
       height+=inland*Math.min(1,Math.max(0,(-z-123)/12))*ridge*ridge*3.8
     }
+    if(alpine)height=alpineHeight(x,z,d,relief)
     if(bank.name==='Western highlands'){
       // Cut into the actual plateau so the mine floor and haul roads stay exposed.
       const mine=landmarks.mine.anchor
@@ -134,6 +158,7 @@ function defineBank(bank: Bank, bounds: Boundaries) {
     if(bank.name.startsWith('Race '))tint.copy(wetSand).lerp(drySand,beach).lerp(raised,bank.name==='Race sign island'?0:.85*inland)
     if(naval)tint.setHex(0x746e67).lerp(drySand,Math.min(.69,d*.65))
     if(atoll)tint.copy(wetSand).lerp(drySand,Math.min(1,d/1.3))
+    if(alpine)alpineTint(tint,x,height,z,d)
     if(highland){
       const path=x<0?-82+6*Math.sin(z*.21)+.36*(z+130):76+6*Math.cos(z*.24)-.42*(z+125)
       const fork=x<0?-141+5*Math.sin(x*.22):-140+6*Math.cos(x*.2)
@@ -197,6 +222,7 @@ function defineBank(bank: Bank, bounds: Boundaries) {
     if(slurper)faces.push([a, sb, sa], [a, b, sb])
     else faces.push([a, sa, sb], [a, sb, b])
   }
+  if (alpine) appendAlpineRange(positions, colors, faces)
   const mesh=new Mesh(new BufferGeometry(), new MeshStandardMaterial({
     vertexColors:true, flatShading:false, roughness:.92, side:DoubleSide,
   }))
@@ -305,6 +331,11 @@ export function shapeCoastalBanks(bounds:Boundaries, low = false) {
     terrain.add(mesh)
     mesh.updateMatrixWorld()
     if(bank===slurperShoal)continue
+    if(bank.name==='Eastern highlands'){
+      terrain.add(alpineFoothills(mesh))
+      planting.add(alpineRunoff(time))
+      continue
+    }
     if(bank.name.startsWith('Race ')){
       const groves:Record<string,number[][]>={
         'Race north point':[[-160,-106,5,2,.9],[-154,-108,5.7,1,.75],[-147,-107,4.4,2,.6]],
@@ -370,7 +401,7 @@ export function shapeCoastalBanks(bounds:Boundaries, low = false) {
     const palms=groves[bank.name]?.map(([x,z,...rest])=>[x+dx,z+dz,...rest])
     if(palms)terrain.add(dressIsland(mesh,time,palms,palms.flatMap(([x,z])=>
       [[x+.7,z+.55,1.2],[x-.65,z+.24,.88],[x+.15,z-.92,1.07]])))
-    if (bank.name === 'Waterfall headland') {
+    if (bank.name === 'Palm headland') {
       terrain.add(dressIsland(mesh, time, [[32,10,5.4,2,2],[34,6,4.7,4,1.3],[37,5,6,3.7,2.2],
         [40,8,4,3.1,1.2],[56,9,6.1,.1,1.7],[59,12,4.6,.3,2]].map(([x,z,...rest])=>[x+dx,z+dz,...rest]),
         [[32,9,1.4],[33,10,1],[34,5,1.2],[36,4,1.3],[38,5,1.1],[39,6,1.3],[33,6,1.25]].map(([x,z,r])=>[x+dx,z+dz,r])))
@@ -499,13 +530,12 @@ export function shapeCoastalBanks(bounds:Boundaries, low = false) {
           const d=distanceToBank(x,z,bank.outline), seed=random()
           const localX=x-dx,localZ=z-dz
           if(bank.name==='Slipway headland'&&x<-49)continue
-          if((bank.name==='Clocktower ridge'||bank.name==='Eastern highlands')&&
+          if(bank.name==='Clocktower ridge'&&
             x>44&&x<67&&z>-131&&z<-101)continue
           if (bank.name==='Home sign beach'||bank.name==='Home bridge garden' ||
               (bank.name==='Home harbour wall' && x<27) ||
               (bank.name==='Western highlands' && (Math.abs(x-landmarks.base.anchor.x)<16 && Math.abs(z-landmarks.base.anchor.z)<13 || Math.abs(x+48)<15 && z>-133)) ||
               (bank.name==='Lower harbour cape' && localX<-12))continue
-          if(/waterfall/i.test(bank.name)&&Math.abs(localX-44)<4&&localZ>11)continue
           if(!sandbar&&d>1.25&&seed<.20&&hit.y>.08){
             const r=Math.min(d*.45,.55+random()*.85)
             addRockCluster(rocks,x,hit.y-.10,z,r,random,hit.y<.28?[0x81afbd,0x91bbc1,0xb2d6d7]:coastalRockPalette,low)

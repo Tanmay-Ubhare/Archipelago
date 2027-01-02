@@ -16,6 +16,12 @@ npm run build
 
 `npm exec vite preview -- --host 127.0.0.1` serves the production build in `dist/`.
 
+### Play on a Windows laptop with two GPUs
+
+Run `npm run play:1080p` with Google Chrome installed. This builds the game, starts a local server on port 4175 and opens a fullscreen Chrome window requesting the high-performance GPU. Choose Explore to sail. Use a 1920×1080 display mode for native 1080p. Frame rate depends on the GPU Chrome selects and the scene.
+
+The launcher keeps its own Chrome profile in `%LOCALAPPDATA%\Archipelago\Chrome` so it can request a separate GPU process without changing your regular browser or Windows settings. Close the game window with Alt+F4 to stop the server.
+
 ## Project layout
 
 | Path | What belongs here |

@@ -6,6 +6,7 @@ import { frame, available } from './chart'
 import { raceCircuit } from './routes'
 import { buildLandmarks } from '../world/landmarks'
 import { landmarks, slurperShoal } from '../world/geography'
+import { alpinePeaks } from '../terrain/alpineRange'
 import { raceRails } from '../racing/raceRails'
 import type { Pose } from './simulation'
 
@@ -43,6 +44,13 @@ export function relief(signal:AbortSignal){
       stage.add(mesh)
     }
     if(c===slurperShoal)continue
+    if('name' in c && c.name==='Eastern highlands'){
+      for(const [x,z,w,d,h] of alpinePeaks){
+        miniature.rock([x,2,z],[w*.62,h*.52,d*.63],0x8c8178)
+        if(h>=19)miniature.rock([x,2+h*.44,z],[w*.24,h*.16,d*.25],0xf3f5fa)
+      }
+      continue
+    }
     // Interior-only planting for concave shorelines.
     for(let i=0;i<Math.min(430,c.rx*c.rz*.62);i++){
       const x=c.x+(random()*2-1)*c.rx,z=c.z+(random()*2-1)*c.rz

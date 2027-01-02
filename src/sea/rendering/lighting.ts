@@ -111,6 +111,7 @@ export function lightHarbour(scene: Scene, low: boolean) {
   const centre = new Vector3()
   let lastShadow = -Infinity
   return {
+    sun,
     update(eye: Vector3, x: number, z: number, speed: number, now: number, reset: boolean) {
       sky.position.copy(eye)
       const interval = low ? 32 : Math.abs(speed) < .3 ? 32 : 14

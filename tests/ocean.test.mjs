@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { DataUtils, Group, LinearFilter, Mesh, MeshStandardMaterial, NoColorSpace, ShaderLib, ShapeUtils, Vector2 } from 'three'
+import { Box3, DataUtils, Frustum, Group, LinearFilter, Matrix4, Mesh, MeshStandardMaterial, NoColorSpace, PerspectiveCamera, ShaderLib, ShapeUtils, Vector2 } from 'three'
 import { createServer } from 'vite'
 
 test('shore field follows the island outlines and stays fixed while the water grid snaps', async t => {
@@ -111,5 +111,41 @@ test('shore field follows the island outlines and stays fixed while the water gr
     assert.equal(uniforms.contacts.value, contact)
     assert.equal(uniforms.seconds.value, 0)
     assert.equal(surface.position.length(), 0)
+    checkWaterCoverage(surface)
   }
 })
+
+function checkWaterCoverage(surface) {
+  const {index,attributes:{position}} = surface.geometry
+  const full = index.array.slice()
+  const camera = new PerspectiveCamera(56,16/9,.35,500)
+  const box = new Box3()
+  for (const [x,z,angle,aspect] of [[0,0,0,16/9],[42,-19,1.4,390/844],[-7,14,3,1],[0,0,0,16/9]]) {
+    surface.position.set(x,0,z)
+    surface.updateMatrixWorld()
+    camera.aspect = aspect
+    camera.updateProjectionMatrix()
+    camera.position.set(x+20*Math.sin(angle),12,z+20*Math.cos(angle))
+    camera.lookAt(x,0,z)
+    camera.updateMatrixWorld()
+    surface.onBeforeRender(null,null,camera)
+    const count = surface.geometry.drawRange.count
+    assert.ok(count > 0 && count < full.length)
+    const version = index.version
+    surface.onBeforeRender(null,null,camera)
+    assert.equal(index.version,version,'unchanged camera must reuse the index buffer')
+    const projection = new Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+    const frustum = new Frustum().setFromProjectionMatrix(projection.multiply(surface.matrixWorld))
+    let kept = 0
+    for (let i=0; i<full.length; i+=6) {
+      if (kept < count && index.array[kept] === full[i]) {
+        for (let j=0; j<6; j++) assert.equal(index.array[kept++],full[i+j])
+      } else {
+        box.min.fromBufferAttribute(position,full[i]).y = -.475
+        box.max.fromBufferAttribute(position,full[i+4]).y = .235
+        assert.ok(!frustum.intersectsBox(box),'removed cell could contain visible waves')
+      }
+    }
+    assert.equal(kept,count)
+  }
+}

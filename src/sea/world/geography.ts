@@ -27,7 +27,6 @@ export const landmarks = {
   ruins: { name:'Sunken Ruins', anchor:{x:54,z:22} },
   cove: { name:'Smuggler’s Cove', anchor:{x:-138,z:-4} },
   fish: { name:'Fishing Village', anchor:{x:114,z:-47} },
-  falls: { name:'Waterfall Cove', anchor:{x:69,z:-71} },
   race: { name:'Racing Track', anchor:raceMark },
   slurper: { name:'The Slurper', anchor:{x:23,z:59} },
 } as const
@@ -53,7 +52,6 @@ export const explorationSites = {
   atoll: { name:landmarks.atoll.name, anchor:{x:-87,z:7} },
   mine: { name:landmarks.mine.name, anchor:{x:-48,z:-101} },
   ridge: { name:landmarks.mill.name, anchor:{x:38,z:-35} },
-  waterfall: { name:landmarks.falls.name, anchor:{x:69,z:-63} },
   submarine: { name:landmarks.base.name, anchor:{x:-117,z:-106} },
   ruins: { name:landmarks.ruins.name, anchor:{x:56,z:40} },
   volcano: { name:landmarks.fire.name, anchor:{x:2,z:-147} },
@@ -135,10 +133,12 @@ export const geographyCoasts = [
   // Northern ridges wrap the inland side of the clock tower and observatory.
   placed('Eastern highlands',5.6,[0,0],[
     [36,-136],[46,-150],[70,-158],[83,-166],[109,-165],[130,-154],
-    [136,-140],[129,-124],[117,-130],[99,-135],[83,-126],[77,-111],
+    // A single apron wraps the rear shelf, with a shallow outlet to the east.
+    [136,-141],[137,-133],[135,-126],[137,-117],[134,-109],[128,-103],
+    [119,-99],[109,-99],[99,-101],[92,-105],[83,-113],[77,-111],
     [71,-106],[70,-127],[57,-132],[44,-129],
   ]),
-  placed('Waterfall headland',5.2,[25,-84],[
+  placed('Palm headland',5.2,[25,-84],[
     [31,4],[38,1],[48,2],[53,5],[56,12],[57,19],[55,23],[52,25],
     [49,16],[43,14],[38,17],[38,22],[30,20],[27,13],
   ]),

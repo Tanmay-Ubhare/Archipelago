@@ -16,7 +16,7 @@ export function createLayoutView(scene:Scene,signal:AbortSignal){
   const labels=([
     ['Home Harbour',-20,-12],['Shipyard',-66,-53],['Project Island',0,-95],
     ['Port Authority',52,-126],['Observatory',108,-103],['Lighthouse',110,8],
-    ...Object.entries(landmarks).filter(([key])=>key!=='falls').map(([key,{name,anchor}])=>
+    ...Object.entries(landmarks).map(([key,{name,anchor}])=>
       [name,anchor.x+(key==='race'?13:0),anchor.z-(key==='fire'?16:key==='race'?19:11)] as const),
   ] as const).map(([name,x,z])=>{
     const sprite=sign(name,signal,'#153c42',false)

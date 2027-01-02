@@ -1,6 +1,6 @@
 import { Color, DataUtils, Group, MathUtils, Matrix4, Mesh, ShaderMaterial, UniformsLib, UniformsUtils, Vector4,
   type Object3D } from 'three'
-import { bakeShore, type Coast, region, rippleMap, seabed, surfaceGrid } from './oceanFields'
+import { bakeShore, clipWaterGrid, type Coast, region, rippleMap, seabed, surfaceGrid } from './oceanFields'
 import { bedFragment, bedVertex, surfaceFragment, surfaceVertex } from './oceanShaders'
 import { components, offsets, waveHeight } from './waves'
 import { sunDirection } from '../rendering/lighting'
@@ -138,6 +138,7 @@ export function createWater(coasts: Coast[], low = typeof navigator !== 'undefin
     contacts.dispose()
   })
   const water = new Mesh(geometry, surface)
+  clipWaterGrid(water, components.reduce((sum,w) => sum + Math.abs(w.w), slurperVortex.depth + .01))
   water.name = 'Lagoon'
   water.receiveShadow = true
   // Blend over opaque sand and submerged fittings, before glass and wake.
